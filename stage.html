@@ -450,8 +450,8 @@
   <script>
     (() => {
       const DB_URL = "https://wn-comment-default-rtdb.firebaseio.com";
-      const VOTE_PAGE_BASE = "https://tommyr030619-design.github.io/L36INFORMATION/L36INFORMATION_index.html";
-      const ROOM = (new URLSearchParams(location.search).get("room") || "l3-6-info").trim();
+      const VOTE_PAGE_BASE = "https://tommyr030619-design.github.io/L36INFORMATION/index.html";
+      const ROOM = (new URLSearchParams(location.search).get("room") || "l3-6-info").trim() || "l3-6-info";
 
       const stageViewport = document.getElementById("stage-viewport");
       const stage = document.getElementById("stage");
@@ -480,9 +480,26 @@
       fitStage1920x1080();
       window.addEventListener("resize", fitStage1920x1080);
 
-      const targetUrl = `${VOTE_PAGE_BASE}${VOTE_PAGE_BASE.includes("?") ? "&" : "?"}room=${encodeURIComponent(ROOM)}`;
-      pollQrImg.onerror = () => { pollQrImg.onerror = null; pollQrImg.removeAttribute("src"); };
-      pollQrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(targetUrl)}`;
+      function buildVoteUrl(room = ROOM) {
+        const url = new URL(VOTE_PAGE_BASE);
+        url.searchParams.set("room", room);
+        return url.toString();
+      }
+
+      function refreshQrCode(room = ROOM) {
+        if (!pollQrImg) return;
+        const targetUrl = buildVoteUrl(room);
+        pollQrImg.title = targetUrl;
+        pollQrImg.alt = `アンケートQRコード (${targetUrl})`;
+        pollQrImg.onerror = () => {
+          pollQrImg.onerror = null;
+          pollQrImg.removeAttribute("src");
+        };
+        pollQrImg.src =
+          "https://api.qrserver.com/v1/create-qr-code/" +
+          `?size=240x240&margin=8&data=${encodeURIComponent(targetUrl)}&t=${Date.now()}`;
+      }
+      refreshQrCode(ROOM);
 
       let lastNotifiedPollId = "";
       let notifyTimer = null;
@@ -742,6 +759,7 @@
       document.getElementById("chat-toggle-btn").addEventListener("click", () => chatFeed.classList.toggle("is-hidden"));
       document.getElementById("start-poll-btn").addEventListener("click", async () => {
         demoPollActive = false;
+        refreshQrCode(ROOM);
         const base = latestLivePoll || latestPoll || { active: true, pollId: `poll_${Date.now()}`, question: "アンケート", options: ["選択肢1", "選択肢2", "選択肢3", "選択肢4"], entries: {} };
         stopHeeAnimation(); resettingToZero = false; litPips = base.options.map(() => 0); currentCounts = base.options.map(() => 0); lastPollKey = "";
         pollShell.classList.add("is-hidden");
@@ -759,6 +777,7 @@
       document.getElementById("qr-toggle-btn").addEventListener("click", async () => {
         if (!latestPoll) return;
         const nextQr = latestPoll.qrVisible === false;
+        if (nextQr) refreshQrCode(ROOM);
         const next = { ...latestPoll, qrVisible: nextQr, closed: !nextQr };
         if (!demoPollActive && latestLivePoll) latestLivePoll = next;
         renderPoll(next); await patchPoll({ qrVisible: nextQr, closed: !nextQr });
