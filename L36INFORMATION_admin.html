@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>L3-6INFORMATION 出題操作</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; }
+    .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; display: grid; gap: 12px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 22px; }
+    h2 { margin: 0; font-size: 16px; color: #7dd3fc; }
+    .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 720px) { .row { grid-template-columns: 1fr; } }
+    label { display: grid; gap: 6px; font-size: 13px; color: #cbd5e1; }
+    input, textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 14px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    button { padding: 9px 14px; border: none; border-radius: 8px; background: #0284c7; color: #fff; font-weight: 700; cursor: pointer; }
+    button.warn { background: #b45309; }
+    button.danger { background: #b91c1c; }
+    button.ok { background: #0f766e; }
+    button.ghost { background: #334155; }
+    .list { display: grid; gap: 8px; max-height: 320px; overflow: auto; }
+    .item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #0f172a; border: 1px solid #334155; }
+    .item-meta { font-size: 12px; color: #94a3b8; }
+    .status { font-size: 13px; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="card">
+      <div class="panel-head">
+        <h1>L3-6INFORMATION 出題操作</h1>
+        <span id="conn-status" class="status">Room: l3-6-info</span>
+      </div>
+      <label>質問文<input id="q-input" type="text" placeholder="例：今日のHRどうだった？" /></label>
+      <label>選択肢（1行に1つ・最大5つ）<textarea id="opts-input" rows="4">最高だった
+普通
+眠かった
+もう帰りたい</textarea></label>
+      <div class="btns">
+        <button id="publish-btn" type="button" class="ok">アンケート公開（通知送信）</button>
+        <button id="reveal-btn" type="button">結果公表</button>
+        <button id="reset-meter-btn" type="button" class="warn">メモリリセット</button>
+        <button id="toggle-qr-btn" type="button" class="ghost">QR表示/締切</button>
+        <button id="swap-q-btn" type="button" class="ghost">Q上下入替</button>
+        <button id="end-btn" type="button" class="danger">アンケート終了</button>
+      </div>
+      <div id="op-msg" class="status"></div>
+    </section>
+
+    <section class="card">
+      <h2>過去のぽよん（再表示・表示固定）</h2>
+      <div class="row">
+        <input id="manual-poyon" type="text" placeholder="手動でぽよん文言を追加" />
+        <div class="btns">
+          <button id="add-poyon-btn" type="button" class="ghost">履歴に追加＆送信</button>
+          <button id="unpin-btn" type="button" class="danger">固定解除</button>
+        </div>
+      </div>
+      <div id="poyon-history" class="list"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const DB_URL = "https://wn-comment-default-rtdb.firebaseio.com";
+      const ROOM = (new URLSearchParams(location.search).get("room") || "l3-6-info").trim();
+      const connStatus = document.getElementById("conn-status");
+      const opMsg = document.getElementById("op-msg");
+      const qInput = document.getElementById("q-input");
+      const optsInput = document.getElementById("opts-input");
+      const poyonHistoryEl = document.getElementById("poyon-history");
+      const manualPoyonInput = document.getElementById("manual-poyon");
+
+      let bc = null;
+      try { bc = new BroadcastChannel(`wnl-poyon:${ROOM}`); } catch {}
+      let currentPoll = null, currentPin = null, latestComments = [];
+
+      const url = (sub) => `${DB_URL}/rooms/${encodeURIComponent(ROOM)}/${sub}.json`;
+      const countVotes = () => Object.keys(currentPoll?.entries && typeof currentPoll.entries === "object" ? currentPoll.entries : {}).length;
+
+      function renderStatus(msg = "") {
+        const pin = currentPin?.text ? ` / 固定中: ${currentPin.text}` : "";
+        connStatus.textContent = `Room: ${ROOM} | ${currentPoll?.active ? `設問中(${countVotes()}票)` : "待機中"}${pin}`;
+        if (msg) opMsg.textContent = msg;
+      }
+
+      async function safeReq(endpoint, method, body) {
+        try {
+          const res = await fetch(endpoint, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+          return res.ok;
+        } catch { return false; }
+      }
+
+      async function patchPoll(obj) {
+        currentPoll = { ...(currentPoll || {}), ...obj };
+        try { bc?.postMessage({ type: "poll", poll: currentPoll }); } catch {}
+        await safeReq(url("poll"), "PATCH", obj);
+      }
+
+      document.getElementById("publish-btn").addEventListener("click", async () => {
+        const options = optsInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, 5);
+        if (!options.length) return;
+        const nextPoll = {
+          active: true, pollId: `poll_${Date.now()}`, question: qInput.value.trim() || "アンケート",
+          options, entries: {}, qpos: "top", qrVisible: true, closed: false, chartVisible: false, step: 0, publishedAt: Date.now()
+        };
+        currentPoll = nextPoll;
+        try { bc?.postMessage({ type: "poll", poll: nextPoll }); } catch {}
+        await safeReq(url("poll"), "PUT", nextPoll);
+        renderStatus("アンケートを公開し、通知を送信しました。");
+      });
+
+      document.getElementById("reveal-btn").addEventListener("click", async () => {
+        await patchPoll({ qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: Math.max(1, countVotes()) });
+        renderStatus("結果公表を送信しました。");
+      });
+      document.getElementById("reset-meter-btn").addEventListener("click", async () => { await patchPoll({ chartVisible: false, step: 0 }); renderStatus("メモリリセットを送信しました。"); });
+      document.getElementById("toggle-qr-btn").addEventListener("click", async () => {
+        const nextQr = currentPoll?.qrVisible === false;
+        await patchPoll({ qrVisible: nextQr, closed: !nextQr });
+        renderStatus(nextQr ? "QRを表示しました。" : "QRを締切/非表示にしました。");
+      });
+      document.getElementById("swap-q-btn").addEventListener("click", async () => {
+        const nextPos = currentPoll?.qpos === "bottom" ? "top" : "bottom";
+        await patchPoll({ qpos: nextPos });
+        renderStatus(`Q位置を ${nextPos} に切り替えました。`);
+      });
+      document.getElementById("end-btn").addEventListener("click", async () => { await patchPoll({ active: false, chartVisible: false, step: 0 }); renderStatus("アンケート終了を送信しました。"); });
+
+      async function sendPoyon(text) {
+        const cleaned = String(text || "").trim();
+        if (!cleaned) return;
+        const payload = { text: cleaned, ts: Date.now() };
+        try { bc?.postMessage(payload); } catch {}
+        await safeReq(url("comments"), "POST", payload);
+      }
+
+      async function setPinned(itemOrNull) {
+        currentPin = itemOrNull;
+        try { bc?.postMessage({ type: "pin", pinned: itemOrNull }); } catch {}
+        await safeReq(url("pinnedComment"), "PUT", itemOrNull);
+        renderHistory(latestComments);
+        renderStatus(itemOrNull ? `「${itemOrNull.text}」を表示固定しました。` : "表示固定を解除しました。");
+      }
+
+      document.getElementById("add-poyon-btn").addEventListener("click", async () => { await sendPoyon(manualPoyonInput.value); manualPoyonInput.value = ""; });
+      document.getElementById("unpin-btn").addEventListener("click", async () => { await setPinned(null); });
+
+      function renderHistory(entries) {
+        poyonHistoryEl.innerHTML = "";
+        entries.slice(-30).reverse().forEach(([key, item]) => {
+          if (!item || typeof item !== "object") return;
+          const row = document.createElement("div"); row.className = "item";
+          const left = document.createElement("div");
+          const txt = document.createElement("div"); txt.textContent = item.text || "";
+          const meta = document.createElement("div"); meta.className = "item-meta"; meta.textContent = new Date(item.ts || Date.now()).toLocaleTimeString("ja-JP");
+          left.append(txt, meta);
+          const actions = document.createElement("div"); actions.className = "btns";
+          const replayBtn = document.createElement("button"); replayBtn.type = "button"; replayBtn.textContent = "再表示";
+          replayBtn.addEventListener("click", () => sendPoyon(item.text));
+          const isPinned = currentPin && currentPin.id === key;
+          const pinBtn = document.createElement("button"); pinBtn.type = "button"; pinBtn.className = isPinned ? "ok" : "warn"; pinBtn.textContent = isPinned ? "固定中" : "表示固定";
+          pinBtn.addEventListener("click", () => setPinned(isPinned ? null : { id: key, text: item.text, ts: item.ts || Date.now() }));
+          actions.append(replayBtn, pinBtn); row.append(left, actions); poyonHistoryEl.appendChild(row);
+        });
+      }
+
+      async function syncLoop() {
+        try {
+          const [pRes, pinRes, cRes] = await Promise.all([
+            fetch(url("poll"), { cache: "no-store" }),
+            fetch(url("pinnedComment"), { cache: "no-store" }),
+            fetch(`${url("comments")}?orderBy="$key"&limitToLast=30`, { cache: "no-store" })
+          ]);
+          if (pRes.ok) currentPoll = await pRes.json();
+          if (pinRes.ok) currentPin = await pinRes.json();
+          if (cRes.ok) {
+            const cData = await cRes.json();
+            latestComments = cData && typeof cData === "object" ? Object.entries(cData).sort(([a], [b]) => a.localeCompare(b)) : [];
+          }
+          renderHistory(latestComments);
+          renderStatus();
+        } catch {}
+        setTimeout(syncLoop, 1500);
+      }
+      syncLoop();
+    })();
+  </script>
+</body>
+</html>

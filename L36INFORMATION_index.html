@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="L3-6INFORMATION" />
+  <title>L3-6INFORMATION 投稿・投票</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .app {
+      max-width: 640px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+    .title { font-size: 18px; font-weight: 900; letter-spacing: 0.05em; }
+    .room-badge { font-size: 12px; color: #7dd3fc; font-weight: 700; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tab-btn {
+      padding: 10px;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tab-btn.is-active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .hidden { display: none !important; }
+    textarea, input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 16px;
+    }
+    button.primary {
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      background: #0284c7;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button.secondary {
+      padding: 9px 12px;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .opts { display: grid; gap: 8px; }
+    .opt-btn {
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 2px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .opt-btn.is-selected { border-color: #38bdf8; background: #0f4c81; }
+    .status { font-size: 13px; color: #94a3b8; min-height: 1.4em; }
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 999;
+      background: #0f4c81;
+      color: #fff;
+      border: 2px solid #f8fafc;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-weight: 800;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.is-show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <div class="title">L3-6INFORMATION</div>
+        <div id="room-label" class="room-badge">Room: l3-6-info</div>
+      </div>
+      <button id="notify-perm-btn" type="button" class="secondary">通知を有効化</button>
+    </header>
+
+    <nav class="tabs" aria-label="画面切替">
+      <button id="tab-comment" type="button" class="tab-btn is-active">コメント投稿</button>
+      <button id="tab-poll" type="button" class="tab-btn">アンケート投票</button>
+    </nav>
+
+    <section id="panel-comment" class="card">
+      <textarea id="comment-input" rows="3" maxlength="120" placeholder="ぽよんコメントを入力（最大120文字）"></textarea>
+      <button id="send-comment-btn" type="button" class="primary">ぽよんを送信</button>
+      <div id="comment-status" class="status"></div>
+    </section>
+
+    <section id="panel-poll" class="card hidden">
+      <div id="poll-question" style="font-size:17px;font-weight:800;">現在公開中のアンケートはありません</div>
+      <div id="poll-options" class="opts"></div>
+      <button id="send-vote-btn" type="button" class="primary" disabled>投票する</button>
+      <div id="poll-status" class="status"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const DB_URL = "https://wn-comment-default-rtdb.firebaseio.com";
+      const ROOM = (new URLSearchParams(location.search).get("room") || "l3-6-info").trim();
+      const VOTER_KEY = `l36_voter_${ROOM}`;
+      let voterId = localStorage.getItem(VOTER_KEY);
+      if (!voterId) {
+        voterId = `v_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        try { localStorage.setItem(VOTER_KEY, voterId); } catch {}
+      }
+
+      const roomLabel = document.getElementById("room-label");
+      const toastEl = document.getElementById("toast");
+      const notifyPermBtn = document.getElementById("notify-perm-btn");
+      const tabComment = document.getElementById("tab-comment");
+      const tabPoll = document.getElementById("tab-poll");
+      const panelComment = document.getElementById("panel-comment");
+      const panelPoll = document.getElementById("panel-poll");
+
+      const commentInput = document.getElementById("comment-input");
+      const sendCommentBtn = document.getElementById("send-comment-btn");
+      const commentStatus = document.getElementById("comment-status");
+
+      const pollQuestionEl = document.getElementById("poll-question");
+      const pollOptionsEl = document.getElementById("poll-options");
+      const sendVoteBtn = document.getElementById("send-vote-btn");
+      const pollStatus = document.getElementById("poll-status");
+
+      roomLabel.textContent = `Room: ${ROOM}`;
+
+      let bc = null;
+      try { bc = new BroadcastChannel(`wnl-poyon:${ROOM}`); } catch {}
+
+      let latestPoll = null;
+      let selectedChoice = null;
+      let lastNotifiedId = "";
+      try { lastNotifiedId = localStorage.getItem(`l36_notified_${ROOM}`) || ""; } catch {}
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("is-show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.remove("is-show"), 4500);
+      }
+
+      function setTab(mode) {
+        const isComment = mode === "comment";
+        tabComment.classList.toggle("is-active", isComment);
+        tabPoll.classList.toggle("is-active", !isComment);
+        panelComment.classList.toggle("hidden", !isComment);
+        panelPoll.classList.toggle("hidden", isComment);
+      }
+
+      tabComment.addEventListener("click", () => setTab("comment"));
+      tabPoll.addEventListener("click", () => setTab("poll"));
+
+      notifyPermBtn.addEventListener("click", async () => {
+        if (!("Notification" in window)) {
+          showToast("このブラウザは通知に未対応です（画面上通知は有効）");
+          return;
+        }
+        try {
+          const perm = await Notification.requestPermission();
+          showToast(perm === "granted" ? "通知を有効にしました" : "画面上通知で案内します");
+        } catch {
+          showToast("画面上通知で案内します");
+        }
+      });
+
+      async function fetchWithTimeout(url, options = {}, ms = 6000) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), ms);
+        try {
+          return await fetch(url, { ...options, signal: ctrl.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      function onPollUpdated(poll) {
+        const validPoll = poll && typeof poll === "object" && poll.active ? poll : null;
+        if (validPoll && validPoll.pollId && validPoll.pollId !== lastNotifiedId) {
+          lastNotifiedId = validPoll.pollId;
+          try { localStorage.setItem(`l36_notified_${ROOM}`, lastNotifiedId); } catch {}
+          showToast("アンケートが公開された");
+          setTab("poll");
+          if ("Notification" in window && Notification.permission === "granted") {
+            try {
+              new Notification("L3-6INFORMATION", { body: "アンケートが公開された" });
+            } catch {}
+          }
+        }
+
+        const prevId = latestPoll?.pollId;
+        latestPoll = validPoll;
+
+        if (!validPoll || !Array.isArray(validPoll.options) || validPoll.options.length === 0) {
+          pollQuestionEl.textContent = "現在公開中のアンケートはありません";
+          pollOptionsEl.innerHTML = "";
+          selectedChoice = null;
+          sendVoteBtn.disabled = true;
+          pollStatus.textContent = "";
+          return;
+        }
+
+        if (prevId !== validPoll.pollId) {
+          const existing = validPoll.entries?.[voterId]?.choice;
+          selectedChoice = Number.isInteger(Number(existing)) ? Number(existing) : null;
+        }
+
+        pollQuestionEl.textContent = validPoll.question || "アンケート";
+        pollOptionsEl.innerHTML = "";
+        validPoll.options.forEach((label, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "opt-btn" + (selectedChoice === idx ? " is-selected" : "");
+          btn.textContent = label;
+          btn.addEventListener("click", () => {
+            selectedChoice = idx;
+            [...pollOptionsEl.children].forEach((el, i) => {
+              el.classList.toggle("is-selected", i === idx);
+            });
+            sendVoteBtn.disabled = Boolean(validPoll.closed);
+          });
+          pollOptionsEl.appendChild(btn);
+        });
+
+        sendVoteBtn.disabled = Boolean(validPoll.closed) || selectedChoice === null;
+        pollStatus.textContent = validPoll.closed ? "投票は締め切られました" : "選択肢を選んで投票してください";
+      }
+
+      sendCommentBtn.addEventListener("click", async () => {
+        const text = commentInput.value.trim();
+        if (!text) return;
+        sendCommentBtn.disabled = true;
+        const payload = { text, ts: Date.now() };
+        try { bc?.postMessage(payload); } catch {}
+        try {
+          const res = await fetchWithTimeout(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/comments.json`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          commentInput.value = "";
+          commentStatus.textContent = "送信しました";
+        } catch {
+          commentStatus.textContent = "通信エラーのため再試行してください";
+        } finally {
+          sendCommentBtn.disabled = false;
+        }
+      });
+
+      sendVoteBtn.addEventListener("click", async () => {
+        if (!latestPoll?.pollId || selectedChoice === null || latestPoll.closed) return;
+        sendVoteBtn.disabled = true;
+        const entry = { choice: selectedChoice, ts: Date.now() };
+        try {
+          const url = `${DB_URL}/rooms/${encodeURIComponent(ROOM)}/poll/entries/${encodeURIComponent(voterId)}.json`;
+          const res = await fetchWithTimeout(url, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(entry)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          pollStatus.textContent = "投票を記録しました（変更可）";
+        } catch {
+          pollStatus.textContent = "投票の送信に失敗しました";
+        } finally {
+          sendVoteBtn.disabled = Boolean(latestPoll.closed);
+        }
+      });
+
+      if (bc) {
+        bc.onmessage = (ev) => {
+          if (ev.data?.type === "poll") onPollUpdated(ev.data.poll);
+        };
+      }
+
+      let pollDelay = 1200;
+      async function syncPollLoop() {
+        try {
+          const res = await fetchWithTimeout(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/poll.json`, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          onPollUpdated(data);
+          pollDelay = 1200;
+        } catch {
+          pollDelay = Math.min(8000, pollDelay * 1.5);
+        } finally {
+          setTimeout(syncPollLoop, pollDelay);
+        }
+      }
+      syncPollLoop();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>L3-6INFORMATION 表示画面</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      background: #111827;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    }
+    .stage-viewport {
+      position: relative;
+      width: 100%;
+      max-width: 1280px;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      flex-shrink: 0;
+      transform-origin: center center;
+      overflow: hidden;
+      background: transparent;
+    }
+    .stage.chroma-green { background: #00ff00; }
+
+    .site-header {
+      position: absolute;
+      top: 24px;
+      right: 48px;
+      z-index: 25;
+      background: #0f172a;
+      border: 2px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 22px;
+    }
+    .site-title {
+      color: #ffffff;
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+    .notify-banner {
+      position: absolute;
+      top: 104px;
+      right: 48px;
+      z-index: 40;
+      background: #0f4c81;
+      color: #ffffff;
+      border: 3px solid #f8fafc;
+      border-radius: 12px;
+      padding: 14px 26px;
+      font-size: 28px;
+      font-weight: 900;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .notify-banner.is-hidden {
+      opacity: 0;
+      transform: translateY(-14px);
+      pointer-events: none;
+    }
+    .pinned-bar {
+      position: absolute;
+      left: 440px;
+      top: 40px;
+      max-width: 980px;
+      z-index: 20;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 3px solid #d97706;
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 26px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pinned-bar.is-hidden { display: none; }
+
+    .yt-chat {
+      position: absolute;
+      left: 36px;
+      top: 40px;
+      width: 380px;
+      max-height: 460px;
+      background: #0f172a;
+      border: 2px solid #475569;
+      border-radius: 12px;
+      padding: 12px 14px;
+      z-index: 8;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .yt-chat.is-hidden { display: none; }
+    .yt-chat-header {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: #7dd3fc;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 6px;
+    }
+    .yt-chat-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow: hidden;
+    }
+    .yt-chat-item {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+      font-size: 18px;
+      line-height: 1.35;
+      color: #f8fafc;
+      background: #1e293b;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .yt-chat-time { font-size: 13px; color: #94a3b8; flex-shrink: 0; }
+    .yt-chat-text { word-break: break-word; }
+
+    .wn-poll-shell {
+      position: absolute;
+      left: 58px;
+      width: 1804px;
+      bottom: 48px;
+      z-index: 10;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+      will-change: transform, opacity;
+    }
+    .wn-poll-shell.is-hidden { display: none; }
+    .wn-poll-shell.is-entering,
+    .wn-poll-shell.is-exiting { opacity: 0; transform: translateY(220px); }
+
+    .wn-poll {
+      width: 1600px;
+      display: grid;
+      grid-template-rows: auto auto;
+      row-gap: 8px;
+    }
+    .wn-slot {
+      grid-column: 1;
+      transition: transform 0.36s ease, opacity 0.24s ease;
+      will-change: transform, opacity;
+    }
+    .wn-slot.is-slide-out { opacity: 0; transform: translateY(var(--slide-y, 36px)); }
+    .wn-slot.is-slide-in { opacity: 0; transform: translateY(var(--slide-y, -36px)); }
+
+    .wn-poll[data-qpos="top"] .wn-slot-q { grid-row: 1; }
+    .wn-poll[data-qpos="top"] .wn-slot-opts { grid-row: 2; }
+    .wn-poll[data-qpos="bottom"] .wn-slot-opts { grid-row: 1; }
+    .wn-poll[data-qpos="bottom"] .wn-slot-q { grid-row: 2; }
+
+    .wn-poll-question-row {
+      display: flex;
+      align-items: center;
+      background: #f8fafc;
+      border: 3px solid #1e293b;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+      height: 96px;
+      padding-right: 20px;
+    }
+    .wn-q-badge {
+      width: 84px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f4c81;
+      color: #ffffff;
+      font-size: 48px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+    .wn-poll-question {
+      flex: 1;
+      padding: 0 24px;
+      font-size: 42px;
+      font-weight: 800;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wn-poll-bars {
+      display: grid;
+      grid-template-columns: repeat(var(--opt-count, 4), minmax(0, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .wn-opt-col { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; }
+    .hee-meter-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 0 18px 10px;
+    }
+    .wn-poll[data-chart="off"] .hee-meter-wrap { display: none; }
+    .hee-meter { width: 100%; max-width: 240px; display: flex; flex-direction: column-reverse; gap: 6px; }
+    .hee-pip { height: 14px; border-radius: 3px; background: transparent; opacity: 0; transition: opacity 0.08s ease; }
+    .hee-pip.is-lit {
+      opacity: 1;
+      background: linear-gradient(to right, var(--c-dark) 0%, var(--c-main) 50%, var(--c-light) 100%);
+      box-shadow: 0 2px 0 var(--c-dark);
+    }
+    .hee-count-badge {
+      font-size: 36px;
+      font-weight: 900;
+      line-height: 1;
+      color: #ffffff;
+      background: #0f172a;
+      border: 2px solid #e2e8f0;
+      border-radius: 999px;
+      padding: 4px 18px;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+    .hee-count-badge.is-visible { opacity: 1; }
+    .wn-opt-label {
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 14px;
+      color: #ffffff;
+      font-size: 32px;
+      font-weight: 800;
+      background: var(--c-main);
+      border: 3px solid #f8fafc;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wn-opt-col[data-idx="0"] { --c-main: #1d4ed8; --c-light: #3b82f6; --c-dark: #172554; }
+    .wn-opt-col[data-idx="1"] { --c-main: #b91c1c; --c-light: #dc2626; --c-dark: #450a0a; }
+    .wn-opt-col[data-idx="2"] { --c-main: #0f766e; --c-light: #14b8a6; --c-dark: #042f2e; }
+    .wn-opt-col[data-idx="3"] { --c-main: #d97706; --c-light: #f59e0b; --c-dark: #451a03; }
+    .wn-opt-col[data-idx="3"] .wn-opt-label { color: #0f172a; }
+    .wn-opt-col[data-idx="4"] { --c-main: #6d28d9; --c-light: #8b5cf6; --c-dark: #2e1065; }
+
+    .wn-qr-panel {
+      position: absolute;
+      left: 1620px;
+      bottom: 0;
+      width: 176px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+      background: #ffffff;
+      border: 3px solid #0f172a;
+      border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+    }
+    .wn-qr-panel.is-hidden { visibility: hidden; pointer-events: none; }
+    .wn-qr-caption-col {
+      display: flex;
+      flex-direction: row-reverse;
+      gap: 4px;
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      color: #0f172a;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      min-height: 132px;
+    }
+    .wn-qr-caption-line { white-space: nowrap; }
+    .wn-qr-box {
+      position: relative;
+      width: 136px;
+      height: 136px;
+      border: 2px solid #0f172a;
+      border-radius: 6px;
+      background: #ffffff;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .wn-qr-box img { width: 100%; height: 100%; object-fit: cover; }
+    .wn-qr-closed {
+      position: absolute;
+      inset: 0;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .wn-qr-closed.is-hidden { display: none; }
+
+    .lane-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+    .comment-card {
+      position: absolute;
+      bottom: 32%;
+      width: 540px;
+      display: flex;
+      align-items: center;
+      transform-origin: center bottom;
+      will-change: transform, opacity;
+    }
+    .comment-card[data-lane="left"] { left: 345px; transform: translateX(-50%); }
+    .comment-card[data-lane="center"] { left: 960px; transform: translateX(-50%); }
+    .comment-card[data-lane="right"] { left: 1575px; transform: translateX(-50%); }
+    .bubble-badge {
+      position: absolute;
+      left: -14px;
+      top: -20px;
+      width: 52px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      background: #ffffff;
+      border: 3px solid #64748b;
+      border-radius: 999px;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
+      z-index: 2;
+    }
+    .comment-bar {
+      width: 100%;
+      min-height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 22px 8px 46px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 28px;
+      font-weight: 800;
+      border: 3px solid #475569;
+      border-radius: 8px;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .comment-card.is-entering { animation: wn-lane-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .comment-card.is-leaving { animation: wn-lane-out 0.36s cubic-bezier(0.4, 0, 0.8, 0.6) forwards; }
+    @keyframes wn-lane-in {
+      0% { opacity: 0; transform: translateX(-50%) translateY(90px) scale(0.92, 0.75); }
+      50% { opacity: 1; transform: translateX(-50%) translateY(-10px) scale(1.03, 1.06); }
+      78% { transform: translateX(-50%) translateY(3px) scale(0.99, 0.97); }
+      100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1, 1); }
+    }
+    @keyframes wn-lane-out {
+      0% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1, 1); }
+      100% { opacity: 0; transform: translateX(-50%) translateY(110px) scale(0.95, 0.85); }
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      background: #0077c8;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-viewport" id="stage-viewport">
+    <div class="stage chroma-green" id="stage">
+      <header class="site-header" aria-label="画面タイトル">
+        <div class="site-title">L3-6INFORMATION</div>
+      </header>
+      <div id="notify-banner" class="notify-banner is-hidden" role="status" aria-live="polite">
+        アンケートが公開された
+      </div>
+      <div id="pinned-bar" class="pinned-bar is-hidden">📌 <span id="pinned-text"></span></div>
+
+      <aside id="chat-feed" class="yt-chat" aria-label="コメント履歴">
+        <div class="yt-chat-header">LIVE CHAT</div>
+        <ul id="chat-list" class="yt-chat-list"></ul>
+      </aside>
+
+      <section id="poll-shell" class="wn-poll-shell is-hidden" data-qpos="top" aria-live="polite">
+        <div id="poll-widget" class="wn-poll" data-chart="off" data-qpos="top">
+          <div id="poll-q-slot" class="wn-slot wn-slot-q">
+            <div class="wn-poll-question-row">
+              <div class="wn-q-badge">Q</div>
+              <div class="wn-poll-question" id="poll-question"></div>
+            </div>
+          </div>
+          <div id="poll-opts-slot" class="wn-slot wn-slot-opts">
+            <div class="wn-poll-bars" id="poll-bars"></div>
+          </div>
+        </div>
+
+        <aside id="poll-qr-panel" class="wn-qr-panel" aria-label="アンケート回答QR">
+          <div class="wn-qr-caption-col">
+            <div class="wn-qr-caption-line">アンケート回答は</div>
+            <div class="wn-qr-caption-line">こちらから</div>
+          </div>
+          <div id="poll-qr-box" class="wn-qr-box">
+            <img id="poll-qr-img" alt="アンケートQRコード" />
+            <span id="poll-qr-closed" class="wn-qr-closed is-hidden">締切</span>
+          </div>
+        </aside>
+      </section>
+
+      <div class="lane-layer" id="lane-layer" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="start-poll-btn" type="button">アンケート開始</button>
+    <button id="chroma-btn" type="button">背景切替</button>
+    <button id="chat-toggle-btn" type="button">チャット欄切替</button>
+    <button id="qpos-btn" type="button">Q上下入れ替え</button>
+    <button id="qr-toggle-btn" type="button">QR表示/締切</button>
+    <button id="reveal-btn" type="button">結果公表</button>
+    <button id="step-reset-btn" type="button">メモリリセット</button>
+    <button id="end-poll-btn" type="button">アンケート終了</button>
+    <button id="poll-demo-btn" type="button">デモ集計テスト</button>
+  </div>
+
+  <script>
+    (() => {
+      const DB_URL = "https://wn-comment-default-rtdb.firebaseio.com";
+      const VOTE_PAGE_BASE = "./vote.html";
+      const ROOM = (new URLSearchParams(location.search).get("room") || "l3-6-info").trim();
+
+      const stageViewport = document.getElementById("stage-viewport");
+      const stage = document.getElementById("stage");
+      const laneLayer = document.getElementById("lane-layer");
+      const chatFeed = document.getElementById("chat-feed");
+      const chatList = document.getElementById("chat-list");
+      const notifyBanner = document.getElementById("notify-banner");
+      const pinnedBar = document.getElementById("pinned-bar");
+      const pinnedText = document.getElementById("pinned-text");
+
+      const pollShell = document.getElementById("poll-shell");
+      const pollWidget = document.getElementById("poll-widget");
+      const pollQSlot = document.getElementById("poll-q-slot");
+      const pollOptsSlot = document.getElementById("poll-opts-slot");
+      const pollBarsEl = document.getElementById("poll-bars");
+      const pollQuestionEl = document.getElementById("poll-question");
+      const pollQrPanel = document.getElementById("poll-qr-panel");
+      const pollQrImg = document.getElementById("poll-qr-img");
+      const pollQrClosed = document.getElementById("poll-qr-closed");
+
+      function fitStage1920x1080() {
+        const vw = stageViewport.clientWidth || window.innerWidth;
+        const vh = stageViewport.clientHeight || (vw * 9) / 16;
+        stage.style.transform = `scale(${Math.min(vw / 1920, vh / 1080)})`;
+      }
+      fitStage1920x1080();
+      window.addEventListener("resize", fitStage1920x1080);
+
+      const targetUrl = `${VOTE_PAGE_BASE}${VOTE_PAGE_BASE.includes("?") ? "&" : "?"}room=${encodeURIComponent(ROOM)}`;
+      pollQrImg.onerror = () => { pollQrImg.onerror = null; pollQrImg.removeAttribute("src"); };
+      pollQrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(targetUrl)}`;
+
+      let lastNotifiedPollId = "";
+      let notifyTimer = null;
+      function showPollPublishedNotice(poll) {
+        if (!poll?.active || !poll?.pollId || poll.pollId === lastNotifiedPollId) return;
+        lastNotifiedPollId = poll.pollId;
+        notifyBanner.classList.remove("is-hidden");
+        clearTimeout(notifyTimer);
+        notifyTimer = setTimeout(() => notifyBanner.classList.add("is-hidden"), 4500);
+      }
+
+      function renderPinnedComment(pin) {
+        if (pin && pin.text) {
+          pinnedText.textContent = pin.text;
+          pinnedBar.classList.remove("is-hidden");
+        } else {
+          pinnedText.textContent = "";
+          pinnedBar.classList.add("is-hidden");
+        }
+      }
+
+      function appendChatHistory(text, ts = Date.now()) {
+        const li = document.createElement("li");
+        li.className = "yt-chat-item";
+        const d = new Date(ts);
+        const timeStr = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+        const timeEl = document.createElement("span");
+        timeEl.className = "yt-chat-time";
+        timeEl.textContent = timeStr;
+        const textEl = document.createElement("span");
+        textEl.className = "yt-chat-text";
+        textEl.textContent = text;
+        li.append(timeEl, textEl);
+        chatList.appendChild(li);
+        while (chatList.children.length > 30) chatList.removeChild(chatList.firstChild);
+        chatList.scrollTop = chatList.scrollHeight;
+      }
+
+      const LANES = ["left", "center", "right"];
+      const busyLanes = new Set();
+      const waitingQueue = [];
+      let laneCursor = 0;
+
+      function pickLane() {
+        for (let i = 0; i < LANES.length; i++) {
+          const c = LANES[(laneCursor + i) % LANES.length];
+          if (!busyLanes.has(c)) { laneCursor = (laneCursor + i + 1) % LANES.length; return c; }
+        }
+        return null;
+      }
+
+      function spawnInLane(text, lane) {
+        busyLanes.add(lane);
+        const card = document.createElement("div");
+        card.className = "comment-card is-entering";
+        card.dataset.lane = lane;
+        const badge = document.createElement("div");
+        badge.className = "bubble-badge";
+        badge.textContent = "💬";
+        const bar = document.createElement("div");
+        bar.className = "comment-bar";
+        bar.textContent = text;
+        card.append(badge, bar);
+        laneLayer.appendChild(card);
+        setTimeout(() => {
+          card.classList.remove("is-entering");
+          card.classList.add("is-leaving");
+          card.addEventListener("animationend", () => { card.remove(); busyLanes.delete(lane); flushWaitingQueue(); }, { once: true });
+        }, 3600);
+      }
+
+      function flushWaitingQueue() {
+        while (waitingQueue.length > 0) {
+          const lane = pickLane();
+          if (!lane) break;
+          spawnInLane(waitingQueue.shift(), lane);
+        }
+      }
+
+      function enqueueComment(text, ts = Date.now()) {
+        const cleaned = String(text || "").trim();
+        if (!cleaned) return;
+        appendChatHistory(cleaned, ts);
+        if (waitingQueue.length > 45) waitingQueue.shift();
+        waitingQueue.push(cleaned);
+        flushWaitingQueue();
+      }
+
+      let currentQPos = "top";
+      let slideBusy = false;
+      function slideSwapQPos(nextPos) {
+        pollShell.dataset.qpos = nextPos;
+        if (nextPos === currentQPos || slideBusy) { currentQPos = nextPos; pollWidget.dataset.qpos = nextPos; return; }
+        slideBusy = true;
+        const toBottom = nextPos === "bottom";
+        pollQSlot.style.setProperty("--slide-y", toBottom ? "36px" : "-36px");
+        pollOptsSlot.style.setProperty("--slide-y", toBottom ? "-36px" : "36px");
+        pollQSlot.classList.add("is-slide-out");
+        pollOptsSlot.classList.add("is-slide-out");
+        setTimeout(() => {
+          currentQPos = nextPos;
+          pollWidget.dataset.qpos = nextPos;
+          pollQSlot.classList.remove("is-slide-out");
+          pollOptsSlot.classList.remove("is-slide-out");
+          pollQSlot.classList.add("is-slide-in");
+          pollOptsSlot.classList.add("is-slide-in");
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            pollQSlot.classList.remove("is-slide-in");
+            pollOptsSlot.classList.remove("is-slide-in");
+          }));
+          setTimeout(() => { slideBusy = false; }, 380);
+        }, 220);
+      }
+
+      function slideInShell() {
+        pollShell.classList.remove("is-hidden");
+        pollShell.classList.add("is-entering");
+        requestAnimationFrame(() => requestAnimationFrame(() => pollShell.classList.remove("is-entering")));
+      }
+
+      function slideOutShell(onDone) {
+        if (pollShell.classList.contains("is-hidden")) { onDone?.(); return; }
+        pollShell.classList.add("is-exiting");
+        setTimeout(() => { pollShell.classList.add("is-hidden"); pollShell.classList.remove("is-exiting"); onDone?.(); }, 440);
+      }
+
+      const MAX_PIPS = 24;
+      let latestLivePoll = null, latestPoll = null, demoPollActive = false, revealLockUntil = 0, heeTimer = null;
+      let litPips = [], targetPips = [], targetCounts = [], currentCounts = [], lastPollKey = "", resettingToZero = false;
+
+      function countVotes(poll) {
+        const opts = Array.isArray(poll?.options) ? poll.options : [];
+        const counts = opts.map(() => 0);
+        const entries = poll?.entries && typeof poll.entries === "object" ? poll.entries : null;
+        if (entries) Object.values(entries).forEach((e) => {
+          const i = Number(e?.choice);
+          if (Number.isInteger(i) && i >= 0 && i < counts.length) counts[i] += 1;
+        });
+        return counts;
+      }
+
+      function stopHeeAnimation() { clearTimeout(heeTimer); heeTimer = null; }
+      function getPollKey(poll) {
+        const c = countVotes(poll);
+        return `${demoPollActive ? "demo" : "live"}|${poll?.pollId || ""}|${Boolean(poll?.chartVisible)}|${poll?.step ?? "all"}|${c.join(",")}`;
+      }
+
+      function buildMeterDOM(poll) {
+        const opts = poll.options || [];
+        const maxVal = Math.max(1, ...countVotes(poll));
+        const unitVotes = Math.max(1, Math.ceil(maxVal / MAX_PIPS));
+        pollBarsEl.innerHTML = "";
+        opts.forEach((label, idx) => {
+          const col = document.createElement("div");
+          col.className = "wn-opt-col"; col.dataset.idx = String(idx);
+          const wrap = document.createElement("div"); wrap.className = "hee-meter-wrap";
+          const meter = document.createElement("div"); meter.className = "hee-meter"; meter.dataset.meterIdx = String(idx);
+          for (let p = 0; p < MAX_PIPS; p++) { const pip = document.createElement("div"); pip.className = "hee-pip"; meter.appendChild(pip); }
+          const badge = document.createElement("div"); badge.className = "hee-count-badge"; badge.dataset.badgeIdx = String(idx); badge.textContent = "0";
+          wrap.append(meter, badge);
+          const labelBox = document.createElement("div"); labelBox.className = "wn-opt-label"; labelBox.textContent = label;
+          col.append(wrap, labelBox);
+          pollBarsEl.appendChild(col);
+        });
+        return unitVotes;
+      }
+
+      function paintHeeState(poll, litArr, countArr, showBadges) {
+        const chartOn = Boolean(poll.chartVisible) || resettingToZero;
+        (poll.options || []).forEach((_, idx) => {
+          const badge = pollBarsEl.querySelector(`[data-badge-idx="${idx}"]`);
+          const meter = pollBarsEl.querySelector(`[data-meter-idx="${idx}"]`);
+          if (!badge || !meter) return;
+          const c = Math.max(0, Number(countArr[idx] || 0));
+          badge.textContent = String(c);
+          badge.classList.toggle("is-visible", chartOn && showBadges && c > 0);
+          const lit = chartOn ? Math.max(0, Number(litArr[idx] || 0)) : 0;
+          [...meter.children].forEach((pip, p) => pip.classList.toggle("is-lit", p < lit));
+        });
+      }
+
+      function runHeeStep(poll, unitVotes, onComplete) {
+        let moved = false;
+        for (let i = 0; i < poll.options.length; i++) {
+          if (litPips[i] < targetPips[i]) { litPips[i] += 1; currentCounts[i] = Math.min(targetCounts[i], litPips[i] * unitVotes); moved = true; }
+          else if (litPips[i] > targetPips[i]) { litPips[i] -= 1; currentCounts[i] = Math.max(0, litPips[i] * unitVotes); moved = true; }
+        }
+        paintHeeState(poll, litPips, currentCounts, true);
+        if (moved) heeTimer = setTimeout(() => runHeeStep(poll, unitVotes, onComplete), resettingToZero ? 55 : 85);
+        else {
+          currentCounts = targetCounts.slice();
+          if (resettingToZero) { resettingToZero = false; pollWidget.dataset.chart = "off"; paintHeeState(poll, litPips, currentCounts, false); }
+          else paintHeeState(poll, litPips, currentCounts, true);
+          heeTimer = null;
+          onComplete?.();
+        }
+      }
+
+      function renderPoll(poll) {
+        latestPoll = poll;
+        if (!poll || !poll.active || !Array.isArray(poll.options) || poll.options.length === 0) {
+          stopHeeAnimation(); resettingToZero = false; lastPollKey = ""; pollShell.classList.add("is-hidden"); return;
+        }
+        showPollPublishedNotice(poll);
+        if (pollShell.classList.contains("is-hidden")) slideInShell();
+        else pollShell.classList.remove("is-hidden", "is-exiting");
+        slideSwapQPos(poll.qpos === "bottom" ? "bottom" : "top");
+        const chartOn = Boolean(poll.chartVisible) || resettingToZero;
+        pollWidget.dataset.chart = chartOn ? "on" : "off";
+        pollBarsEl.style.setProperty("--opt-count", String(poll.options.length));
+        pollQuestionEl.textContent = poll.question || "アンケート";
+        const qrVisible = poll.qrVisible !== false;
+        pollQrPanel.classList.toggle("is-hidden", !qrVisible);
+        pollQrClosed.classList.toggle("is-hidden", !(Boolean(poll.closed) || !qrVisible));
+
+        const key = getPollKey(poll);
+        if (key === lastPollKey) return;
+        lastPollKey = key;
+        stopHeeAnimation();
+        const unitVotes = buildMeterDOM(poll);
+        const len = poll.options.length;
+        if (!poll.chartVisible && !resettingToZero) {
+          litPips = Array(len).fill(0); targetPips = Array(len).fill(0); currentCounts = Array(len).fill(0); targetCounts = Array(len).fill(0);
+          paintHeeState(poll, litPips, currentCounts, false); return;
+        }
+        const rawCounts = countVotes(poll);
+        const total = rawCounts.reduce((a, b) => a + b, 0);
+        const stepLimit = poll.step ?? total;
+        targetCounts = rawCounts.map((c) => Math.min(c, Math.max(0, Number(stepLimit))));
+        targetPips = targetCounts.map((c) => (c > 0 ? Math.min(MAX_PIPS, Math.ceil(c / unitVotes)) : 0));
+        if (litPips.length !== len) { litPips = Array(len).fill(0); currentCounts = Array(len).fill(0); }
+        runHeeStep(poll, unitVotes);
+      }
+
+      async function patchPoll(obj) {
+        if (!DB_URL || demoPollActive) return;
+        try {
+          await fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/poll.json`, {
+            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj)
+          });
+        } catch {}
+      }
+
+      function resetMetersReverse(onDone) {
+        if (!latestPoll?.options) { onDone?.(); return; }
+        stopHeeAnimation(); resettingToZero = true;
+        targetPips = latestPoll.options.map(() => 0); targetCounts = latestPoll.options.map(() => 0); lastPollKey = "";
+        latestPoll = { ...latestPoll, chartVisible: false, step: 0 };
+        if (!litPips.some((n) => n > 0)) { resettingToZero = false; pollWidget.dataset.chart = "off"; onDone?.(); return; }
+        pollWidget.dataset.chart = "on";
+        const unitVotes = buildMeterDOM(latestPoll);
+        paintHeeState(latestPoll, litPips, currentCounts, true);
+        runHeeStep(latestPoll, unitVotes, onDone);
+      }
+
+      document.getElementById("chroma-btn").addEventListener("click", () => stage.classList.toggle("chroma-green"));
+      document.getElementById("chat-toggle-btn").addEventListener("click", () => chatFeed.classList.toggle("is-hidden"));
+      document.getElementById("start-poll-btn").addEventListener("click", async () => {
+        demoPollActive = false;
+        const base = latestLivePoll || latestPoll || { active: true, pollId: `poll_${Date.now()}`, question: "アンケート", options: ["選択肢1", "選択肢2", "選択肢3", "選択肢4"], entries: {} };
+        stopHeeAnimation(); resettingToZero = false; litPips = base.options.map(() => 0); currentCounts = base.options.map(() => 0); lastPollKey = "";
+        pollShell.classList.add("is-hidden");
+        const next = { ...base, active: true, qpos: "top", qrVisible: true, closed: false, chartVisible: false, step: 0 };
+        latestLivePoll = next; renderPoll(next);
+        await patchPoll({ active: true, qpos: "top", qrVisible: true, closed: false, chartVisible: false, step: 0 });
+      });
+      document.getElementById("qpos-btn").addEventListener("click", async () => {
+        if (!latestPoll) return;
+        const nextPos = (latestPoll.qpos || currentQPos) === "bottom" ? "top" : "bottom";
+        const next = { ...latestPoll, qpos: nextPos };
+        if (!demoPollActive && latestLivePoll) latestLivePoll = next;
+        renderPoll(next); await patchPoll({ qpos: nextPos });
+      });
+      document.getElementById("qr-toggle-btn").addEventListener("click", async () => {
+        if (!latestPoll) return;
+        const nextQr = latestPoll.qrVisible === false;
+        const next = { ...latestPoll, qrVisible: nextQr, closed: !nextQr };
+        if (!demoPollActive && latestLivePoll) latestLivePoll = next;
+        renderPoll(next); await patchPoll({ qrVisible: nextQr, closed: !nextQr });
+      });
+      document.getElementById("reveal-btn").addEventListener("click", async () => {
+        const raw = demoPollActive ? latestPoll : (latestLivePoll || latestPoll);
+        const base = {
+          active: true, pollId: raw?.pollId || "live_poll", question: raw?.question || "アンケート",
+          options: Array.isArray(raw?.options) && raw.options.length ? raw.options : ["選択肢1", "選択肢2", "選択肢3", "選択肢4"],
+          entries: raw?.entries && typeof raw.entries === "object" ? raw.entries : {}
+        };
+        const counts = countVotes(base);
+        const total = Math.max(1, counts.reduce((a, b) => a + b, 0));
+        revealLockUntil = Date.now() + 1500; stopHeeAnimation(); resettingToZero = false; slideBusy = false;
+        const next = { ...base, qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: total };
+        if (!demoPollActive) latestLivePoll = next;
+        latestPoll = next;
+        pollQrPanel.classList.add("is-hidden"); pollQrClosed.classList.remove("is-hidden");
+        pollShell.classList.remove("is-hidden", "is-exiting"); pollWidget.dataset.chart = "on";
+        pollBarsEl.style.setProperty("--opt-count", String(next.options.length)); pollQuestionEl.textContent = next.question;
+        slideSwapQPos("bottom");
+        lastPollKey = getPollKey(next);
+        const unitVotes = buildMeterDOM(next);
+        litPips = next.options.map(() => 0); currentCounts = next.options.map(() => 0);
+        targetCounts = counts.slice(); targetPips = targetCounts.map((c) => (c > 0 ? Math.min(MAX_PIPS, Math.ceil(c / unitVotes)) : 0));
+        paintHeeState(next, litPips, currentCounts, false); runHeeStep(next, unitVotes);
+        await patchPoll({ qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: total });
+      });
+      document.getElementById("step-reset-btn").addEventListener("click", async () => { resetMetersReverse(); await patchPoll({ chartVisible: false, step: 0 }); });
+      document.getElementById("end-poll-btn").addEventListener("click", async () => { resetMetersReverse(() => slideOutShell(() => { lastPollKey = ""; })); await patchPoll({ active: false, chartVisible: false, step: 0 }); });
+      document.getElementById("poll-demo-btn").addEventListener("click", () => {
+        demoPollActive = true; resettingToZero = false; stopHeeAnimation(); litPips = [0, 0, 0, 0]; currentCounts = [0, 0, 0, 0]; lastPollKey = "";
+        renderPoll({
+          active: true, pollId: `dummy_${Date.now()}`, qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: 28,
+          question: "【ダミー】動作確認アンケート", options: ["ダミーA", "ダミーB", "ダミーC", "ダミーD"],
+          entries: Object.fromEntries([
+            ...Array.from({ length: 6 }, (_, i) => [`da${i}`, { choice: 0, ts: i }]),
+            ...Array.from({ length: 11 }, (_, i) => [`db${i}`, { choice: 1, ts: i }]),
+            ...Array.from({ length: 9 }, (_, i) => [`dc${i}`, { choice: 2, ts: i }]),
+            ...Array.from({ length: 2 }, (_, i) => [`dd${i}`, { choice: 3, ts: i }])
+          ])
+        });
+      });
+
+      try {
+        const bc = new BroadcastChannel(`wnl-poyon:${ROOM}`);
+        bc.onmessage = (ev) => {
+          if (!ev.data) return;
+          if (ev.data.type === "poll") { demoPollActive = false; latestLivePoll = ev.data.poll; renderPoll(ev.data.poll); }
+          if (ev.data.type === "pin") renderPinnedComment(ev.data.pinned);
+          if (ev.data.text) enqueueComment(ev.data.text, ev.data.ts || Date.now());
+        };
+      } catch {}
+
+      let seenCommentKeys = new Set(), commentsPrimed = false, pollDelay = 1000;
+      async function pollComments() {
+        try {
+          const res = await fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/comments.json?orderBy="$key"&limitToLast=30`, { cache: "no-store" });
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+          if (data && typeof data === "object") {
+            const entries = Object.entries(data).sort(([a], [b]) => a.localeCompare(b));
+            if (!commentsPrimed) { entries.forEach(([k]) => seenCommentKeys.add(k)); commentsPrimed = true; }
+            else {
+              for (const [k, item] of entries) {
+                if (seenCommentKeys.has(k)) continue;
+                seenCommentKeys.add(k);
+                if (item?.text) enqueueComment(item.text, item.ts || Date.now());
+              }
+            }
+          }
+          pollDelay = 1000;
+        } catch { pollDelay = Math.min(8000, pollDelay * 1.5); }
+        finally { setTimeout(pollComments, pollDelay); }
+      }
+
+      async function pollState() {
+        if (!demoPollActive && Date.now() >= revealLockUntil) {
+          try {
+            const [pRes, pinRes] = await Promise.all([
+              fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/poll.json`, { cache: "no-store" }),
+              fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/pinnedComment.json`, { cache: "no-store" })
+            ]);
+            if (pRes.ok) { const p = await pRes.json(); latestLivePoll = p; renderPoll(p); }
+            if (pinRes.ok) { renderPinnedComment(await pinRes.json()); }
+          } catch {}
+        }
+        setTimeout(pollState, 1200);
+      }
+
+      pollComments();
+      pollState();
+    })();
+  </script>
+</body>
+</html>
