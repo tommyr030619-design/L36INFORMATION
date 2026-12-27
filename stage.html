@@ -6,33 +6,46 @@
   <title>L3-6INFORMATION 表示画面</title>
   <style>
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background: #111827;
+      color: #f8fafc;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    }
+    .app-shell {
+      --controls-h: 76px;
+      width: 100vw;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      justify-content: center;
       align-items: center;
-      gap: 14px;
-      background: #111827;
-      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      justify-content: flex-start;
+      gap: 10px;
+      padding: 10px 14px 12px;
     }
+    /* クロマキー対象外の外枠（1920x1080比率 + ボタンエリア分） */
     .stage-viewport {
       position: relative;
       width: 100%;
-      max-width: 1280px;
+      max-width: min(100vw - 28px, calc((100vh - var(--controls-h) - 34px) * 16 / 9));
       aspect-ratio: 16 / 9;
+      flex-shrink: 0;
       overflow: hidden;
-      display: flex;
-      justify-content: center;
-      align-items: center;
+      background: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 8px;
     }
+    /* 厳密に 1920x1080 のクロマキー領域 */
     .stage {
-      position: relative;
+      position: absolute;
+      left: 0;
+      top: 0;
       width: 1920px;
       height: 1080px;
-      flex-shrink: 0;
-      transform-origin: center center;
+      transform-origin: top left;
       overflow: hidden;
       background: transparent;
     }
@@ -378,81 +391,119 @@
       0% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1, 1); }
       100% { opacity: 0; transform: translateX(-50%) translateY(110px) scale(0.95, 0.85); }
     }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* クロマキー外の対話操作エリア */
+    .controls {
+      width: 100%;
+      max-width: 1280px;
+      min-height: 52px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
     button {
-      padding: 8px 14px;
+      padding: 8px 13px;
       border: none;
       border-radius: 6px;
       background: #0077c8;
       color: #fff;
+      font-size: 13px;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: #0284c7; }
+
+    /* OBSブラウザソース等 ?controls=0 で操作バーを隠したい場合 */
+    body.is-controls-hidden .controls { display: none; }
+    body.is-controls-hidden .app-shell { --controls-h: 0px; padding: 0; gap: 0; }
+    body.is-controls-hidden .stage-viewport {
+      max-width: 100vw;
+      width: 100vw;
+      height: 100vh;
+      border: none;
+      border-radius: 0;
     }
   </style>
 </head>
 <body>
-  <div class="stage-viewport" id="stage-viewport">
-    <div class="stage chroma-green" id="stage">
-      <header class="site-header" aria-label="画面タイトル">
-        <div class="site-title">L3-6INFORMATION</div>
-      </header>
-      <div id="notify-banner" class="notify-banner is-hidden" role="status" aria-live="polite">
-        アンケートが公開された
-      </div>
-      <div id="pinned-bar" class="pinned-bar is-hidden">📌 <span id="pinned-text"></span></div>
+  <div class="app-shell" id="app-shell">
+    <div class="stage-viewport" id="stage-viewport">
+      <div class="stage chroma-green" id="stage">
+        <header class="site-header" aria-label="画面タイトル">
+          <div class="site-title">L3-6INFORMATION</div>
+        </header>
+        <div id="notify-banner" class="notify-banner is-hidden" role="status" aria-live="polite">
+          アンケートが公開された
+        </div>
+        <div id="pinned-bar" class="pinned-bar is-hidden">📌 <span id="pinned-text"></span></div>
 
-      <aside id="chat-feed" class="yt-chat" aria-label="コメント履歴">
-        <div class="yt-chat-header">LIVE CHAT</div>
-        <ul id="chat-list" class="yt-chat-list"></ul>
-      </aside>
+        <aside id="chat-feed" class="yt-chat" aria-label="コメント履歴">
+          <div class="yt-chat-header">LIVE CHAT</div>
+          <ul id="chat-list" class="yt-chat-list"></ul>
+        </aside>
 
-      <section id="poll-shell" class="wn-poll-shell is-hidden" data-qpos="top" aria-live="polite">
-        <div id="poll-widget" class="wn-poll" data-chart="off" data-qpos="top">
-          <div id="poll-q-slot" class="wn-slot wn-slot-q">
-            <div class="wn-poll-question-row">
-              <div class="wn-q-badge">Q</div>
-              <div class="wn-poll-question" id="poll-question"></div>
+        <section id="poll-shell" class="wn-poll-shell is-hidden" data-qpos="top" aria-live="polite">
+          <div id="poll-widget" class="wn-poll" data-chart="off" data-qpos="top">
+            <div id="poll-q-slot" class="wn-slot wn-slot-q">
+              <div class="wn-poll-question-row">
+                <div class="wn-q-badge">Q</div>
+                <div class="wn-poll-question" id="poll-question"></div>
+              </div>
+            </div>
+            <div id="poll-opts-slot" class="wn-slot wn-slot-opts">
+              <div class="wn-poll-bars" id="poll-bars"></div>
             </div>
           </div>
-          <div id="poll-opts-slot" class="wn-slot wn-slot-opts">
-            <div class="wn-poll-bars" id="poll-bars"></div>
-          </div>
-        </div>
 
-        <aside id="poll-qr-panel" class="wn-qr-panel" aria-label="アンケート回答QR">
-          <div class="wn-qr-caption-col">
-            <div class="wn-qr-caption-line">アンケート回答は</div>
-            <div class="wn-qr-caption-line">こちらから</div>
-          </div>
-          <div id="poll-qr-box" class="wn-qr-box">
-            <img id="poll-qr-img" alt="アンケートQRコード" />
-            <span id="poll-qr-closed" class="wn-qr-closed is-hidden">締切</span>
-          </div>
-        </aside>
-      </section>
+          <aside id="poll-qr-panel" class="wn-qr-panel" aria-label="アンケート回答QR">
+            <div class="wn-qr-caption-col">
+              <div class="wn-qr-caption-line">アンケート回答は</div>
+              <div class="wn-qr-caption-line">こちらから</div>
+            </div>
+            <div id="poll-qr-box" class="wn-qr-box">
+              <img id="poll-qr-img" alt="アンケートQRコード" />
+              <span id="poll-qr-closed" class="wn-qr-closed is-hidden">締切</span>
+            </div>
+          </aside>
+        </section>
 
-      <div class="lane-layer" id="lane-layer" aria-live="polite"></div>
+        <div class="lane-layer" id="lane-layer" aria-live="polite"></div>
+      </div>
     </div>
-  </div>
 
-  <div class="controls">
-    <button id="start-poll-btn" type="button">アンケート開始</button>
-    <button id="chroma-btn" type="button">背景切替</button>
-    <button id="chat-toggle-btn" type="button">チャット欄切替</button>
-    <button id="qpos-btn" type="button">Q上下入れ替え</button>
-    <button id="qr-toggle-btn" type="button">QR表示/締切</button>
-    <button id="reveal-btn" type="button">結果公表</button>
-    <button id="step-reset-btn" type="button">メモリリセット</button>
-    <button id="end-poll-btn" type="button">アンケート終了</button>
-    <button id="poll-demo-btn" type="button">デモ集計テスト</button>
+    <div class="controls" id="controls-bar" aria-label="対話操作ボタン">
+      <button id="start-poll-btn" type="button">アンケート開始</button>
+      <button id="chroma-btn" type="button">背景切替</button>
+      <button id="chat-toggle-btn" type="button">チャット欄切替</button>
+      <button id="qpos-btn" type="button">Q上下入れ替え</button>
+      <button id="qr-toggle-btn" type="button">QR表示/締切</button>
+      <button id="reveal-btn" type="button">結果公表</button>
+      <button id="step-reset-btn" type="button">メモリリセット</button>
+      <button id="end-poll-btn" type="button">アンケート終了</button>
+      <button id="poll-demo-btn" type="button">デモ集計テスト</button>
+    </div>
   </div>
 
   <script>
     (() => {
       const DB_URL = "https://wn-comment-default-rtdb.firebaseio.com";
       const VOTE_PAGE_BASE = "https://tommyr030619-design.github.io/L36INFORMATION/index.html";
-      const ROOM = (new URLSearchParams(location.search).get("room") || "l3-6-info").trim() || "l3-6-info";
+      const params = new URLSearchParams(location.search);
+      const ROOM = (params.get("room") || "l3-6-info").trim() || "l3-6-info";
+      if (params.get("controls") === "0") {
+        document.body.classList.add("is-controls-hidden");
+      }
 
+      const appShell = document.getElementById("app-shell");
+      const controlsBar = document.getElementById("controls-bar");
       const stageViewport = document.getElementById("stage-viewport");
       const stage = document.getElementById("stage");
       const laneLayer = document.getElementById("lane-layer");
@@ -473,12 +524,29 @@
       const pollQrClosed = document.getElementById("poll-qr-closed");
 
       function fitStage1920x1080() {
-        const vw = stageViewport.clientWidth || window.innerWidth;
-        const vh = stageViewport.clientHeight || (vw * 9) / 16;
-        stage.style.transform = `scale(${Math.min(vw / 1920, vh / 1080)})`;
+        const hiddenControls = document.body.classList.contains("is-controls-hidden");
+        const ctrlH = hiddenControls ? 0 : Math.ceil(controlsBar.getBoundingClientRect().height || 56);
+        appShell.style.setProperty("--controls-h", `${ctrlH + 14}px`);
+
+        const padW = hiddenControls ? 0 : 28;
+        const padH = hiddenControls ? 0 : ctrlH + 38;
+        const availW = Math.max(320, window.innerWidth - padW);
+        const availH = Math.max(180, window.innerHeight - padH);
+        const scale = Math.min(availW / 1920, availH / 1080);
+
+        const vpW = Math.round(1920 * scale);
+        const vpH = Math.round(1080 * scale);
+        stageViewport.style.width = `${vpW}px`;
+        stageViewport.style.height = `${vpH}px`;
+        stageViewport.style.maxWidth = `${vpW}px`;
+        controlsBar.style.maxWidth = `${Math.max(vpW, 640)}px`;
+        stage.style.transform = `scale(${scale})`;
       }
       fitStage1920x1080();
       window.addEventListener("resize", fitStage1920x1080);
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(fitStage1920x1080).observe(controlsBar);
+      }
 
       function buildVoteUrl(room = ROOM) {
         const url = new URL(VOTE_PAGE_BASE);
