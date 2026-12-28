@@ -282,30 +282,33 @@
     .comment-card[data-lane="center"] { left: 960px; transform: translateX(-50%); }
     .comment-card[data-lane="right"] { left: 1575px; transform: translateX(-50%); }
 
-    /* 白の細長いバーの左上に「💬」をそのまま載せる */
+    /* 白の細長いバーの左上にSVG吹き出しアイコンを描画 */
     .bubble-badge {
       position: absolute;
-      left: -10px;
-      top: -24px;
-      width: 48px;
-      height: 48px;
+      left: -12px;
+      top: -26px;
+      width: 52px;
+      height: 52px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 34px;
-      line-height: 1;
-      background: transparent;
-      border: none;
-      text-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
       z-index: 2;
     }
+    .bubble-badge svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 左右に約0.5cm（~19px）の余白を確保しつつ中央揃え＋自動圧縮 */
     .comment-bar {
       width: 100%;
       height: 64px;
       display: flex;
       align-items: center;
-      justify-content: flex-start;
-      padding: 8px 20px 8px 34px;
+      justify-content: center;
+      padding: 8px 19px;
       background: #f8fafc;
       color: #0f172a;
       font-size: 28px;
@@ -317,8 +320,9 @@
     }
     .comment-text {
       display: inline-block;
+      text-align: center;
       white-space: nowrap;
-      transform-origin: left center;
+      transform-origin: center center;
       will-change: transform;
     }
 
@@ -520,6 +524,20 @@
         }
       }
 
+      function createSpeechBubbleIcon() {
+        const wrap = document.createElement("div");
+        wrap.className = "bubble-badge";
+        wrap.setAttribute("aria-hidden", "true");
+        wrap.innerHTML =
+          '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+            '<path d="M12 14C12 10.6863 14.6863 8 18 8H46C49.3137 8 52 10.6863 52 14V36C52 39.3137 49.3137 42 46 42H27L15 54V42H18C14.6863 42 12 39.3137 12 36V14Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="4" stroke-linejoin="round"/>' +
+            '<circle cx="23" cy="25" r="3.4" fill="#0F172A"/>' +
+            '<circle cx="32" cy="25" r="3.4" fill="#0F172A"/>' +
+            '<circle cx="41" cy="25" r="3.4" fill="#0F172A"/>' +
+          '</svg>';
+        return wrap;
+      }
+
       const LANES = ["left", "center", "right"];
       const busyLanes = new Set();
       const waitingQueue = [];
@@ -533,12 +551,14 @@
         return null;
       }
 
+      /* 左右に約0.5cm（~19px、両側で38px）の余白を必ず残して横幅を自動圧縮 */
       function fitCommentTextWidth(bar, textEl) {
         textEl.style.transform = "scaleX(1)";
-        const avail = bar.clientWidth - 4;
+        const marginBothSides = 38;
+        const avail = Math.max(40, bar.clientWidth - marginBothSides);
         const needed = textEl.scrollWidth;
-        if (avail > 0 && needed > avail) {
-          const ratio = Math.max(0.38, avail / needed);
+        if (needed > avail) {
+          const ratio = Math.max(0.28, avail / needed);
           textEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
         }
       }
@@ -549,10 +569,7 @@
         card.className = "comment-card is-entering";
         card.dataset.lane = lane;
 
-        const badge = document.createElement("div");
-        badge.className = "bubble-badge";
-        badge.textContent = "💬";
-
+        const badge = createSpeechBubbleIcon();
         const bar = document.createElement("div");
         bar.className = "comment-bar";
 
@@ -678,7 +695,8 @@
       function stopHeeAnimation() { clearTimeout(heeTimer); heeTimer = null; }
       function getPollKey(poll) {
         const c = countVotes(poll);
-        return `${demoPollActive ? "demo" : "live"}|${poll?.pollId || ""}|${Boolean(poll?.chartVisible)}|${poll?.step ?? "all"}|${c.join(",")}`;
+        const entryCount = poll?.entries && typeof poll.entries === "object" ? Object.keys(poll.entries).length : 0;
+        return `${demoPollActive ? "demo" : "live"}|${poll?.pollId || ""}|${Boolean(poll?.chartVisible)}|${poll?.step ?? "all"}|${entryCount}|${c.join(",")}`;
       }
 
       function buildMeterDOM(poll) {
@@ -816,6 +834,7 @@
 
       document.getElementById("start-poll-btn").addEventListener("click", async () => {
         demoPollActive = false;
+        revealLockUntil = 0;
         const pollId = `poll_${Date.now()}`;
         refreshQrCode(ROOM, pollId);
         const base = latestLivePoll || latestPoll || {
@@ -864,21 +883,31 @@
       });
 
       document.getElementById("reveal-btn").addEventListener("click", async () => {
-        const raw = demoPollActive ? latestPoll : (latestLivePoll || latestPoll);
-        const base = {
-          active: true, pollId: raw?.pollId || "live_poll", question: raw?.question || "アンケート",
-          options: Array.isArray(raw?.options) && raw.options.length ? raw.options : ["選択肢1", "選択肢2", "選択肢3", "選択肢4"],
-          entries: raw?.entries && typeof raw.entries === "object" ? raw.entries : {}
+        demoPollActive = false;
+        let base = latestLivePoll || latestPoll;
+        if (DB_URL) {
+          try {
+            const freshRes = await fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/poll.json?_=${Date.now()}`, { cache: "no-store" });
+            if (freshRes.ok) {
+              const fresh = await freshRes.json();
+              if (fresh && Array.isArray(fresh.options) && fresh.options.length) base = fresh;
+            }
+          } catch {}
+        }
+        const safeBase = {
+          active: true, pollId: base?.pollId || "live_poll", question: base?.question || "アンケート",
+          options: Array.isArray(base?.options) && base.options.length ? base.options : ["選択肢1", "選択肢2", "選択肢3", "選択肢4"],
+          entries: base?.entries && typeof base.entries === "object" ? base.entries : {}
         };
-        const counts = countVotes(base);
+        const counts = countVotes(safeBase);
         const total = Math.max(1, counts.reduce((a, b) => a + b, 0));
-        revealLockUntil = Date.now() + 2500;
+        revealLockUntil = Date.now() + 1800;
         stopHeeAnimation(); resettingToZero = false; slideBusy = false;
 
         const next = {
-          ...base, qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: total
+          ...safeBase, qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: total
         };
-        if (!demoPollActive) latestLivePoll = next;
+        latestLivePoll = next;
         latestPoll = next;
 
         pollQrPanel.classList.add("is-hidden");
@@ -955,7 +984,13 @@
         const bc = new BroadcastChannel(`wnl-poyon:${ROOM}`);
         bc.onmessage = (ev) => {
           if (!ev.data) return;
-          if (ev.data.type === "poll") { demoPollActive = false; latestLivePoll = ev.data.poll; renderPoll(ev.data.poll); }
+          if (ev.data.type === "poll") {
+            demoPollActive = false;
+            revealLockUntil = 0;
+            lastPollKey = "";
+            latestLivePoll = ev.data.poll;
+            renderPoll(ev.data.poll);
+          }
           if (ev.data.type === "pin") renderPinnedComment(ev.data.pinned);
           if (ev.data.text != null) enqueueComment(ev.data.text);
         };
@@ -964,7 +999,7 @@
       let seenCommentKeys = new Set(), commentsPrimed = false, pollDelay = 1000;
       async function pollComments() {
         try {
-          const res = await fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/comments.json?orderBy="$key"&limitToLast=30`, { cache: "no-store" });
+          const res = await fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/comments.json?orderBy="$key"&limitToLast=30&_=${Date.now()}`, { cache: "no-store" });
           if (!res.ok) throw new Error();
           const data = await res.json();
           if (data && typeof data === "object") {
@@ -984,17 +1019,28 @@
       }
 
       async function pollState() {
-        if (!demoPollActive && Date.now() >= revealLockUntil) {
+        if (!demoPollActive) {
           try {
             const [pRes, pinRes] = await Promise.all([
-              fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/poll.json`, { cache: "no-store" }),
-              fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/pinnedComment.json`, { cache: "no-store" })
+              fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/poll.json?_=${Date.now()}`, { cache: "no-store" }),
+              fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/pinnedComment.json?_=${Date.now()}`, { cache: "no-store" })
             ]);
-            if (pRes.ok) { const p = await pRes.json(); latestLivePoll = p; renderPoll(p); }
+            if (pRes.ok) {
+              const p = await pRes.json();
+              latestLivePoll = p;
+              const incomingId = p?.pollId || "";
+              const incomingVotes = p?.entries && typeof p.entries === "object" ? Object.keys(p.entries).length : 0;
+              const currentVotes = latestPoll?.entries && typeof latestPoll.entries === "object" ? Object.keys(latestPoll.entries).length : 0;
+              const hasNewPollOrVote = (incomingId && incomingId !== (latestPoll?.pollId || "")) || incomingVotes > currentVotes;
+              if (Date.now() >= revealLockUntil || hasNewPollOrVote) {
+                if (hasNewPollOrVote) revealLockUntil = 0;
+                renderPoll(p);
+              }
+            }
             if (pinRes.ok) { renderPinnedComment(await pinRes.json()); }
           } catch {}
         }
-        setTimeout(pollState, 1200);
+        setTimeout(pollState, 1000);
       }
 
       pollComments();
