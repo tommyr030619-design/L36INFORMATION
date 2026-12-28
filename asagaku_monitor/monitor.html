@@ -127,47 +127,67 @@
   </div>
 
   <script>
-    const ITEMS = [
-      {
-        no: "01",
-        prio: "red",
-        title: "【論理・表現Ⅱ】比較スライド",
-        lines: [
-          "提出は大晦日で締め切っているが，残る授業で発表が⁉",
-          "何もすることなくて１月が暇になる人‼→10分だけでも取り組もう"
-        ]
-      },
-      {
-        no: "02",
-        prio: "yellow",
-        title: "【BLENDにて】令和8年度 学校評価アンケート",
-        lines: [
-          "2026年12月24日(木)BLEND配信・Dynabookやスマートフォンで回答",
-          "回答期限：2027年１月22日(金)・12:00まで"
-        ]
-      },
-      {
-        no: "03",
-        prio: "blue",
-        title: "【その他】卒業カウントダウンカレンダー",
-        lines: [
-          "まだ未提出の方は自分の担当の日までにお早めに"
-        ]
-      }
+    var DATA_URL = "./data.json";
+    var POLL_MS = 10000;
+    var lastKey = "";
+
+    var FALLBACK_ITEMS = [
+      { no: "01", prio: "red", title: "【論理・表現Ⅱ】比較スライド", lines: ["提出は大晦日で締め切っているが，残る授業で発表が⁉", "何もすることなくて１月が暇になる人‼→10分だけでも取り組もう"] },
+      { no: "02", prio: "yellow", title: "【BLENDにて】令和8年度 学校評価アンケート", lines: ["2026年12月24日(木)BLEND配信・Dynabookやスマートフォンで回答", "回答期限：2027年１月22日(金)・12:00まで"] },
+      { no: "03", prio: "blue", title: "【その他】卒業カウントダウンカレンダー", lines: ["まだ未提出の方は自分の担当の日までにお早めに"] }
     ];
 
-    const grid = document.getElementById("grid");
-    grid.innerHTML = ITEMS.map((item) => `
-      <article class="card" data-prio="${item.prio}">
-        <div class="band"><h2 class="title">${item.title}</h2></div>
-        <div class="body">
-          <span class="no">${item.no}</span>
-          <ul class="lines">
-            ${item.lines.map((l) => `<li class="line"><span class="dot">●</span><span>${l}</span></li>`).join("")}
-          </ul>
-        </div>
-      </article>
-    `).join("");
+    function esc(v) {
+      return String(v == null ? "" : v)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function render(items) {
+      if (!items || !items.length) return;
+      var key = JSON.stringify(items);
+      if (key === lastKey) return;
+      lastKey = key;
+
+      var html = "";
+      for (var i = 0; i < items.length && i < 10; i++) {
+        var it = items[i] || {};
+        var prio = (it.prio === "red" || it.prio === "yellow" || it.prio === "blue") ? it.prio : "blue";
+        var no = it.no || ((i + 1 < 10 ? "0" : "") + (i + 1));
+        var lines = Array.isArray(it.lines) ? it.lines : [];
+        var linesHtml = "";
+        for (var j = 0; j < lines.length; j++) {
+          linesHtml += '<li class="line"><span class="dot">●</span><span>' + esc(lines[j]) + "</span></li>";
+        }
+        html +=
+          '<article class="card" data-prio="' + esc(prio) + '">' +
+            '<div class="band"><h2 class="title">' + esc(it.title || "") + "</h2></div>" +
+            '<div class="body">' +
+              '<span class="no">' + esc(no) + "</span>" +
+              '<ul class="lines">' + linesHtml + "</ul>" +
+            "</div>" +
+          "</article>";
+      }
+      document.getElementById("grid").innerHTML = html;
+    }
+
+    function poll() {
+      var url = DATA_URL + (DATA_URL.indexOf("?") === -1 ? "?" : "&") + "_=" + Date.now();
+      fetch(url, { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) {
+          if (d && Array.isArray(d.items) && d.items.length) render(d.items);
+        })
+        .catch(function () {
+          if (!lastKey) render(FALLBACK_ITEMS);
+        });
+    }
+
+    render(FALLBACK_ITEMS);
+    poll();
+    setInterval(poll, POLL_MS);
   </script>
 </body>
 </html>
