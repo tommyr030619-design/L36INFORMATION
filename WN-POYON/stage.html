@@ -84,7 +84,6 @@
     }
     .pinned-bar.is-hidden { display: none; }
 
-    /* アンケート全体（メーター・選択肢・問バー・QR）の下方向スライドイン／アウト */
     .wn-poll-shell {
       position: absolute;
       left: 58px;
@@ -109,20 +108,14 @@
       grid-template-rows: auto auto;
       row-gap: 8px;
     }
-    /* フェードなしの純粋スライド入れ替え */
     .wn-slot {
       grid-column: 1;
       transform: translate3d(0, 0, 0);
       transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
       will-change: transform;
     }
-    .wn-slot.is-slide-out {
-      transform: translate3d(0, var(--slide-y, 44px), 0);
-    }
-    .wn-slot.is-slide-in {
-      transition: none;
-      transform: translate3d(0, var(--slide-y, -44px), 0);
-    }
+    .wn-slot.is-slide-out { transform: translate3d(0, var(--slide-y, 44px), 0); }
+    .wn-slot.is-slide-in { transition: none; transform: translate3d(0, var(--slide-y, -44px), 0); }
 
     .wn-poll[data-qpos="top"] .wn-slot-q { grid-row: 1; }
     .wn-poll[data-qpos="top"] .wn-slot-opts { grid-row: 2; }
@@ -288,29 +281,31 @@
     .comment-card[data-lane="left"] { left: 345px; transform: translateX(-50%); }
     .comment-card[data-lane="center"] { left: 960px; transform: translateX(-50%); }
     .comment-card[data-lane="right"] { left: 1575px; transform: translateX(-50%); }
+
+    /* 白の細長いバーの左上に「💬」をそのまま載せる */
     .bubble-badge {
       position: absolute;
-      left: -14px;
-      top: -20px;
-      width: 52px;
-      height: 52px;
+      left: -10px;
+      top: -24px;
+      width: 48px;
+      height: 48px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 28px;
-      background: #ffffff;
-      border: 3px solid #64748b;
-      border-radius: 999px;
-      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
+      font-size: 34px;
+      line-height: 1;
+      background: transparent;
+      border: none;
+      text-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
       z-index: 2;
     }
     .comment-bar {
       width: 100%;
-      min-height: 62px;
+      height: 64px;
       display: flex;
       align-items: center;
-      justify-content: center;
-      padding: 8px 22px 8px 46px;
+      justify-content: flex-start;
+      padding: 8px 20px 8px 34px;
       background: #f8fafc;
       color: #0f172a;
       font-size: 28px;
@@ -318,10 +313,15 @@
       border: 3px solid #475569;
       border-radius: 8px;
       box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
-      white-space: nowrap;
       overflow: hidden;
-      text-overflow: ellipsis;
     }
+    .comment-text {
+      display: inline-block;
+      white-space: nowrap;
+      transform-origin: left center;
+      will-change: transform;
+    }
+
     .comment-card.is-entering { animation: wn-lane-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
     .comment-card.is-leaving { animation: wn-lane-out 0.36s cubic-bezier(0.4, 0, 0.8, 0.6) forwards; }
     @keyframes wn-lane-in {
@@ -512,7 +512,7 @@
 
       function renderPinnedComment(pin) {
         if (pin && pin.text) {
-          pinnedText.textContent = pin.text;
+          pinnedText.textContent = String(pin.text);
           pinnedBar.classList.remove("is-hidden");
         } else {
           pinnedText.textContent = "";
@@ -533,23 +533,54 @@
         return null;
       }
 
+      function fitCommentTextWidth(bar, textEl) {
+        textEl.style.transform = "scaleX(1)";
+        const avail = bar.clientWidth - 4;
+        const needed = textEl.scrollWidth;
+        if (avail > 0 && needed > avail) {
+          const ratio = Math.max(0.38, avail / needed);
+          textEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+        }
+      }
+
       function spawnInLane(text, lane) {
         busyLanes.add(lane);
         const card = document.createElement("div");
         card.className = "comment-card is-entering";
         card.dataset.lane = lane;
+
         const badge = document.createElement("div");
         badge.className = "bubble-badge";
         badge.textContent = "💬";
+
         const bar = document.createElement("div");
         bar.className = "comment-bar";
-        bar.textContent = text;
+
+        const textEl = document.createElement("span");
+        textEl.className = "comment-text";
+        textEl.textContent = text;
+
+        bar.appendChild(textEl);
         card.append(badge, bar);
         laneLayer.appendChild(card);
+
+        requestAnimationFrame(() => fitCommentTextWidth(bar, textEl));
+
+        let done = false;
+        const cleanup = () => {
+          if (done) return;
+          done = true;
+          card.remove();
+          busyLanes.delete(lane);
+          flushWaitingQueue();
+        };
+
         setTimeout(() => {
+          if (!card.isConnected) return;
           card.classList.remove("is-entering");
           card.classList.add("is-leaving");
-          card.addEventListener("animationend", () => { card.remove(); busyLanes.delete(lane); flushWaitingQueue(); }, { once: true });
+          card.addEventListener("animationend", cleanup, { once: true });
+          setTimeout(cleanup, 600);
         }, 3600);
       }
 
@@ -561,11 +592,12 @@
         }
       }
 
-      function enqueueComment(text) {
-        const cleaned = String(text || "").trim();
-        if (!cleaned) return;
+      function enqueueComment(rawText) {
+        if (rawText == null) return;
+        const text = String(rawText);
+        if (!text.trim()) return;
         if (waitingQueue.length > 45) waitingQueue.shift();
-        waitingQueue.push(cleaned);
+        waitingQueue.push(text);
         flushWaitingQueue();
       }
 
@@ -669,7 +701,6 @@
         return unitVotes;
       }
 
-      /* 玉入れで上がり切った後（showFinalCounts=true）にメーター下の票数を表示 */
       function paintHeeState(poll, litArr, countArr, showFinalCounts) {
         const chartOn = Boolean(poll.chartVisible) || resettingToZero;
         (poll.options || []).forEach((_, idx) => {
@@ -697,7 +728,6 @@
             moved = true;
           }
         }
-        /* 上昇中は票数バッジを隠したまま、1メモリずつ玉入れ風に点灯 */
         paintHeeState(poll, litPips, currentCounts, false);
         if (moved) {
           heeTimer = setTimeout(() => runHeeStep(poll, unitVotes, onComplete), resettingToZero ? 55 : 90);
@@ -708,7 +738,6 @@
             pollWidget.dataset.chart = "off";
             paintHeeState(poll, litPips, currentCounts, false);
           } else {
-            /* 上がり切ったらメーターの下に票数を表示 */
             paintHeeState(poll, litPips, currentCounts, true);
           }
           heeTimer = null;
@@ -785,7 +814,6 @@
       document.getElementById("chroma-btn").addEventListener("click", () => stage.classList.toggle("chroma-green"));
       document.getElementById("qr-regen-btn").addEventListener("click", () => refreshQrCode(ROOM, latestPoll?.pollId || ""));
 
-      /* アンケート開始：QRあり、選択肢が下、問バーが上で下からスライドイン */
       document.getElementById("start-poll-btn").addEventListener("click", async () => {
         demoPollActive = false;
         const pollId = `poll_${Date.now()}`;
@@ -835,7 +863,6 @@
         renderPoll(next); await patchPoll({ qrVisible: nextQr, closed: !nextQr });
       });
 
-      /* 結果発表：問バーが下・選択肢が上にスライド → 玉入れ風にメーター上昇 → 完了後に票数表示 */
       document.getElementById("reveal-btn").addEventListener("click", async () => {
         const raw = demoPollActive ? latestPoll : (latestLivePoll || latestPoll);
         const base = {
@@ -883,7 +910,6 @@
         await patchPoll({ chartVisible: false, step: 0 });
       });
 
-      /* アンケート終了：メーター・選択肢・問バー・QRをまとめて下へスライドアウト */
       document.getElementById("end-poll-btn").addEventListener("click", async () => {
         stopHeeAnimation();
         resettingToZero = false;
@@ -931,7 +957,7 @@
           if (!ev.data) return;
           if (ev.data.type === "poll") { demoPollActive = false; latestLivePoll = ev.data.poll; renderPoll(ev.data.poll); }
           if (ev.data.type === "pin") renderPinnedComment(ev.data.pinned);
-          if (ev.data.text) enqueueComment(ev.data.text);
+          if (ev.data.text != null) enqueueComment(ev.data.text);
         };
       } catch {}
 
@@ -948,7 +974,7 @@
               for (const [k, item] of entries) {
                 if (seenCommentKeys.has(k)) continue;
                 seenCommentKeys.add(k);
-                if (item?.text) enqueueComment(item.text);
+                if (item?.text != null) enqueueComment(item.text);
               }
             }
           }
