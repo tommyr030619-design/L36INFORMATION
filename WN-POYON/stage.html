@@ -26,7 +26,6 @@
       gap: 10px;
       padding: 10px 14px 12px;
     }
-    /* クロマキー対象外の外枠（1920x1080比率 + ボタンエリア分） */
     .stage-viewport {
       position: relative;
       width: 100%;
@@ -38,7 +37,6 @@
       border: 1px solid #334155;
       border-radius: 8px;
     }
-    /* 厳密に 1920x1080 のクロマキー領域 */
     .stage {
       position: absolute;
       left: 0;
@@ -67,31 +65,11 @@
       font-weight: 900;
       letter-spacing: 0.08em;
     }
-    .notify-banner {
-      position: absolute;
-      top: 104px;
-      right: 48px;
-      z-index: 40;
-      background: #0f4c81;
-      color: #ffffff;
-      border: 3px solid #f8fafc;
-      border-radius: 12px;
-      padding: 14px 26px;
-      font-size: 28px;
-      font-weight: 900;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
-      transition: opacity 0.25s ease, transform 0.25s ease;
-    }
-    .notify-banner.is-hidden {
-      opacity: 0;
-      transform: translateY(-14px);
-      pointer-events: none;
-    }
     .pinned-bar {
       position: absolute;
-      left: 440px;
+      left: 48px;
       top: 40px;
-      max-width: 980px;
+      max-width: 1370px;
       z-index: 20;
       background: #0f172a;
       color: #f8fafc;
@@ -106,66 +84,24 @@
     }
     .pinned-bar.is-hidden { display: none; }
 
-    .yt-chat {
-      position: absolute;
-      left: 36px;
-      top: 40px;
-      width: 380px;
-      max-height: 460px;
-      background: #0f172a;
-      border: 2px solid #475569;
-      border-radius: 12px;
-      padding: 12px 14px;
-      z-index: 8;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      overflow: hidden;
-    }
-    .yt-chat.is-hidden { display: none; }
-    .yt-chat-header {
-      font-size: 14px;
-      font-weight: 800;
-      letter-spacing: 0.1em;
-      color: #7dd3fc;
-      border-bottom: 1px solid #334155;
-      padding-bottom: 6px;
-    }
-    .yt-chat-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      overflow: hidden;
-    }
-    .yt-chat-item {
-      display: flex;
-      gap: 8px;
-      align-items: baseline;
-      font-size: 18px;
-      line-height: 1.35;
-      color: #f8fafc;
-      background: #1e293b;
-      padding: 6px 10px;
-      border-radius: 8px;
-    }
-    .yt-chat-time { font-size: 13px; color: #94a3b8; flex-shrink: 0; }
-    .yt-chat-text { word-break: break-word; }
-
+    /* アンケート枠：出題時は下からIN、終了時は下へOUT */
     .wn-poll-shell {
       position: absolute;
       left: 58px;
       width: 1804px;
       bottom: 48px;
       z-index: 10;
-      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+      transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
       will-change: transform, opacity;
     }
     .wn-poll-shell.is-hidden { display: none; }
     .wn-poll-shell.is-entering,
-    .wn-poll-shell.is-exiting { opacity: 0; transform: translateY(220px); }
+    .wn-poll-shell.is-exiting {
+      opacity: 0;
+      transform: translate3d(0, 240px, 0);
+    }
 
     .wn-poll {
       width: 1600px;
@@ -318,7 +254,8 @@
       justify-content: center;
       flex-shrink: 0;
     }
-    .wn-qr-box img { width: 100%; height: 100%; object-fit: cover; }
+    .wn-qr-box img,
+    .wn-qr-box canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
     .wn-qr-closed {
       position: absolute;
       inset: 0;
@@ -392,7 +329,6 @@
       100% { opacity: 0; transform: translateX(-50%) translateY(110px) scale(0.95, 0.85); }
     }
 
-    /* クロマキー外の対話操作エリア */
     .controls {
       width: 100%;
       max-width: 1280px;
@@ -421,7 +357,6 @@
     }
     button:hover { background: #0284c7; }
 
-    /* OBSブラウザソース等 ?controls=0 で操作バーを隠したい場合 */
     body.is-controls-hidden .controls { display: none; }
     body.is-controls-hidden .app-shell { --controls-h: 0px; padding: 0; gap: 0; }
     body.is-controls-hidden .stage-viewport {
@@ -440,17 +375,9 @@
         <header class="site-header" aria-label="画面タイトル">
           <div class="site-title">L3-6INFORMATION</div>
         </header>
-        <div id="notify-banner" class="notify-banner is-hidden" role="status" aria-live="polite">
-          アンケートが公開された
-        </div>
         <div id="pinned-bar" class="pinned-bar is-hidden">📌 <span id="pinned-text"></span></div>
 
-        <aside id="chat-feed" class="yt-chat" aria-label="コメント履歴">
-          <div class="yt-chat-header">LIVE CHAT</div>
-          <ul id="chat-list" class="yt-chat-list"></ul>
-        </aside>
-
-        <section id="poll-shell" class="wn-poll-shell is-hidden" data-qpos="top" aria-live="polite">
+        <section id="poll-shell" class="wn-poll-shell is-hidden is-entering" data-qpos="top" aria-live="polite">
           <div id="poll-widget" class="wn-poll" data-chart="off" data-qpos="top">
             <div id="poll-q-slot" class="wn-slot wn-slot-q">
               <div class="wn-poll-question-row">
@@ -482,9 +409,9 @@
     <div class="controls" id="controls-bar" aria-label="対話操作ボタン">
       <button id="start-poll-btn" type="button">アンケート開始</button>
       <button id="chroma-btn" type="button">背景切替</button>
-      <button id="chat-toggle-btn" type="button">チャット欄切替</button>
       <button id="qpos-btn" type="button">Q上下入れ替え</button>
       <button id="qr-toggle-btn" type="button">QR表示/締切</button>
+      <button id="qr-regen-btn" type="button">QR再生成</button>
       <button id="reveal-btn" type="button">結果公表</button>
       <button id="step-reset-btn" type="button">メモリリセット</button>
       <button id="end-poll-btn" type="button">アンケート終了</button>
@@ -496,6 +423,7 @@
     (() => {
       const DB_URL = "https://wn-comment-default-rtdb.firebaseio.com";
       const VOTE_PAGE_BASE = "https://tommyr030619-design.github.io/L36INFORMATION/WN-POYON/index.html";
+      const QR_ROTATE_MS = 0; // 0なら自動ローテーションなし。例: 30000 で30秒ごとにQR更新
       const params = new URLSearchParams(location.search);
       const ROOM = (params.get("room") || "l3-6-info").trim() || "l3-6-info";
       if (params.get("controls") === "0") {
@@ -507,9 +435,6 @@
       const stageViewport = document.getElementById("stage-viewport");
       const stage = document.getElementById("stage");
       const laneLayer = document.getElementById("lane-layer");
-      const chatFeed = document.getElementById("chat-feed");
-      const chatList = document.getElementById("chat-list");
-      const notifyBanner = document.getElementById("notify-banner");
       const pinnedBar = document.getElementById("pinned-bar");
       const pinnedText = document.getElementById("pinned-text");
 
@@ -548,15 +473,17 @@
         new ResizeObserver(fitStage1920x1080).observe(controlsBar);
       }
 
-      function buildVoteUrl(room = ROOM) {
+      function buildVoteUrl(room = ROOM, token = "") {
         const url = new URL(VOTE_PAGE_BASE);
         url.searchParams.set("room", room);
+        if (token) url.searchParams.set("qr", token);
         return url.toString();
       }
 
-      function refreshQrCode(room = ROOM) {
+      function refreshQrCode(room = ROOM, pollId = "") {
         if (!pollQrImg) return;
-        const targetUrl = buildVoteUrl(room);
+        const token = `${pollId || "live"}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+        const targetUrl = buildVoteUrl(room, token);
         pollQrImg.title = targetUrl;
         pollQrImg.alt = `アンケートQRコード (${targetUrl})`;
         pollQrImg.onerror = () => {
@@ -565,18 +492,16 @@
         };
         pollQrImg.src =
           "https://api.qrserver.com/v1/create-qr-code/" +
-          `?size=240x240&margin=8&data=${encodeURIComponent(targetUrl)}&t=${Date.now()}`;
+          `?size=240x240&margin=8&data=${encodeURIComponent(targetUrl)}`;
       }
       refreshQrCode(ROOM);
 
-      let lastNotifiedPollId = "";
-      let notifyTimer = null;
-      function showPollPublishedNotice(poll) {
-        if (!poll?.active || !poll?.pollId || poll.pollId === lastNotifiedPollId) return;
-        lastNotifiedPollId = poll.pollId;
-        notifyBanner.classList.remove("is-hidden");
-        clearTimeout(notifyTimer);
-        notifyTimer = setTimeout(() => notifyBanner.classList.add("is-hidden"), 4500);
+      if (QR_ROTATE_MS > 0) {
+        setInterval(() => {
+          if (!pollQrPanel.classList.contains("is-hidden")) {
+            refreshQrCode(ROOM, latestPoll?.pollId || "");
+          }
+        }, QR_ROTATE_MS);
       }
 
       function renderPinnedComment(pin) {
@@ -587,23 +512,6 @@
           pinnedText.textContent = "";
           pinnedBar.classList.add("is-hidden");
         }
-      }
-
-      function appendChatHistory(text, ts = Date.now()) {
-        const li = document.createElement("li");
-        li.className = "yt-chat-item";
-        const d = new Date(ts);
-        const timeStr = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-        const timeEl = document.createElement("span");
-        timeEl.className = "yt-chat-time";
-        timeEl.textContent = timeStr;
-        const textEl = document.createElement("span");
-        textEl.className = "yt-chat-text";
-        textEl.textContent = text;
-        li.append(timeEl, textEl);
-        chatList.appendChild(li);
-        while (chatList.children.length > 30) chatList.removeChild(chatList.firstChild);
-        chatList.scrollTop = chatList.scrollHeight;
       }
 
       const LANES = ["left", "center", "right"];
@@ -647,10 +555,9 @@
         }
       }
 
-      function enqueueComment(text, ts = Date.now()) {
+      function enqueueComment(text) {
         const cleaned = String(text || "").trim();
         if (!cleaned) return;
-        appendChatHistory(cleaned, ts);
         if (waitingQueue.length > 45) waitingQueue.shift();
         waitingQueue.push(cleaned);
         flushWaitingQueue();
@@ -682,21 +589,37 @@
         }, 220);
       }
 
+      let shellAnimating = false;
       function slideInShell() {
-        pollShell.classList.remove("is-hidden");
+        if (!pollShell.classList.contains("is-hidden") && !pollShell.classList.contains("is-exiting")) return;
+        shellAnimating = true;
+        pollShell.classList.remove("is-hidden", "is-exiting");
         pollShell.classList.add("is-entering");
-        requestAnimationFrame(() => requestAnimationFrame(() => pollShell.classList.remove("is-entering")));
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            pollShell.classList.remove("is-entering");
+            setTimeout(() => { shellAnimating = false; }, 460);
+          });
+        });
       }
 
       function slideOutShell(onDone) {
         if (pollShell.classList.contains("is-hidden")) { onDone?.(); return; }
+        shellAnimating = true;
+        pollShell.classList.remove("is-entering");
         pollShell.classList.add("is-exiting");
-        setTimeout(() => { pollShell.classList.add("is-hidden"); pollShell.classList.remove("is-exiting"); onDone?.(); }, 440);
+        setTimeout(() => {
+          pollShell.classList.add("is-hidden");
+          pollShell.classList.remove("is-exiting");
+          shellAnimating = false;
+          onDone?.();
+        }, 460);
       }
 
       const MAX_PIPS = 24;
       let latestLivePoll = null, latestPoll = null, demoPollActive = false, revealLockUntil = 0, heeTimer = null;
       let litPips = [], targetPips = [], targetCounts = [], currentCounts = [], lastPollKey = "", resettingToZero = false;
+      let lastSeenPollId = "";
 
       function countVotes(poll) {
         const opts = Array.isArray(poll?.options) ? poll.options : [];
@@ -769,11 +692,19 @@
       function renderPoll(poll) {
         latestPoll = poll;
         if (!poll || !poll.active || !Array.isArray(poll.options) || poll.options.length === 0) {
-          stopHeeAnimation(); resettingToZero = false; lastPollKey = ""; pollShell.classList.add("is-hidden"); return;
+          stopHeeAnimation();
+          resettingToZero = false;
+          lastPollKey = "";
+          if (!shellAnimating) slideOutShell();
+          return;
         }
-        showPollPublishedNotice(poll);
-        if (pollShell.classList.contains("is-hidden")) slideInShell();
-        else pollShell.classList.remove("is-hidden", "is-exiting");
+
+        if (poll.pollId && poll.pollId !== lastSeenPollId) {
+          lastSeenPollId = poll.pollId;
+          refreshQrCode(ROOM, poll.pollId);
+        }
+
+        slideInShell();
         slideSwapQPos(poll.qpos === "bottom" ? "bottom" : "top");
         const chartOn = Boolean(poll.chartVisible) || resettingToZero;
         pollWidget.dataset.chart = chartOn ? "on" : "off";
@@ -824,16 +755,18 @@
       }
 
       document.getElementById("chroma-btn").addEventListener("click", () => stage.classList.toggle("chroma-green"));
-      document.getElementById("chat-toggle-btn").addEventListener("click", () => chatFeed.classList.toggle("is-hidden"));
+      document.getElementById("qr-regen-btn").addEventListener("click", () => refreshQrCode(ROOM, latestPoll?.pollId || ""));
       document.getElementById("start-poll-btn").addEventListener("click", async () => {
         demoPollActive = false;
-        refreshQrCode(ROOM);
-        const base = latestLivePoll || latestPoll || { active: true, pollId: `poll_${Date.now()}`, question: "アンケート", options: ["選択肢1", "選択肢2", "選択肢3", "選択肢4"], entries: {} };
+        const pollId = `poll_${Date.now()}`;
+        refreshQrCode(ROOM, pollId);
+        const base = latestLivePoll || latestPoll || { active: true, pollId, question: "アンケート", options: ["選択肢1", "選択肢2", "選択肢3", "選択肢4"], entries: {} };
         stopHeeAnimation(); resettingToZero = false; litPips = base.options.map(() => 0); currentCounts = base.options.map(() => 0); lastPollKey = "";
-        pollShell.classList.add("is-hidden");
-        const next = { ...base, active: true, qpos: "top", qrVisible: true, closed: false, chartVisible: false, step: 0 };
-        latestLivePoll = next; renderPoll(next);
-        await patchPoll({ active: true, qpos: "top", qrVisible: true, closed: false, chartVisible: false, step: 0 });
+        pollShell.classList.add("is-hidden", "is-entering");
+        const next = { ...base, active: true, pollId, qpos: "top", qrVisible: true, closed: false, chartVisible: false, step: 0 };
+        latestLivePoll = next; lastSeenPollId = pollId;
+        renderPoll(next);
+        await patchPoll({ active: true, pollId, qpos: "top", qrVisible: true, closed: false, chartVisible: false, step: 0 });
       });
       document.getElementById("qpos-btn").addEventListener("click", async () => {
         if (!latestPoll) return;
@@ -845,7 +778,7 @@
       document.getElementById("qr-toggle-btn").addEventListener("click", async () => {
         if (!latestPoll) return;
         const nextQr = latestPoll.qrVisible === false;
-        if (nextQr) refreshQrCode(ROOM);
+        if (nextQr) refreshQrCode(ROOM, latestPoll.pollId || "");
         const next = { ...latestPoll, qrVisible: nextQr, closed: !nextQr };
         if (!demoPollActive && latestLivePoll) latestLivePoll = next;
         renderPoll(next); await patchPoll({ qrVisible: nextQr, closed: !nextQr });
@@ -864,7 +797,7 @@
         if (!demoPollActive) latestLivePoll = next;
         latestPoll = next;
         pollQrPanel.classList.add("is-hidden"); pollQrClosed.classList.remove("is-hidden");
-        pollShell.classList.remove("is-hidden", "is-exiting"); pollWidget.dataset.chart = "on";
+        pollShell.classList.remove("is-hidden", "is-exiting", "is-entering"); pollWidget.dataset.chart = "on";
         pollBarsEl.style.setProperty("--opt-count", String(next.options.length)); pollQuestionEl.textContent = next.question;
         slideSwapQPos("bottom");
         lastPollKey = getPollKey(next);
@@ -875,11 +808,16 @@
         await patchPoll({ qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: total });
       });
       document.getElementById("step-reset-btn").addEventListener("click", async () => { resetMetersReverse(); await patchPoll({ chartVisible: false, step: 0 }); });
-      document.getElementById("end-poll-btn").addEventListener("click", async () => { resetMetersReverse(() => slideOutShell(() => { lastPollKey = ""; })); await patchPoll({ active: false, chartVisible: false, step: 0 }); });
+      document.getElementById("end-poll-btn").addEventListener("click", async () => {
+        resetMetersReverse(() => slideOutShell(() => { lastPollKey = ""; }));
+        await patchPoll({ active: false, chartVisible: false, step: 0 });
+      });
       document.getElementById("poll-demo-btn").addEventListener("click", () => {
         demoPollActive = true; resettingToZero = false; stopHeeAnimation(); litPips = [0, 0, 0, 0]; currentCounts = [0, 0, 0, 0]; lastPollKey = "";
+        const dummyId = `dummy_${Date.now()}`;
+        refreshQrCode(ROOM, dummyId);
         renderPoll({
-          active: true, pollId: `dummy_${Date.now()}`, qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: 28,
+          active: true, pollId: dummyId, qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: 28,
           question: "【ダミー】動作確認アンケート", options: ["ダミーA", "ダミーB", "ダミーC", "ダミーD"],
           entries: Object.fromEntries([
             ...Array.from({ length: 6 }, (_, i) => [`da${i}`, { choice: 0, ts: i }]),
@@ -896,7 +834,7 @@
           if (!ev.data) return;
           if (ev.data.type === "poll") { demoPollActive = false; latestLivePoll = ev.data.poll; renderPoll(ev.data.poll); }
           if (ev.data.type === "pin") renderPinnedComment(ev.data.pinned);
-          if (ev.data.text) enqueueComment(ev.data.text, ev.data.ts || Date.now());
+          if (ev.data.text) enqueueComment(ev.data.text);
         };
       } catch {}
 
@@ -913,7 +851,7 @@
               for (const [k, item] of entries) {
                 if (seenCommentKeys.has(k)) continue;
                 seenCommentKeys.add(k);
-                if (item?.text) enqueueComment(item.text, item.ts || Date.now());
+                if (item?.text) enqueueComment(item.text);
               }
             }
           }
