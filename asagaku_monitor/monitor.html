@@ -6,56 +6,123 @@
   <title>朝学モニタ</title>
   <style>
     :root {
-      --bg-green: #175c1e; --bg-green-dark: #0c3510; --white: #ffffff; --ink-sub: #1f2937;
-      --red-main: #e11d48; --red-dark: #9f1239; --yellow-main: #d97706; --yellow-dark: #92400e;
-      --blue-main: #0284c7; --blue-dark: #075985;
+      --bg-green: #175c1e;
+      --bg-green-dark: #0c3510;
+      --white: #ffffff;
+      --ink-sub: #14171f;
+      --ink-muted: #5a6275;
+      --red-main: #e11d48;
+      --red-dark: #9f1239;
+      --red-light: #ff6b8b;
+      --yellow-main: #d97706;
+      --yellow-dark: #92400e;
+      --yellow-light: #fbbf24;
+      --blue-main: #0284c7;
+      --blue-dark: #075985;
+      --blue-light: #38bdf8;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      width: 1920px; height: 1080px; overflow: hidden;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
       background: linear-gradient(180deg, var(--bg-green) 0%, var(--bg-green-dark) 100%);
       font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
     }
-    .stage { width: 1920px; height: 1080px; padding: 28px 36px 108px; }
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 44px; align-content: start; }
+    .stage {
+      width: 1920px;
+      height: 1080px;
+      padding: 28px 36px 96px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 24px 10px 76px;
+      position: relative;
+      border-radius: 14px;
+      background: linear-gradient(90deg, #ff4f9a 0%, #e61c6d 60%, #ad0d4c 100%);
+      border: 3px solid var(--white);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+      color: var(--white);
+    }
+    .top-badge {
+      position: absolute;
+      left: -14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 76px;
+      height: 76px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 25%, #ff73ae, #d81563 72%);
+      border: 4px solid var(--white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 900;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+    }
+    .top-title { font-size: 28px; font-weight: 900; letter-spacing: 0.03em; }
+    .top-clock {
+      font-size: 24px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      padding: 4px 16px;
+      border-radius: 999px;
+      background: var(--white);
+      color: #c8145c;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px 42px;
+      align-content: start;
+    }
 
     .card {
       position: relative;
-      padding-top: 34px;
-      padding-left: 34px;
+      display: grid;
+      grid-template-columns: 236px 1fr;
+      border-radius: 14px;
+      background: var(--white);
+      border: 3px solid var(--white);
+      outline: 3px solid var(--dark);
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
       transform-origin: 50% 60%;
       will-change: transform, filter;
     }
-    .card[data-prio="red"] { --main: var(--red-main); --dark: var(--red-dark); --glow: rgba(255, 228, 236, 0.72); }
-    .card[data-prio="yellow"] { --main: var(--yellow-main); --dark: var(--yellow-dark); --glow: rgba(254, 243, 199, 0.75); }
-    .card[data-prio="blue"] { --main: var(--blue-main); --dark: var(--blue-dark); --glow: rgba(224, 242, 254, 0.72); }
-
-    /* 表示時：ニュースCG風のキレ＋白フラッシュ */
-    .card.is-enter {
-      animation: newsEnter 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    .card[data-prio="red"] {
+      --main: var(--red-main);
+      --dark: var(--red-dark);
+      --light: var(--red-light);
+      --glow: rgba(255, 228, 236, 0.72);
     }
+    .card[data-prio="yellow"] {
+      --main: var(--yellow-main);
+      --dark: var(--yellow-dark);
+      --light: var(--yellow-light);
+      --glow: rgba(254, 243, 199, 0.75);
+    }
+    .card[data-prio="blue"] {
+      --main: var(--blue-main);
+      --dark: var(--blue-dark);
+      --light: var(--blue-light);
+      --glow: rgba(224, 242, 254, 0.72);
+    }
+
+    .card.is-enter { animation: newsEnter 620ms cubic-bezier(0.16, 1, 0.3, 1) both; }
     @keyframes newsEnter {
-      0% {
-        opacity: 0;
-        transform: translate3d(-44px, 22px, 0) scale(0.93);
-        filter: brightness(1.65);
-      }
-      55% {
-        opacity: 1;
-        transform: translate3d(6px, -3px, 0) scale(1.025);
-        filter: brightness(1.2);
-      }
-      100% {
-        opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
-        filter: brightness(1);
-      }
+      0% { opacity: 0; transform: translate3d(-44px, 22px, 0) scale(0.93); filter: brightness(1.65); }
+      55% { opacity: 1; transform: translate3d(6px, -3px, 0) scale(1.025); filter: brightness(1.2); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: brightness(1); }
     }
 
-    /* 表示中：定期的な少し拡大＋光線アクセント */
-    .card.is-pulse {
-      animation: newsPulse 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
+    .card.is-pulse { animation: newsPulse 1100ms cubic-bezier(0.22, 1, 0.36, 1) both; }
     @keyframes newsPulse {
       0%   { transform: scale(1); }
       28%  { transform: scale(1.032); }
@@ -66,14 +133,13 @@
       content: "";
       position: absolute;
       inset: -4px;
-      border-radius: 16px;
+      border-radius: 0 12px 12px 0;
       pointer-events: none;
-      overflow: hidden;
       background: linear-gradient(
         112deg,
         transparent 0%,
         transparent 34%,
-        rgba(255, 255, 255, 0.0) 42%,
+        rgba(255, 255, 255, 0) 42%,
         var(--glow) 50%,
         rgba(255, 255, 255, 0.92) 53%,
         var(--glow) 56%,
@@ -92,24 +158,58 @@
     }
 
     .band {
-      margin-left: 42px; margin-right: 10px; height: 38px; padding: 0 16px 0 38px;
-      border-radius: 12px 12px 0 0; background: var(--main); border: 3px solid var(--white); border-bottom: none;
-      display: flex; align-items: center; overflow: hidden;
-    }
-    .title { font-size: 22px; font-weight: 900; color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .body {
-      position: relative; margin-top: -2px; padding: 14px 22px 14px 56px; border-radius: 16px;
-      background: var(--white); border: 4px solid var(--white); outline: 3px solid var(--dark);
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28); overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      padding: 14px 16px 14px 48px;
+      border-radius: 11px 0 0 11px;
+      background: linear-gradient(180deg, var(--light) 0%, var(--main) 52%, var(--dark) 100%);
+      color: var(--white);
+      overflow: visible;
     }
     .no {
-      position: absolute; left: -34px; top: 50%; transform: translateY(-50%);
-      width: 62px; height: 62px; border-radius: 999px; background: var(--main); border: 4px solid var(--white);
-      display: flex; align-items: center; justify-content: center; color: var(--white); font-size: 24px; font-weight: 900;
+      position: absolute;
+      left: -26px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 58px;
+      height: 58px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 25%, var(--light), var(--dark) 78%);
+      border: 4px solid var(--white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--white);
+      font-size: 22px;
+      font-weight: 900;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28);
     }
-    .lines { list-style: none; display: flex; flex-direction: column; gap: 6px; }
-    .line { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 800; color: var(--ink-sub); }
-    .dot { color: var(--main); font-size: 15px; }
+    .title {
+      font-size: 20px;
+      font-weight: 900;
+      line-height: 1.25;
+      color: var(--white);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .body {
+      position: relative;
+      padding: 14px 20px;
+      border-radius: 0 11px 11px 0;
+      background: var(--white);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+    }
+    .lines { list-style: none; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+    .line { display: flex; align-items: flex-start; gap: 10px; font-size: 20px; font-weight: 800; color: var(--ink-sub); line-height: 1.32; }
+    .dot { color: var(--main); font-size: 14px; line-height: 1.65; flex-shrink: 0; }
+
     .dbg {
       position: fixed; right: 16px; bottom: 12px; padding: 4px 10px; border-radius: 8px;
       background: rgba(0, 0, 0, 0.55); color: #e2e8f0; font-size: 12px; font-weight: 700;
@@ -117,13 +217,20 @@
   </style>
 </head>
 <body>
-  <div class="stage"><main class="grid" id="grid"></main></div>
+  <div class="stage">
+    <header class="top-bar">
+      <div class="top-badge">朝学</div>
+      <div class="top-title">L3-6 モーニングリスト</div>
+      <div class="top-clock" id="clock">--:--:--</div>
+    </header>
+    <main class="grid" id="grid"></main>
+  </div>
   <div class="dbg" id="dbg">INIT</div>
   <script>
     var GAS_URL = "https://script.google.com/macros/s/AKfycbzjnF7_BsRVwFYPBXrirZtMv8Hdkb7wMSR9ynVmBxORYmSjJCZrB0eEdBdn-ReRnwQU0Q/exec";
     var POLL_MS = 3000;
-    var PULSE_EVERY_MS = 12000; // 強調アニメの間隔（12秒ごと）
-    var PULSE_STAGGER_MS = 1800; // カードごとのズレ
+    var PULSE_EVERY_MS = 12000;
+    var PULSE_STAGGER_MS = 1800;
     var CH_NAME = "asagaku_dynabook_sync_v1";
     var prevMap = {};
     var lastSigAll = "";
@@ -140,6 +247,13 @@
     }
     function sigOf(it, i) {
       return (it.id || i) + "|" + (it.no || "") + "|" + (it.prio || "") + "|" + (it.title || "") + "|" + JSON.stringify(it.lines || []);
+    }
+
+    function tickClock() {
+      var now = new Date();
+      var p = function (n) { return String(n).padStart(2, "0"); };
+      var el = document.getElementById("clock");
+      if (el) el.textContent = p(now.getHours()) + ":" + p(now.getMinutes()) + ":" + p(now.getSeconds());
     }
 
     function triggerPulse(card) {
@@ -171,8 +285,8 @@
         var delayStyle = enter ? (' style="animation-delay:' + (i * 90) + 'ms"') : "";
         var lHtml = lines.map(function (l) { return '<li class="line"><span class="dot">●</span><span>' + esc(l) + '</span></li>'; }).join("");
         html += '<article class="card' + enter + '" data-prio="' + esc(prio) + '"' + delayStyle + '>' +
-          '<div class="band"><h2 class="title">' + esc(it.title || "") + '</h2></div>' +
-          '<div class="body"><span class="no">' + esc(no) + '</span><ul class="lines">' + lHtml + '</ul></div></article>';
+          '<div class="band"><span class="no">' + esc(no) + '</span><h2 class="title">' + esc(it.title || "") + '</h2></div>' +
+          '<div class="body"><ul class="lines">' + lHtml + '</ul></div></article>';
       }
       prevMap = nextMap;
       grid.innerHTML = html;
@@ -230,6 +344,8 @@
         .catch(function () { pollJsonp(); });
     }
 
+    tickClock();
+    setInterval(tickClock, 1000);
     render(FALLBACK, "FALLBACK");
     poll();
     setInterval(poll, POLL_MS);
