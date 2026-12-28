@@ -1,158 +1,232 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>朝学モニタ 入力</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>L3-6INFORMATION 操作画面</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; }
     body {
-      background: #0f172a; color: #f8fafc;
-      font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; display: grid; gap: 14px; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
       padding: 14px;
+      display: grid;
+      gap: 10px;
     }
-    .wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 12px; }
-    .box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
-    h1 { font-size: 18px; }
+    h1 { margin: 0; font-size: 18px; }
     label { display: grid; gap: 4px; font-size: 13px; color: #cbd5e1; }
-    input, select, textarea {
-      width: 100%; font-size: 16px; padding: 10px; border-radius: 8px;
-      border: 1px solid #475569; background: #0f172a; color: #fff; font-family: inherit;
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 15px;
+      font-family: inherit;
     }
-    textarea { min-height: 80px; }
+    textarea { min-height: 92px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; }
     button {
-      min-height: 42px; padding: 0 14px; border: 0; border-radius: 8px;
-      font-weight: 800; cursor: pointer; color: #fff; background: #334155;
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #0284c7;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
     }
-    .primary { background: #0284c7; }
-    .ok { background: #16a34a; }
-    .danger { background: #e11d48; }
-    .list { display: grid; gap: 8px; }
-    .card-row {
-      background: #0f172a; border: 1px solid #334155; border-radius: 10px;
-      padding: 10px; display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap;
-    }
-    .status { font-size: 13px; color: #86efac; min-height: 18px; }
+    button.ok { background: #16a34a; }
+    button.warn { background: #d97706; color: #0f172a; }
+    button.danger { background: #e11d48; }
+    .status { font-size: 13px; color: #86efac; min-height: 20px; white-space: pre-wrap; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="box">
-      <h1>朝学モニタ 入力（即時反映）</h1>
-      <input type="hidden" id="editIdx" value="-1" />
-      <label>色
-        <select id="prio">
-          <option value="red">赤</option>
-          <option value="yellow">黄</option>
-          <option value="blue">青</option>
-        </select>
+    <div class="card">
+      <h1>L3-6INFORMATION アンケート操作（admin.html）</h1>
+      <label>ルーム名
+        <input id="roomInput" value="l3-6-info" />
       </label>
-      <label>タイトル
-        <input id="title" placeholder="例：【連絡】明日の朝学" />
+      <label>質問文
+        <input id="questionInput" placeholder="例：今日の朝学どうだった？" />
       </label>
-      <label>本文（1行＝1項目）
-        <textarea id="lines" placeholder="1行目&#10;2行目"></textarea>
+      <label>選択肢（1行＝1つ、最大5つ）
+        <textarea id="optionsInput">選択肢1&#10;選択肢2&#10;選択肢3&#10;選択肢4</textarea>
       </label>
       <div class="row">
-        <button class="primary" type="button" id="saveBtn">追加 / 更新</button>
-        <button type="button" id="clearBtn">クリア</button>
-        <button class="ok" type="button" id="pushBtn">表示側に反映</button>
-        <button type="button" id="copyBtn">JSONコピー</button>
+        <button id="startBtn" class="ok" type="button">アンケート開始</button>
+        <button id="revealBtn" type="button">結果公表</button>
+        <button id="qrToggleBtn" class="warn" type="button">QR表示/締切</button>
+        <button id="qposBtn" type="button">Q上下入れ替え</button>
+        <button id="resetChartBtn" type="button">集計リセット</button>
+        <button id="endBtn" class="danger" type="button">アンケート終了</button>
       </div>
-      <div class="status" id="status"></div>
     </div>
-    <div class="box">
-      <div class="list" id="list"></div>
+
+    <div class="card">
+      <label>固定コメント（ピン留め・空で解除）
+        <input id="pinInput" placeholder="例：回答期限は12:00まで" />
+      </label>
+      <div class="row">
+        <button id="pinSaveBtn" type="button">ピン留め反映</button>
+        <button id="pinClearBtn" type="button">ピン解除</button>
+      </div>
+      <div id="status" class="status">待機中</div>
     </div>
   </div>
 
   <script>
-    var LS_KEY = "asagaku_live_items_v1";
-    var CH_NAME = "asagaku_live_channel_v1";
-    var ch = ("BroadcastChannel" in window) ? new BroadcastChannel(CH_NAME) : null;
+    (() => {
+      const DB_URL = "https://wn-comment-default-rtdb.firebaseio.com";
+      const params = new URLSearchParams(location.search);
+      const roomInput = document.getElementById("roomInput");
+      const questionInput = document.getElementById("questionInput");
+      const optionsInput = document.getElementById("optionsInput");
+      const pinInput = document.getElementById("pinInput");
+      const statusEl = document.getElementById("status");
 
-    var FALLBACK = [
-      { no: "01", prio: "red", title: "【論理・表現Ⅱ】比較スライド", lines: ["提出は大晦日で締め切っているが，残る授業で発表が⁉", "何もすることなくて１月が暇になる人‼→10分だけでも取り組もう"] },
-      { no: "02", prio: "yellow", title: "【BLENDにて】令和8年度 学校評価アンケート", lines: ["2026年12月24日(木)BLEND配信・Dynabookやスマートフォンで回答", "回答期限：2027年１月22日(金)・12:00まで"] },
-      { no: "03", prio: "blue", title: "【その他】卒業カウントダウンカレンダー", lines: ["まだ未提出の方は自分の担当の日までにお早めに"] }
-    ];
+      roomInput.value = (params.get("room") || "l3-6-info").trim() || "l3-6-info";
 
-    var items = [];
+      let currentPoll = {
+        active: false,
+        pollId: "poll_init",
+        question: "アンケート",
+        options: ["選択肢1", "選択肢2", "選択肢3", "選択肢4"],
+        qpos: "top",
+        qrVisible: true,
+        closed: false,
+        chartVisible: false,
+        step: 0,
+        entries: {}
+      };
 
-    function setStatus(msg) { document.getElementById("status").textContent = msg; }
-    function renumber() {
-      for (var i = 0; i < items.length; i++) items[i].no = (i + 1 < 10 ? "0" : "") + (i + 1);
-    }
-    function broadcast(publishMsg) {
-      renumber();
-      var payload = { updatedAt: Date.now(), items: items.slice(0, 10) };
-      localStorage.setItem(LS_KEY, JSON.stringify(payload));
-      if (ch) ch.postMessage(payload);
-      if (publishMsg) setStatus(publishMsg);
-    }
-    function esc(s) {
-      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-    function renderList() {
-      renumber();
-      var el = document.getElementById("list");
-      el.innerHTML = items.map(function (it, i) {
-        return '<div class="card-row">' +
-          '<div><strong>' + esc(it.no) + ' [' + esc(it.prio) + '] ' + esc(it.title) + '</strong></div>' +
-          '<div class="row">' +
-            '<button type="button" onclick="editCard(' + i + ')">編集</button>' +
-            '<button class="danger" type="button" onclick="delCard(' + i + ')">削除</button>' +
-          '</div></div>';
-      }).join("");
-    }
-    window.editCard = function (i) {
-      var it = items[i]; if (!it) return;
-      document.getElementById("editIdx").value = String(i);
-      document.getElementById("prio").value = it.prio || "blue";
-      document.getElementById("title").value = it.title || "";
-      document.getElementById("lines").value = (it.lines || []).join("\n");
-    };
-    window.delCard = function (i) {
-      items.splice(i, 1);
-      renderList();
-      broadcast("削除して表示側に反映しました");
-    };
-    function clearForm() {
-      document.getElementById("editIdx").value = "-1";
-      document.getElementById("title").value = "";
-      document.getElementById("lines").value = "";
-    }
-    document.getElementById("clearBtn").addEventListener("click", clearForm);
-    document.getElementById("saveBtn").addEventListener("click", function () {
-      var idx = parseInt(document.getElementById("editIdx").value, 10);
-      var title = document.getElementById("title").value.trim();
-      var lines = document.getElementById("lines").value.split(/\r?\n/).map(function (s) { return s.replace(/^[●・]\s*/, "").trim(); }).filter(Boolean);
-      if (!title || !lines.length) { setStatus("タイトルと本文を入力してください"); return; }
-      var card = { no: "01", prio: document.getElementById("prio").value, title: title, lines: lines };
-      if (idx >= 0 && idx < items.length) items[idx] = card; else items.push(card);
-      renderList();
-      clearForm();
-      broadcast("保存して表示側に反映しました");
-    });
-    document.getElementById("pushBtn").addEventListener("click", function () {
-      broadcast("表示側に再送信しました");
-    });
-    document.getElementById("copyBtn").addEventListener("click", function () {
-      renumber();
-      navigator.clipboard.writeText(JSON.stringify({ updatedAt: new Date().toISOString(), items: items.slice(0, 10) }, null, 2));
-      setStatus("JSONをコピーしました（GitHubのdata.jsonに貼る用）");
-    });
+      function getRoom() {
+        return (roomInput.value || "l3-6-info").trim() || "l3-6-info";
+      }
+      function setStatus(msg, isErr = false) {
+        statusEl.style.color = isErr ? "#fda4af" : "#86efac";
+        statusEl.textContent = msg;
+      }
+      function parseOptions() {
+        const list = optionsInput.value
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 5);
+        return list.length ? list : ["選択肢1", "選択肢2", "選択肢3", "選択肢4"];
+      }
+      function broadcast(type, payload) {
+        try {
+          const bc = new BroadcastChannel(`wnl-poyon:${getRoom()}`);
+          bc.postMessage({ type, ...payload });
+          bc.close();
+        } catch {}
+      }
+      async function rtdbRequest(path, method, body) {
+        const res = await fetch(`${DB_URL}/rooms/${encodeURIComponent(getRoom())}/${path}.json`, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: body === undefined ? undefined : JSON.stringify(body)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      }
+      async function syncPoll(nextPoll, label) {
+        currentPoll = nextPoll;
+        broadcast("poll", { poll: currentPoll });
+        try {
+          await rtdbRequest("poll", "PUT", currentPoll);
+          setStatus(`${label}（room: ${getRoom()}）`);
+        } catch (err) {
+          setStatus(`Firebase送信エラー: ${err.message}`, true);
+        }
+      }
 
-    (function init() {
-      try {
-        var saved = JSON.parse(localStorage.getItem(LS_KEY) || "null");
-        if (saved && Array.isArray(saved.items) && saved.items.length) { items = saved.items; renderList(); return; }
-      } catch (e) {}
-      fetch("./data.json?_=" + Date.now(), { cache: "no-store" })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) { items = (d && Array.isArray(d.items) && d.items.length) ? d.items : FALLBACK.slice(); renderList(); })
-        .catch(function () { items = FALLBACK.slice(); renderList(); });
+      document.getElementById("startBtn").addEventListener("click", () => {
+        syncPoll({
+          active: true,
+          pollId: `poll_${Date.now()}`,
+          question: (questionInput.value || "アンケート").trim(),
+          options: parseOptions(),
+          qpos: "top",
+          qrVisible: true,
+          closed: false,
+          chartVisible: false,
+          step: 0,
+          entries: {}
+        }, "アンケートを開始しました");
+      });
+
+      document.getElementById("revealBtn").addEventListener("click", async () => {
+        let latest = currentPoll;
+        try {
+          const remote = await rtdbRequest("poll", "GET");
+          if (remote && typeof remote === "object") latest = { ...currentPoll, ...remote };
+        } catch {}
+        const entries = latest.entries && typeof latest.entries === "object" ? latest.entries : {};
+        const total = Object.keys(entries).length;
+        syncPoll({
+          ...latest,
+          active: true,
+          question: (questionInput.value || latest.question || "アンケート").trim(),
+          options: parseOptions(),
+          qpos: "bottom",
+          qrVisible: false,
+          closed: true,
+          chartVisible: true,
+          step: total
+        }, "結果を公表しました");
+      });
+
+      document.getElementById("qrToggleBtn").addEventListener("click", () => {
+        const nextQr = currentPoll.qrVisible === false;
+        syncPoll({
+          ...currentPoll,
+          qrVisible: nextQr,
+          closed: !nextQr
+        }, nextQr ? "QRを表示しました" : "QRを締切にしました");
+      });
+
+      document.getElementById("qposBtn").addEventListener("click", () => {
+        const nextPos = currentPoll.qpos === "bottom" ? "top" : "bottom";
+        syncPoll({ ...currentPoll, qpos: nextPos }, `Q位置を ${nextPos} に変更しました`);
+      });
+
+      document.getElementById("resetChartBtn").addEventListener("click", () => {
+        syncPoll({ ...currentPoll, chartVisible: false, step: 0 }, "集計表示をリセットしました");
+      });
+
+      document.getElementById("endBtn").addEventListener("click", () => {
+        syncPoll({ ...currentPoll, active: false, chartVisible: false, step: 0 }, "アンケートを終了しました");
+      });
+
+      async function updatePin(text) {
+        const payload = text ? { text, updatedAt: Date.now() } : null;
+        broadcast("pin", { pinned: payload });
+        try {
+          await rtdbRequest("pinnedComment", "PUT", payload);
+          setStatus(text ? `ピン留めを更新: ${text}` : "ピン留めを解除しました");
+        } catch (err) {
+          setStatus(`ピン留め送信エラー: ${err.message}`, true);
+        }
+      }
+
+      document.getElementById("pinSaveBtn").addEventListener("click", () => updatePin(pinInput.value.trim()));
+      document.getElementById("pinClearBtn").addEventListener("click", () => {
+        pinInput.value = "";
+        updatePin("");
+      });
     })();
   </script>
 </body>
