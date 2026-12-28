@@ -84,7 +84,7 @@
     }
     .pinned-bar.is-hidden { display: none; }
 
-    /* アンケート枠：出題時は下からIN、終了時は下へOUT */
+    /* アンケート全体（メーター・選択肢・問バー・QR）の下方向スライドイン／アウト */
     .wn-poll-shell {
       position: absolute;
       left: 58px;
@@ -93,14 +93,14 @@
       z-index: 10;
       transform: translate3d(0, 0, 0);
       opacity: 1;
-      transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+      transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
       will-change: transform, opacity;
     }
     .wn-poll-shell.is-hidden { display: none; }
     .wn-poll-shell.is-entering,
     .wn-poll-shell.is-exiting {
       opacity: 0;
-      transform: translate3d(0, 240px, 0);
+      transform: translate3d(0, 520px, 0);
     }
 
     .wn-poll {
@@ -109,13 +109,20 @@
       grid-template-rows: auto auto;
       row-gap: 8px;
     }
+    /* フェードなしの純粋スライド入れ替え */
     .wn-slot {
       grid-column: 1;
-      transition: transform 0.36s ease, opacity 0.24s ease;
-      will-change: transform, opacity;
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
     }
-    .wn-slot.is-slide-out { opacity: 0; transform: translateY(var(--slide-y, 36px)); }
-    .wn-slot.is-slide-in { opacity: 0; transform: translateY(var(--slide-y, -36px)); }
+    .wn-slot.is-slide-out {
+      transform: translate3d(0, var(--slide-y, 44px), 0);
+    }
+    .wn-slot.is-slide-in {
+      transition: none;
+      transform: translate3d(0, var(--slide-y, -44px), 0);
+    }
 
     .wn-poll[data-qpos="top"] .wn-slot-q { grid-row: 1; }
     .wn-poll[data-qpos="top"] .wn-slot-opts { grid-row: 2; }
@@ -186,7 +193,7 @@
       border-radius: 999px;
       padding: 4px 18px;
       opacity: 0;
-      transition: opacity 0.18s ease;
+      transition: opacity 0.2s ease;
     }
     .hee-count-badge.is-visible { opacity: 1; }
     .wn-opt-label {
@@ -254,8 +261,7 @@
       justify-content: center;
       flex-shrink: 0;
     }
-    .wn-qr-box img,
-    .wn-qr-box canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .wn-qr-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .wn-qr-closed {
       position: absolute;
       inset: 0;
@@ -412,7 +418,7 @@
       <button id="qpos-btn" type="button">Q上下入れ替え</button>
       <button id="qr-toggle-btn" type="button">QR表示/締切</button>
       <button id="qr-regen-btn" type="button">QR再生成</button>
-      <button id="reveal-btn" type="button">結果公表</button>
+      <button id="reveal-btn" type="button">結果発表</button>
       <button id="step-reset-btn" type="button">メモリリセット</button>
       <button id="end-poll-btn" type="button">アンケート終了</button>
       <button id="poll-demo-btn" type="button">デモ集計テスト</button>
@@ -423,7 +429,7 @@
     (() => {
       const DB_URL = "https://wn-comment-default-rtdb.firebaseio.com";
       const VOTE_PAGE_BASE = "https://tommyr030619-design.github.io/L36INFORMATION/WN-POYON/index.html";
-      const QR_ROTATE_MS = 0; // 0なら自動ローテーションなし。例: 30000 で30秒ごとにQR更新
+      const QR_ROTATE_MS = 0;
       const params = new URLSearchParams(location.search);
       const ROOM = (params.get("room") || "l3-6-info").trim() || "l3-6-info";
       if (params.get("controls") === "0") {
@@ -567,13 +573,18 @@
       let slideBusy = false;
       function slideSwapQPos(nextPos) {
         pollShell.dataset.qpos = nextPos;
-        if (nextPos === currentQPos || slideBusy) { currentQPos = nextPos; pollWidget.dataset.qpos = nextPos; return; }
+        if (nextPos === currentQPos || slideBusy) {
+          currentQPos = nextPos;
+          pollWidget.dataset.qpos = nextPos;
+          return;
+        }
         slideBusy = true;
         const toBottom = nextPos === "bottom";
-        pollQSlot.style.setProperty("--slide-y", toBottom ? "36px" : "-36px");
-        pollOptsSlot.style.setProperty("--slide-y", toBottom ? "-36px" : "36px");
+        pollQSlot.style.setProperty("--slide-y", toBottom ? "44px" : "-44px");
+        pollOptsSlot.style.setProperty("--slide-y", toBottom ? "-44px" : "44px");
         pollQSlot.classList.add("is-slide-out");
         pollOptsSlot.classList.add("is-slide-out");
+
         setTimeout(() => {
           currentQPos = nextPos;
           pollWidget.dataset.qpos = nextPos;
@@ -585,8 +596,8 @@
             pollQSlot.classList.remove("is-slide-in");
             pollOptsSlot.classList.remove("is-slide-in");
           }));
-          setTimeout(() => { slideBusy = false; }, 380);
-        }, 220);
+          setTimeout(() => { slideBusy = false; }, 350);
+        }, 320);
       }
 
       let shellAnimating = false;
@@ -598,7 +609,7 @@
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             pollShell.classList.remove("is-entering");
-            setTimeout(() => { shellAnimating = false; }, 460);
+            setTimeout(() => { shellAnimating = false; }, 480);
           });
         });
       }
@@ -613,7 +624,7 @@
           pollShell.classList.remove("is-exiting");
           shellAnimating = false;
           onDone?.();
-        }, 460);
+        }, 480);
       }
 
       const MAX_PIPS = 24;
@@ -658,7 +669,8 @@
         return unitVotes;
       }
 
-      function paintHeeState(poll, litArr, countArr, showBadges) {
+      /* 玉入れで上がり切った後（showFinalCounts=true）にメーター下の票数を表示 */
+      function paintHeeState(poll, litArr, countArr, showFinalCounts) {
         const chartOn = Boolean(poll.chartVisible) || resettingToZero;
         (poll.options || []).forEach((_, idx) => {
           const badge = pollBarsEl.querySelector(`[data-badge-idx="${idx}"]`);
@@ -666,7 +678,7 @@
           if (!badge || !meter) return;
           const c = Math.max(0, Number(countArr[idx] || 0));
           badge.textContent = String(c);
-          badge.classList.toggle("is-visible", chartOn && showBadges && c > 0);
+          badge.classList.toggle("is-visible", chartOn && showFinalCounts && !resettingToZero);
           const lit = chartOn ? Math.max(0, Number(litArr[idx] || 0)) : 0;
           [...meter.children].forEach((pip, p) => pip.classList.toggle("is-lit", p < lit));
         });
@@ -675,15 +687,30 @@
       function runHeeStep(poll, unitVotes, onComplete) {
         let moved = false;
         for (let i = 0; i < poll.options.length; i++) {
-          if (litPips[i] < targetPips[i]) { litPips[i] += 1; currentCounts[i] = Math.min(targetCounts[i], litPips[i] * unitVotes); moved = true; }
-          else if (litPips[i] > targetPips[i]) { litPips[i] -= 1; currentCounts[i] = Math.max(0, litPips[i] * unitVotes); moved = true; }
+          if (litPips[i] < targetPips[i]) {
+            litPips[i] += 1;
+            currentCounts[i] = Math.min(targetCounts[i], litPips[i] * unitVotes);
+            moved = true;
+          } else if (litPips[i] > targetPips[i]) {
+            litPips[i] -= 1;
+            currentCounts[i] = Math.max(0, litPips[i] * unitVotes);
+            moved = true;
+          }
         }
-        paintHeeState(poll, litPips, currentCounts, true);
-        if (moved) heeTimer = setTimeout(() => runHeeStep(poll, unitVotes, onComplete), resettingToZero ? 55 : 85);
-        else {
+        /* 上昇中は票数バッジを隠したまま、1メモリずつ玉入れ風に点灯 */
+        paintHeeState(poll, litPips, currentCounts, false);
+        if (moved) {
+          heeTimer = setTimeout(() => runHeeStep(poll, unitVotes, onComplete), resettingToZero ? 55 : 90);
+        } else {
           currentCounts = targetCounts.slice();
-          if (resettingToZero) { resettingToZero = false; pollWidget.dataset.chart = "off"; paintHeeState(poll, litPips, currentCounts, false); }
-          else paintHeeState(poll, litPips, currentCounts, true);
+          if (resettingToZero) {
+            resettingToZero = false;
+            pollWidget.dataset.chart = "off";
+            paintHeeState(poll, litPips, currentCounts, false);
+          } else {
+            /* 上がり切ったらメーターの下に票数を表示 */
+            paintHeeState(poll, litPips, currentCounts, true);
+          }
           heeTimer = null;
           onComplete?.();
         }
@@ -722,7 +749,8 @@
         const len = poll.options.length;
         if (!poll.chartVisible && !resettingToZero) {
           litPips = Array(len).fill(0); targetPips = Array(len).fill(0); currentCounts = Array(len).fill(0); targetCounts = Array(len).fill(0);
-          paintHeeState(poll, litPips, currentCounts, false); return;
+          paintHeeState(poll, litPips, currentCounts, false);
+          return;
         }
         const rawCounts = countVotes(poll);
         const total = rawCounts.reduce((a, b) => a + b, 0);
@@ -750,24 +778,46 @@
         if (!litPips.some((n) => n > 0)) { resettingToZero = false; pollWidget.dataset.chart = "off"; onDone?.(); return; }
         pollWidget.dataset.chart = "on";
         const unitVotes = buildMeterDOM(latestPoll);
-        paintHeeState(latestPoll, litPips, currentCounts, true);
+        paintHeeState(latestPoll, litPips, currentCounts, false);
         runHeeStep(latestPoll, unitVotes, onDone);
       }
 
       document.getElementById("chroma-btn").addEventListener("click", () => stage.classList.toggle("chroma-green"));
       document.getElementById("qr-regen-btn").addEventListener("click", () => refreshQrCode(ROOM, latestPoll?.pollId || ""));
+
+      /* アンケート開始：QRあり、選択肢が下、問バーが上で下からスライドイン */
       document.getElementById("start-poll-btn").addEventListener("click", async () => {
         demoPollActive = false;
         const pollId = `poll_${Date.now()}`;
         refreshQrCode(ROOM, pollId);
-        const base = latestLivePoll || latestPoll || { active: true, pollId, question: "アンケート", options: ["選択肢1", "選択肢2", "選択肢3", "選択肢4"], entries: {} };
-        stopHeeAnimation(); resettingToZero = false; litPips = base.options.map(() => 0); currentCounts = base.options.map(() => 0); lastPollKey = "";
-        pollShell.classList.add("is-hidden", "is-entering");
-        const next = { ...base, active: true, pollId, qpos: "top", qrVisible: true, closed: false, chartVisible: false, step: 0 };
+        const base = latestLivePoll || latestPoll || {
+          active: true, pollId, question: "アンケート",
+          options: ["選択肢1", "選択肢2", "選択肢3", "選択肢4"], entries: {}
+        };
+        stopHeeAnimation(); resettingToZero = false;
+        litPips = base.options.map(() => 0); currentCounts = base.options.map(() => 0); lastPollKey = "";
+        currentQPos = "top";
+        pollWidget.dataset.qpos = "top";
+        pollShell.dataset.qpos = "top";
+        pollWidget.dataset.chart = "off";
+        pollQrPanel.classList.remove("is-hidden");
+        pollQrClosed.classList.add("is-hidden");
+        pollShell.classList.add("is-hidden");
+        pollShell.classList.remove("is-exiting");
+        pollShell.classList.add("is-entering");
+
+        const next = {
+          ...base, active: true, pollId, qpos: "top",
+          qrVisible: true, closed: false, chartVisible: false, step: 0
+        };
         latestLivePoll = next; lastSeenPollId = pollId;
         renderPoll(next);
-        await patchPoll({ active: true, pollId, qpos: "top", qrVisible: true, closed: false, chartVisible: false, step: 0 });
+        await patchPoll({
+          active: true, pollId, qpos: "top",
+          qrVisible: true, closed: false, chartVisible: false, step: 0
+        });
       });
+
       document.getElementById("qpos-btn").addEventListener("click", async () => {
         if (!latestPoll) return;
         const nextPos = (latestPoll.qpos || currentQPos) === "bottom" ? "top" : "bottom";
@@ -775,6 +825,7 @@
         if (!demoPollActive && latestLivePoll) latestLivePoll = next;
         renderPoll(next); await patchPoll({ qpos: nextPos });
       });
+
       document.getElementById("qr-toggle-btn").addEventListener("click", async () => {
         if (!latestPoll) return;
         const nextQr = latestPoll.qrVisible === false;
@@ -783,6 +834,8 @@
         if (!demoPollActive && latestLivePoll) latestLivePoll = next;
         renderPoll(next); await patchPoll({ qrVisible: nextQr, closed: !nextQr });
       });
+
+      /* 結果発表：問バーが下・選択肢が上にスライド → 玉入れ風にメーター上昇 → 完了後に票数表示 */
       document.getElementById("reveal-btn").addEventListener("click", async () => {
         const raw = demoPollActive ? latestPoll : (latestLivePoll || latestPoll);
         const base = {
@@ -792,31 +845,63 @@
         };
         const counts = countVotes(base);
         const total = Math.max(1, counts.reduce((a, b) => a + b, 0));
-        revealLockUntil = Date.now() + 1500; stopHeeAnimation(); resettingToZero = false; slideBusy = false;
-        const next = { ...base, qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: total };
+        revealLockUntil = Date.now() + 2500;
+        stopHeeAnimation(); resettingToZero = false; slideBusy = false;
+
+        const next = {
+          ...base, qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: total
+        };
         if (!demoPollActive) latestLivePoll = next;
         latestPoll = next;
-        pollQrPanel.classList.add("is-hidden"); pollQrClosed.classList.remove("is-hidden");
-        pollShell.classList.remove("is-hidden", "is-exiting", "is-entering"); pollWidget.dataset.chart = "on";
-        pollBarsEl.style.setProperty("--opt-count", String(next.options.length)); pollQuestionEl.textContent = next.question;
+
+        pollQrPanel.classList.add("is-hidden");
+        pollQrClosed.classList.remove("is-hidden");
+        pollShell.classList.remove("is-hidden", "is-exiting", "is-entering");
+        pollWidget.dataset.chart = "on";
+        pollBarsEl.style.setProperty("--opt-count", String(next.options.length));
+        pollQuestionEl.textContent = next.question;
+
         slideSwapQPos("bottom");
+
         lastPollKey = getPollKey(next);
         const unitVotes = buildMeterDOM(next);
-        litPips = next.options.map(() => 0); currentCounts = next.options.map(() => 0);
-        targetCounts = counts.slice(); targetPips = targetCounts.map((c) => (c > 0 ? Math.min(MAX_PIPS, Math.ceil(c / unitVotes)) : 0));
-        paintHeeState(next, litPips, currentCounts, false); runHeeStep(next, unitVotes);
+        litPips = next.options.map(() => 0);
+        currentCounts = next.options.map(() => 0);
+        targetCounts = counts.slice();
+        targetPips = targetCounts.map((c) => (c > 0 ? Math.min(MAX_PIPS, Math.ceil(c / unitVotes)) : 0));
+        paintHeeState(next, litPips, currentCounts, false);
+
+        setTimeout(() => {
+          runHeeStep(next, unitVotes);
+        }, 360);
+
         await patchPoll({ qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: total });
       });
-      document.getElementById("step-reset-btn").addEventListener("click", async () => { resetMetersReverse(); await patchPoll({ chartVisible: false, step: 0 }); });
+
+      document.getElementById("step-reset-btn").addEventListener("click", async () => {
+        resetMetersReverse();
+        await patchPoll({ chartVisible: false, step: 0 });
+      });
+
+      /* アンケート終了：メーター・選択肢・問バー・QRをまとめて下へスライドアウト */
       document.getElementById("end-poll-btn").addEventListener("click", async () => {
-        resetMetersReverse(() => slideOutShell(() => { lastPollKey = ""; }));
+        stopHeeAnimation();
+        resettingToZero = false;
+        lastPollKey = "";
+        slideOutShell(() => {
+          litPips = [];
+          currentCounts = [];
+          pollWidget.dataset.chart = "off";
+        });
         await patchPoll({ active: false, chartVisible: false, step: 0 });
       });
+
       document.getElementById("poll-demo-btn").addEventListener("click", () => {
-        demoPollActive = true; resettingToZero = false; stopHeeAnimation(); litPips = [0, 0, 0, 0]; currentCounts = [0, 0, 0, 0]; lastPollKey = "";
+        demoPollActive = true; resettingToZero = false; stopHeeAnimation(); slideBusy = false;
+        litPips = [0, 0, 0, 0]; currentCounts = [0, 0, 0, 0]; lastPollKey = "";
         const dummyId = `dummy_${Date.now()}`;
         refreshQrCode(ROOM, dummyId);
-        renderPoll({
+        const dummyPoll = {
           active: true, pollId: dummyId, qpos: "bottom", qrVisible: false, closed: true, chartVisible: true, step: 28,
           question: "【ダミー】動作確認アンケート", options: ["ダミーA", "ダミーB", "ダミーC", "ダミーD"],
           entries: Object.fromEntries([
@@ -825,7 +910,19 @@
             ...Array.from({ length: 9 }, (_, i) => [`dc${i}`, { choice: 2, ts: i }]),
             ...Array.from({ length: 2 }, (_, i) => [`dd${i}`, { choice: 3, ts: i }])
           ])
-        });
+        };
+        latestPoll = dummyPoll;
+        pollQrPanel.classList.add("is-hidden");
+        pollShell.classList.remove("is-hidden", "is-exiting", "is-entering");
+        pollWidget.dataset.chart = "on";
+        pollBarsEl.style.setProperty("--opt-count", String(dummyPoll.options.length));
+        pollQuestionEl.textContent = dummyPoll.question;
+        slideSwapQPos("bottom");
+        const unitVotes = buildMeterDOM(dummyPoll);
+        targetCounts = countVotes(dummyPoll);
+        targetPips = targetCounts.map((c) => (c > 0 ? Math.min(MAX_PIPS, Math.ceil(c / unitVotes)) : 0));
+        paintHeeState(dummyPoll, litPips, currentCounts, false);
+        setTimeout(() => runHeeStep(dummyPoll, unitVotes), 360);
       });
 
       try {
