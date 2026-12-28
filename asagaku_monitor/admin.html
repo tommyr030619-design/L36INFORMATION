@@ -3,52 +3,85 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>朝学モニタ 入力管理</title>
+  <title>朝学モニタ 入力</title>
   <style>
     :root {
-      --bg: #0f172a; --panel: #1e293b; --ink: #f8fafc; --muted: #94a3b8;
-      --line: #334155; --red: #e11d48; --yellow: #d97706; --blue: #0284c7; --ok: #16a34a;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --line: #334155;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --red: #e11d48;
+      --yellow: #d97706;
+      --blue: #0284c7;
+      --ok: #16a34a;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: var(--bg); color: var(--ink);
+      background: var(--bg);
+      color: var(--ink);
       font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
-      padding: 16px; line-height: 1.5;
+      padding: 16px;
+      line-height: 1.5;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
+    .wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 14px; }
     .panel {
-      background: var(--panel); border: 1px solid var(--line);
-      border-radius: 14px; padding: 16px; display: grid; gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 900px) {
+      .grid { grid-template-columns: 1fr 1.1fr; align-items: start; }
     }
     h1 { font-size: 20px; font-weight: 900; }
     h2 { font-size: 15px; font-weight: 800; color: #e2e8f0; }
     .hint { font-size: 13px; color: var(--muted); }
-    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
-    @media (min-width: 900px) { .grid-2 { grid-template-columns: 1.1fr 0.9fr; align-items: start; } }
     label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: #cbd5e1; }
     input, select, textarea {
-      width: 100%; font-size: 16px; padding: 10px 12px; border-radius: 10px;
-      border: 1px solid #475569; background: #0f172a; color: var(--ink); font-family: inherit;
+      width: 100%;
+      font-size: 16px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: var(--ink);
+      font-family: inherit;
     }
-    textarea { min-height: 92px; resize: vertical; }
+    textarea { min-height: 96px; resize: vertical; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; }
     button {
-      min-height: 44px; padding: 0 14px; border-radius: 10px; border: 0;
-      font-size: 14px; font-weight: 800; cursor: pointer; color: #fff; background: #334155;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      background: #334155;
     }
-    button.primary { background: var(--blue); }
-    button.ok { background: var(--ok); }
-    button.danger { background: var(--red); }
-    button.ghost { background: transparent; border: 1px solid #64748b; }
+    .primary { background: var(--blue); }
+    .ok { background: var(--ok); }
+    .danger { background: var(--red); }
+    .ghost { background: transparent; border: 1px solid #64748b; }
     .list { display: grid; gap: 10px; }
-    .item {
-      background: #0f172a; border: 1px solid var(--line); border-left: 6px solid #64748b;
-      border-radius: 12px; padding: 12px; display: grid; gap: 8px;
+    .card-item {
+      background: #0f172a;
+      border: 1px solid var(--line);
+      border-left: 6px solid #64748b;
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
     }
-    .item[data-prio="red"] { border-left-color: var(--red); }
-    .item[data-prio="yellow"] { border-left-color: var(--yellow); }
-    .item[data-prio="blue"] { border-left-color: var(--blue); }
-    .item-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .card-item[data-prio="red"] { border-left-color: var(--red); }
+    .card-item[data-prio="yellow"] { border-left-color: var(--yellow); }
+    .card-item[data-prio="blue"] { border-left-color: var(--blue); }
+    .card-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
     .badge { font-size: 12px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: #1e293b; }
     .status { font-size: 13px; font-weight: 700; color: #86efac; min-height: 20px; }
     .status.err { color: #fca5a5; }
@@ -57,21 +90,22 @@
 <body>
   <div class="wrap">
     <section class="panel">
-      <h1>朝学モニタ 入力管理（トークン不要）</h1>
-      <p class="hint">カードを編集したら「JSONをコピー」または「data.json をDL」して、GitHub の <code>asagaku_monitor/data.json</code> に貼り付けて保存してください。</p>
+      <h1>朝学モニタ 入力（シンプル版）</h1>
+      <p class="hint">同じ端末のブラウザで開いている表示側へ即時反映します。GitHubの公開データも更新したいときは「JSONコピー」または「data.json DL」で <code>data.json</code> を置き換えてください。</p>
       <div class="row">
-        <button class="ghost" type="button" id="loadJsonBtn">現在の data.json を読込</button>
-        <button class="ok" type="button" id="copyJsonBtn">JSONをコピー</button>
-        <button class="primary" type="button" id="downloadJsonBtn">data.json をDL</button>
+        <button class="ok" type="button" id="syncBtn">表示側に反映</button>
+        <button class="ghost" type="button" id="reloadJsonBtn">data.json を読込</button>
+        <button class="primary" type="button" id="copyBtn">JSONコピー</button>
+        <button class="ghost" type="button" id="dlBtn">data.json DL</button>
       </div>
       <div class="status" id="status"></div>
     </section>
 
-    <div class="grid-2">
+    <div class="grid">
       <section class="panel">
-        <h2 id="formTitle">新規カード追加</h2>
+        <h2 id="formTitle">カードを追加</h2>
         <input type="hidden" id="editIndex" value="-1" />
-        <label>重要度（色）
+        <label>色
           <select id="prio">
             <option value="red">赤（最優先・締切/発表）</option>
             <option value="yellow">黄（連絡・アンケート）</option>
@@ -79,109 +113,223 @@
           </select>
         </label>
         <label>タイトル
-          <input id="title" placeholder="例：【連絡】明日の朝学について" />
+          <input id="title" placeholder="例：【連絡】明日の朝学" />
         </label>
         <label>本文（1行＝1つの●箇条書き）
           <textarea id="lines" placeholder="1行目の連絡&#10;2行目の連絡"></textarea>
         </label>
         <div class="row">
-          <button class="primary" type="button" id="saveItemBtn">カードを保存</button>
-          <button class="ghost" type="button" id="cancelEditBtn">入力クリア</button>
+          <button class="primary" type="button" id="saveBtn">追加 / 更新</button>
+          <button class="ghost" type="button" id="clearBtn">クリア</button>
         </div>
       </section>
 
       <section class="panel">
         <h2>登録済みカード一覧（最大10件）</h2>
-        <div class="list" id="itemList"></div>
+        <div class="list" id="list"></div>
       </section>
     </div>
   </div>
 
   <script>
-    var DEFAULT_ITEMS = [
-      { no: "01", prio: "red", title: "【論理・表現Ⅱ】比較スライド", lines: ["提出は大晦日で締め切っているが，残る授業で発表が⁉", "何もすることなくて１月が暇になる人‼→10分だけでも取り組もう"] },
-      { no: "02", prio: "yellow", title: "【BLENDにて】令和8年度 学校評価アンケート", lines: ["2026年12月24日(木)BLEND配信・Dynabookやスマートフォンで回答", "回答期限：2027年１月22日(金)・12:00まで"] },
-      { no: "03", prio: "blue", title: "【その他】卒業カウントダウンカレンダー", lines: ["まだ未提出の方は自分の担当の日までにお早めに"] }
+    var LS_KEY = "asagaku_v2_state";
+    var CH_NAME = "asagaku_v2_channel";
+    var ch = ("BroadcastChannel" in window) ? new BroadcastChannel(CH_NAME) : null;
+
+    var FALLBACK = [
+      { id: "card-1", no: "01", prio: "red", title: "【論理・表現Ⅱ】比較スライド", lines: ["提出は大晦日で締め切っているが，残る授業で発表が⁉", "何もすることなくて１月が暇になる人‼→10分だけでも取り組もう"] },
+      { id: "card-2", no: "02", prio: "yellow", title: "【BLENDにて】令和8年度 学校評価アンケート", lines: ["2026年12月24日(木)BLEND配信・Dynabookやスマートフォンで回答", "回答期限：2027年１月22日(金)・12:00まで"] },
+      { id: "card-3", no: "03", prio: "blue", title: "【その他】卒業カウントダウンカレンダー", lines: ["まだ未提出の方は自分の担当の日までにお早めに"] }
     ];
-    var items = DEFAULT_ITEMS.slice();
+
+    var items = [];
+    var seq = 100;
 
     function setStatus(msg, isErr) {
       var el = document.getElementById("status");
       el.textContent = msg;
       el.className = isErr ? "status err" : "status";
     }
-    function renumber() {
-      for (var i = 0; i < items.length; i++) items[i].no = (i + 1 < 10 ? "0" : "") + (i + 1);
+
+    function normalizeItems(raw) {
+      var list = Array.isArray(raw) ? raw.slice(0, 10) : [];
+      return list.map(function (it, i) {
+        seq += 1;
+        return {
+          id: (it && it.id) ? String(it.id) : ("card-" + seq + "-" + i),
+          no: (i + 1 < 10 ? "0" : "") + (i + 1),
+          prio: (it && (it.prio === "red" || it.prio === "yellow" || it.prio === "blue")) ? it.prio : "blue",
+          title: (it && it.title) ? String(it.title) : "",
+          lines: Array.isArray(it && it.lines) ? it.lines.map(function (l) { return String(l); }).filter(Boolean) : []
+        };
+      });
     }
-    function buildPayload() {
-      renumber();
-      return { updatedAt: new Date().toISOString(), items: items.slice(0, 10) };
+
+    function buildJson() {
+      items = normalizeItems(items);
+      return {
+        updatedAt: new Date().toISOString(),
+        items: items
+      };
     }
+
+    function publish(msg) {
+      var payload = buildJson();
+      try { localStorage.setItem(LS_KEY, JSON.stringify(payload)); } catch (e) {}
+      if (ch) {
+        try { ch.postMessage(payload); } catch (e) {}
+      }
+      if (msg) setStatus(msg, false);
+    }
+
     function esc(s) {
-      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
+
     function renderList() {
-      renumber();
-      var box = document.getElementById("itemList");
-      if (!items.length) { box.innerHTML = '<p class="hint">カードがありません。</p>'; return; }
-      box.innerHTML = items.map(function (it, idx) {
-        return '<div class="item" data-prio="' + esc(it.prio) + '">' +
-          '<div class="item-head"><div><span class="badge">' + esc(it.no) + '</span> <strong>' + esc(it.title) + '</strong></div>' +
-          '<div class="row">' +
-            '<button type="button" class="ghost" onclick="moveItem(' + idx + ', -1)">↑</button>' +
-            '<button type="button" class="ghost" onclick="moveItem(' + idx + ', 1)">↓</button>' +
-            '<button type="button" class="primary" onclick="editItem(' + idx + ')">編集</button>' +
-            '<button type="button" class="danger" onclick="deleteItem(' + idx + ')">削除</button>' +
-          '</div></div>' +
-          '<div class="hint">' + it.lines.map(function (l) { return "● " + esc(l); }).join(" / ") + '</div></div>';
+      items = normalizeItems(items);
+      var el = document.getElementById("list");
+      if (!items.length) {
+        el.innerHTML = '<p class="hint">カードがありません。左から追加してください。</p>';
+        return;
+      }
+      el.innerHTML = items.map(function (it, idx) {
+        return (
+          '<div class="card-item" data-prio="' + esc(it.prio) + '">' +
+            '<div class="card-top">' +
+              '<div><span class="badge">' + esc(it.no) + '</span> <strong>' + esc(it.title) + '</strong></div>' +
+              '<div class="row">' +
+                '<button type="button" class="ghost" onclick="moveCard(' + idx + ', -1)">↑</button>' +
+                '<button type="button" class="ghost" onclick="moveCard(' + idx + ', 1)">↓</button>' +
+                '<button type="button" class="primary" onclick="editCard(' + idx + ')">編集</button>' +
+                '<button type="button" class="danger" onclick="deleteCard(' + idx + ')">削除</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="hint">' + it.lines.map(function (l) { return "● " + esc(l); }).join(" / ") + '</div>' +
+          '</div>'
+        );
       }).join("");
     }
-    window.editItem = function (idx) {
-      var it = items[idx]; if (!it) return;
+
+    window.editCard = function (idx) {
+      var it = items[idx];
+      if (!it) return;
       document.getElementById("editIndex").value = String(idx);
       document.getElementById("formTitle").textContent = "カード編集（" + it.no + "）";
-      document.getElementById("prio").value = it.prio || "blue";
-      document.getElementById("title").value = it.title || "";
-      document.getElementById("lines").value = (it.lines || []).join("\n");
+      document.getElementById("prio").value = it.prio;
+      document.getElementById("title").value = it.title;
+      document.getElementById("lines").value = it.lines.join("\n");
     };
-    window.deleteItem = function (idx) { items.splice(idx, 1); renderList(); setStatus("削除しました。JSONをコピーまたはDLしてください。", false); };
-    window.moveItem = function (idx, d) {
-      var t = idx + d; if (t < 0 || t >= items.length) return;
-      var tmp = items[idx]; items[idx] = items[t]; items[t] = tmp; renderList();
+
+    window.deleteCard = function (idx) {
+      items.splice(idx, 1);
+      renderList();
+      publish("削除して表示側へ反映しました。");
     };
+
+    window.moveCard = function (idx, delta) {
+      var target = idx + delta;
+      if (target < 0 || target >= items.length) return;
+      var tmp = items[idx];
+      items[idx] = items[target];
+      items[target] = tmp;
+      renderList();
+      publish("並び順を表示側へ反映しました。");
+    };
+
     function clearForm() {
       document.getElementById("editIndex").value = "-1";
-      document.getElementById("formTitle").textContent = "新規カード追加";
-      document.getElementById("prio").value = "red"; document.getElementById("title").value = ""; document.getElementById("lines").value = "";
+      document.getElementById("formTitle").textContent = "カードを追加";
+      document.getElementById("prio").value = "red";
+      document.getElementById("title").value = "";
+      document.getElementById("lines").value = "";
     }
-    document.getElementById("saveItemBtn").addEventListener("click", function () {
+
+    document.getElementById("clearBtn").addEventListener("click", clearForm);
+
+    document.getElementById("saveBtn").addEventListener("click", function () {
       var idx = parseInt(document.getElementById("editIndex").value, 10);
+      var prio = document.getElementById("prio").value;
       var title = document.getElementById("title").value.trim();
-      var lines = document.getElementById("lines").value.split(/\r?\n/).map(function (s) { return s.replace(/^[●・]\s*/, "").trim(); }).filter(Boolean);
-      if (!title || !lines.length) { setStatus("タイトルと本文（1行以上）を入力してください。", true); return; }
-      var card = { no: "01", prio: document.getElementById("prio").value, title: title, lines: lines };
-      if (idx >= 0 && idx < items.length) items[idx] = card; else items.push(card);
-      renderList(); clearForm(); setStatus("一覧を更新しました。JSONをコピーまたはDLしてください。", false);
+      var lines = document.getElementById("lines").value
+        .split(/\r?\n/)
+        .map(function (s) { return s.replace(/^[●・]\s*/, "").trim(); })
+        .filter(Boolean);
+
+      if (!title || !lines.length) {
+        setStatus("タイトルと本文（1行以上）を入力してください。", true);
+        return;
+      }
+
+      if (idx >= 0 && idx < items.length) {
+        items[idx] = { id: items[idx].id, no: items[idx].no, prio: prio, title: title, lines: lines };
+      } else {
+        seq += 1;
+        items.push({ id: "card-" + Date.now() + "-" + seq, no: "01", prio: prio, title: title, lines: lines });
+      }
+      renderList();
+      clearForm();
+      publish("保存して表示側へ反映しました。");
     });
-    document.getElementById("cancelEditBtn").addEventListener("click", clearForm);
-    function loadJsonFromPages() {
-      fetch("./data.json?_=" + Date.now(), { cache: "no-store" })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (d) { if (d && Array.isArray(d.items)) { items = d.items.slice(0, 10); renderList(); setStatus("現在の data.json を読み込みました。", false); } })
-        .catch(function () { setStatus("data.json の読み込みに失敗しました（初期データ表示中）。", true); });
-    }
-    document.getElementById("loadJsonBtn").addEventListener("click", loadJsonFromPages);
-    document.getElementById("downloadJsonBtn").addEventListener("click", function () {
-      var blob = new Blob([JSON.stringify(buildPayload(), null, 2)], { type: "application/json" });
-      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "data.json"; a.click();
+
+    document.getElementById("syncBtn").addEventListener("click", function () {
+      publish("表示側へ再送信しました。");
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", function () {
+      var text = JSON.stringify(buildJson(), null, 2);
+      navigator.clipboard.writeText(text).then(function () {
+        setStatus("JSONをコピーしました。GitHubの data.json に貼り付けて保存してください。", false);
+      }, function () {
+        setStatus("コピーに失敗しました。", true);
+      });
+    });
+
+    document.getElementById("dlBtn").addEventListener("click", function () {
+      var blob = new Blob([JSON.stringify(buildJson(), null, 2)], { type: "application/json" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "data.json";
+      a.click();
       setStatus("data.json をダウンロードしました。", false);
     });
-    document.getElementById("copyJsonBtn").addEventListener("click", function () {
-      navigator.clipboard.writeText(JSON.stringify(buildPayload(), null, 2)).then(function () {
-        setStatus("JSONをコピーしました。GitHubの data.json に貼り付けて保存してください。", false);
-      }, function () { setStatus("コピーに失敗しました。", true); });
+
+    function loadJson(showMsg) {
+      fetch("./data.json?_=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (d) {
+          if (d && Array.isArray(d.items) && d.items.length) {
+            items = normalizeItems(d.items);
+            renderList();
+            if (showMsg) setStatus("data.json を読み込みました。", false);
+          }
+        })
+        .catch(function () {
+          if (showMsg) setStatus("data.json の読み込みに失敗しました。", true);
+        });
+    }
+
+    document.getElementById("reloadJsonBtn").addEventListener("click", function () {
+      loadJson(true);
     });
-    renderList(); loadJsonFromPages();
+
+    (function init() {
+      try {
+        var saved = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+        if (saved && Array.isArray(saved.items) && saved.items.length) {
+          items = normalizeItems(saved.items);
+          renderList();
+          return;
+        }
+      } catch (e) {}
+      items = normalizeItems(FALLBACK);
+      renderList();
+      loadJson(false);
+    })();
   </script>
 </body>
 </html>
