@@ -48,10 +48,15 @@
     .lines { list-style: none; display: flex; flex-direction: column; gap: 6px; }
     .line { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 800; color: var(--ink-sub); }
     .dot { color: var(--main); font-size: 15px; }
+    .dbg {
+      position: fixed; right: 16px; bottom: 12px; padding: 4px 10px; border-radius: 8px;
+      background: rgba(0, 0, 0, 0.55); color: #e2e8f0; font-size: 12px; font-weight: 700;
+    }
   </style>
 </head>
 <body>
   <div class="stage"><main class="grid" id="grid"></main></div>
+  <div class="dbg" id="dbg">INIT</div>
   <script>
     var GAS_URL = "https://script.google.com/macros/s/AKfycbzjnF7_BsRVwFYPBXrirZtMv8Hdkb7wMSR9ynVmBxORYmSjJCZrB0eEdBdn-ReRnwQU0Q/exec";
     var POLL_MS = 3000;
@@ -65,16 +70,17 @@
       { id: "card-3", no: "03", prio: "blue", title: "【その他】卒業カウントダウンカレンダー", lines: ["まだ未提出の方は自分の担当の日までにお早めに"] }
     ];
 
+    function setDbg(t) { var el = document.getElementById("dbg"); if (el) el.textContent = t; }
     function esc(v) {
       return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
     function sigOf(it, i) {
       return (it.id || i) + "|" + (it.no || "") + "|" + (it.prio || "") + "|" + (it.title || "") + "|" + JSON.stringify(it.lines || []);
     }
-    function render(items) {
+    function render(items, src) {
       if (!Array.isArray(items) || !items.length) return;
       var allSig = JSON.stringify(items);
-      if (allSig === lastSigAll) return;
+      if (allSig === lastSigAll) { if (src) setDbg(src + " OK"); return; }
       lastSigAll = allSig;
 
       var grid = document.getElementById("grid");
@@ -96,6 +102,7 @@
       }
       prevMap = nextMap;
       grid.innerHTML = html;
+      setDbg((src || "SYNC") + " " + items.length + "件");
       setTimeout(function () {
         var targets = grid.querySelectorAll(".card.is-poyon");
         for (var k = 0; k < targets.length; k++) targets[k].classList.remove("is-poyon");
@@ -104,17 +111,39 @@
 
     if ("BroadcastChannel" in window) {
       var ch = new BroadcastChannel(CH_NAME);
-      ch.onmessage = function (ev) { if (ev.data && Array.isArray(ev.data.items)) render(ev.data.items); };
+      ch.onmessage = function (ev) { if (ev.data && Array.isArray(ev.data.items)) render(ev.data.items, "BC"); };
+    }
+
+    function pollJsonp() {
+      var cbName = "__asagakuCb_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+      var s = document.createElement("script");
+      var timer = setTimeout(function () { cleanup(); setDbg("GAS TIMEOUT"); }, 6000);
+      function cleanup() {
+        clearTimeout(timer);
+        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+        if (s && s.parentNode) s.parentNode.removeChild(s);
+      }
+      window[cbName] = function (d) {
+        cleanup();
+        if (d && Array.isArray(d.items) && d.items.length) render(d.items, "JSONP");
+        else setDbg("GAS EMPTY");
+      };
+      s.src = GAS_URL + (GAS_URL.indexOf("?") === -1 ? "?" : "&") + "callback=" + cbName + "&_=" + Date.now();
+      s.onerror = function () { cleanup(); setDbg("GAS ERR"); };
+      document.body.appendChild(s);
     }
 
     function poll() {
       fetch(GAS_URL + "?_=" + Date.now(), { cache: "no-store" })
-        .then(function (r) { return r.json(); })
-        .then(function (d) { if (d && Array.isArray(d.items) && d.items.length) render(d.items); })
-        .catch(function () {});
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) {
+          if (d && Array.isArray(d.items) && d.items.length) render(d.items, "FETCH");
+          else pollJsonp();
+        })
+        .catch(function () { pollJsonp(); });
     }
 
-    render(FALLBACK);
+    render(FALLBACK, "FALLBACK");
     poll();
     setInterval(poll, POLL_MS);
   </script>
