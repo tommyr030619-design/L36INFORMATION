@@ -6,63 +6,35 @@
   <title>朝学モニタ 入力管理</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --ink: #f8fafc;
-      --muted: #94a3b8;
-      --line: #334155;
-      --red: #e11d48;
-      --yellow: #d97706;
-      --blue: #0284c7;
-      --ok: #16a34a;
+      --bg: #0f172a; --panel: #1e293b; --ink: #f8fafc; --muted: #94a3b8;
+      --line: #334155; --red: #e11d48; --yellow: #d97706; --blue: #0284c7; --ok: #16a34a;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: var(--bg);
-      color: var(--ink);
+      background: var(--bg); color: var(--ink);
       font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
-      padding: 16px;
-      line-height: 1.5;
+      padding: 16px; line-height: 1.5;
     }
     .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
     .panel {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 16px;
-      display: grid;
-      gap: 12px;
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 14px; padding: 16px; display: grid; gap: 12px;
     }
     h1 { font-size: 20px; font-weight: 900; }
     h2 { font-size: 15px; font-weight: 800; color: #e2e8f0; }
     .hint { font-size: 13px; color: var(--muted); }
     .grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
-    @media (min-width: 900px) {
-      .grid-2 { grid-template-columns: 1.1fr 0.9fr; align-items: start; }
-    }
+    @media (min-width: 900px) { .grid-2 { grid-template-columns: 1.1fr 0.9fr; align-items: start; } }
     label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: #cbd5e1; }
     input, select, textarea {
-      width: 100%;
-      font-size: 16px; /* iOSズーム防止 */
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: var(--ink);
-      font-family: inherit;
+      width: 100%; font-size: 16px; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid #475569; background: #0f172a; color: var(--ink); font-family: inherit;
     }
     textarea { min-height: 92px; resize: vertical; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; }
     button {
-      min-height: 44px;
-      padding: 0 14px;
-      border-radius: 10px;
-      border: 0;
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
-      color: #fff;
-      background: #334155;
+      min-height: 44px; padding: 0 14px; border-radius: 10px; border: 0;
+      font-size: 14px; font-weight: 800; cursor: pointer; color: #fff; background: #334155;
     }
     button.primary { background: var(--blue); }
     button.ok { background: var(--ok); }
@@ -70,54 +42,27 @@
     button.ghost { background: transparent; border: 1px solid #64748b; }
     .list { display: grid; gap: 10px; }
     .item {
-      background: #0f172a;
-      border: 1px solid var(--line);
-      border-left: 6px solid #64748b;
-      border-radius: 12px;
-      padding: 12px;
-      display: grid;
-      gap: 8px;
+      background: #0f172a; border: 1px solid var(--line); border-left: 6px solid #64748b;
+      border-radius: 12px; padding: 12px; display: grid; gap: 8px;
     }
     .item[data-prio="red"] { border-left-color: var(--red); }
     .item[data-prio="yellow"] { border-left-color: var(--yellow); }
     .item[data-prio="blue"] { border-left-color: var(--blue); }
-    .item-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .item-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
     .badge { font-size: 12px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: #1e293b; }
     .status { font-size: 13px; font-weight: 700; color: #86efac; min-height: 20px; }
     .status.err { color: #fca5a5; }
-    .fields-3 { display: grid; grid-template-columns: 1fr; gap: 8px; }
-    @media (min-width: 640px) {
-      .fields-3 { grid-template-columns: 1fr 1fr 1fr; }
-    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <section class="panel">
-      <h1>朝学モニタ 入力管理（構成B：JSON完結）</h1>
-      <p class="hint">スマホ・Dynabookどちらからでも編集できます。GitHub Tokenを設定すればワンタップで <code>data.json</code> を更新、未設定でもJSONダウンロード／コピーで反映できます。</p>
-      <div class="fields-3">
-        <label>GitHub Owner
-          <input id="ghOwner" value="tommyr030619-design" />
-        </label>
-        <label>Repo
-          <input id="ghRepo" value="L36INFORMATION" />
-        </label>
-        <label>File Path
-          <input id="ghPath" value="asagaku_monitor/data.json" />
-        </label>
-      </div>
+      <h1>朝学モニタ 入力管理（トークン不要）</h1>
+      <p class="hint">カードを編集したら「JSONをコピー」または「data.json をDL」して、GitHub の <code>asagaku_monitor/data.json</code> に貼り付けて保存してください。</p>
       <div class="row">
-        <label style="flex:1; min-width:220px;">Fine-grained PAT（Contents: Read and write / 端末保存）
-          <input id="ghToken" type="password" placeholder="github_pat_..." autocomplete="off" />
-        </label>
-      </div>
-      <div class="row">
-        <button class="ghost" type="button" id="saveCfgBtn">設定を保存</button>
         <button class="ghost" type="button" id="loadJsonBtn">現在の data.json を読込</button>
-        <button class="ok" type="button" id="pushGitHubBtn">GitHubに反映（コミット）</button>
+        <button class="ok" type="button" id="copyJsonBtn">JSONをコピー</button>
         <button class="primary" type="button" id="downloadJsonBtn">data.json をDL</button>
-        <button class="ghost" type="button" id="copyJsonBtn">JSONをコピー</button>
       </div>
       <div class="status" id="status"></div>
     </section>
@@ -146,20 +91,18 @@
       </section>
 
       <section class="panel">
-        <h2>登録済みカード一覧（最大10件・OBSは番号順に反映）</h2>
+        <h2>登録済みカード一覧（最大10件）</h2>
         <div class="list" id="itemList"></div>
       </section>
     </div>
   </div>
 
   <script>
-    var STORAGE_KEY = "asagaku_admin_cfg_v1";
     var DEFAULT_ITEMS = [
       { no: "01", prio: "red", title: "【論理・表現Ⅱ】比較スライド", lines: ["提出は大晦日で締め切っているが，残る授業で発表が⁉", "何もすることなくて１月が暇になる人‼→10分だけでも取り組もう"] },
       { no: "02", prio: "yellow", title: "【BLENDにて】令和8年度 学校評価アンケート", lines: ["2026年12月24日(木)BLEND配信・Dynabookやスマートフォンで回答", "回答期限：2027年１月22日(金)・12:00まで"] },
       { no: "03", prio: "blue", title: "【その他】卒業カウントダウンカレンダー", lines: ["まだ未提出の方は自分の担当の日までにお早めに"] }
     ];
-
     var items = DEFAULT_ITEMS.slice();
 
     function setStatus(msg, isErr) {
@@ -167,210 +110,78 @@
       el.textContent = msg;
       el.className = isErr ? "status err" : "status";
     }
-
     function renumber() {
-      for (var i = 0; i < items.length; i++) {
-        var n = i + 1;
-        items[i].no = (n < 10 ? "0" : "") + n;
-      }
+      for (var i = 0; i < items.length; i++) items[i].no = (i + 1 < 10 ? "0" : "") + (i + 1);
     }
-
     function buildPayload() {
       renumber();
-      return {
-        updatedAt: new Date().toISOString(),
-        items: items.slice(0, 10)
-      };
+      return { updatedAt: new Date().toISOString(), items: items.slice(0, 10) };
     }
-
     function esc(s) {
       return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
-
     function renderList() {
       renumber();
       var box = document.getElementById("itemList");
-      if (!items.length) {
-        box.innerHTML = '<p class="hint">カードがありません。左から追加してください。</p>';
-        return;
-      }
+      if (!items.length) { box.innerHTML = '<p class="hint">カードがありません。</p>'; return; }
       box.innerHTML = items.map(function (it, idx) {
-        return (
-          '<div class="item" data-prio="' + esc(it.prio) + '">' +
-            '<div class="item-head">' +
-              '<div><span class="badge">' + esc(it.no) + '</span> <strong>' + esc(it.title) + '</strong></div>' +
-              '<div class="row">' +
-                '<button type="button" class="ghost" onclick="moveItem(' + idx + ', -1)">↑</button>' +
-                '<button type="button" class="ghost" onclick="moveItem(' + idx + ', 1)">↓</button>' +
-                '<button type="button" class="primary" onclick="editItem(' + idx + ')">編集</button>' +
-                '<button type="button" class="danger" onclick="deleteItem(' + idx + ')">削除</button>' +
-              '</div>' +
-            '</div>' +
-            '<div class="hint">' + it.lines.map(function (l) { return "● " + esc(l); }).join(" / ") + '</div>' +
-          '</div>'
-        );
+        return '<div class="item" data-prio="' + esc(it.prio) + '">' +
+          '<div class="item-head"><div><span class="badge">' + esc(it.no) + '</span> <strong>' + esc(it.title) + '</strong></div>' +
+          '<div class="row">' +
+            '<button type="button" class="ghost" onclick="moveItem(' + idx + ', -1)">↑</button>' +
+            '<button type="button" class="ghost" onclick="moveItem(' + idx + ', 1)">↓</button>' +
+            '<button type="button" class="primary" onclick="editItem(' + idx + ')">編集</button>' +
+            '<button type="button" class="danger" onclick="deleteItem(' + idx + ')">削除</button>' +
+          '</div></div>' +
+          '<div class="hint">' + it.lines.map(function (l) { return "● " + esc(l); }).join(" / ") + '</div></div>';
       }).join("");
     }
-
     window.editItem = function (idx) {
-      var it = items[idx];
-      if (!it) return;
+      var it = items[idx]; if (!it) return;
       document.getElementById("editIndex").value = String(idx);
       document.getElementById("formTitle").textContent = "カード編集（" + it.no + "）";
       document.getElementById("prio").value = it.prio || "blue";
       document.getElementById("title").value = it.title || "";
       document.getElementById("lines").value = (it.lines || []).join("\n");
     };
-
-    window.deleteItem = function (idx) {
-      items.splice(idx, 1);
-      renderList();
-      setStatus("削除しました。GitHubに反映するかJSONを保存してください。", false);
+    window.deleteItem = function (idx) { items.splice(idx, 1); renderList(); setStatus("削除しました。JSONをコピーまたはDLしてください。", false); };
+    window.moveItem = function (idx, d) {
+      var t = idx + d; if (t < 0 || t >= items.length) return;
+      var tmp = items[idx]; items[idx] = items[t]; items[t] = tmp; renderList();
     };
-
-    window.moveItem = function (idx, delta) {
-      var target = idx + delta;
-      if (target < 0 || target >= items.length) return;
-      var tmp = items[idx];
-      items[idx] = items[target];
-      items[target] = tmp;
-      renderList();
-    };
-
     function clearForm() {
       document.getElementById("editIndex").value = "-1";
       document.getElementById("formTitle").textContent = "新規カード追加";
-      document.getElementById("prio").value = "red";
-      document.getElementById("title").value = "";
-      document.getElementById("lines").value = "";
+      document.getElementById("prio").value = "red"; document.getElementById("title").value = ""; document.getElementById("lines").value = "";
     }
-
     document.getElementById("saveItemBtn").addEventListener("click", function () {
       var idx = parseInt(document.getElementById("editIndex").value, 10);
-      var prio = document.getElementById("prio").value;
       var title = document.getElementById("title").value.trim();
-      var lines = document.getElementById("lines").value.split(/\r?\n/).map(function (s) {
-        return s.replace(/^[●・]\s*/, "").trim();
-      }).filter(Boolean);
-
-      if (!title || !lines.length) {
-        setStatus("タイトルと本文（1行以上）を入力してください。", true);
-        return;
-      }
-
-      var card = { no: "01", prio: prio, title: title, lines: lines };
-      if (idx >= 0 && idx < items.length) {
-        items[idx] = card;
-      } else {
-        items.push(card);
-      }
-      renderList();
-      clearForm();
-      setStatus("一覧を更新しました。「GitHubに反映」を押すと公開されます。", false);
+      var lines = document.getElementById("lines").value.split(/\r?\n/).map(function (s) { return s.replace(/^[●・]\s*/, "").trim(); }).filter(Boolean);
+      if (!title || !lines.length) { setStatus("タイトルと本文（1行以上）を入力してください。", true); return; }
+      var card = { no: "01", prio: document.getElementById("prio").value, title: title, lines: lines };
+      if (idx >= 0 && idx < items.length) items[idx] = card; else items.push(card);
+      renderList(); clearForm(); setStatus("一覧を更新しました。JSONをコピーまたはDLしてください。", false);
     });
-
     document.getElementById("cancelEditBtn").addEventListener("click", clearForm);
-
-    function getCfg() {
-      return {
-        owner: document.getElementById("ghOwner").value.trim(),
-        repo: document.getElementById("ghRepo").value.trim(),
-        path: document.getElementById("ghPath").value.trim(),
-        token: document.getElementById("ghToken").value.trim()
-      };
-    }
-
-    document.getElementById("saveCfgBtn").addEventListener("click", function () {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(getCfg()));
-      setStatus("設定をこの端末に保存しました。", false);
-    });
-
     function loadJsonFromPages() {
       fetch("./data.json?_=" + Date.now(), { cache: "no-store" })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (d) {
-          if (d && Array.isArray(d.items)) {
-            items = d.items.slice(0, 10);
-            renderList();
-            setStatus("現在の data.json を読み込みました。", false);
-          }
-        })
-        .catch(function () {
-          setStatus("data.json の読み込みに失敗しました（初期データで表示中）。", true);
-        });
+        .then(function (d) { if (d && Array.isArray(d.items)) { items = d.items.slice(0, 10); renderList(); setStatus("現在の data.json を読み込みました。", false); } })
+        .catch(function () { setStatus("data.json の読み込みに失敗しました（初期データ表示中）。", true); });
     }
-
     document.getElementById("loadJsonBtn").addEventListener("click", loadJsonFromPages);
-
     document.getElementById("downloadJsonBtn").addEventListener("click", function () {
       var blob = new Blob([JSON.stringify(buildPayload(), null, 2)], { type: "application/json" });
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "data.json";
-      a.click();
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "data.json"; a.click();
       setStatus("data.json をダウンロードしました。", false);
     });
-
     document.getElementById("copyJsonBtn").addEventListener("click", function () {
-      var txt = JSON.stringify(buildPayload(), null, 2);
-      navigator.clipboard.writeText(txt).then(function () {
-        setStatus("JSONをクリップボードにコピーしました。", false);
-      }, function () {
-        setStatus("コピーに失敗しました。", true);
-      });
+      navigator.clipboard.writeText(JSON.stringify(buildPayload(), null, 2)).then(function () {
+        setStatus("JSONをコピーしました。GitHubの data.json に貼り付けて保存してください。", false);
+      }, function () { setStatus("コピーに失敗しました。", true); });
     });
-
-    function toBase64Utf8(str) {
-      var bytes = new TextEncoder().encode(str);
-      var bin = "";
-      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
-    }
-
-    document.getElementById("pushGitHubBtn").addEventListener("click", function () {
-      var cfg = getCfg();
-      if (!cfg.owner || !cfg.repo || !cfg.path || !cfg.token) {
-        setStatus("GitHub Owner / Repo / File Path / PAT を入力してください。", true);
-        return;
-      }
-      var apiUrl = "https://api.github.com/repos/" + cfg.owner + "/" + cfg.repo + "/contents/" + cfg.path;
-      var headers = {
-        "Authorization": "Bearer " + cfg.token,
-        "Accept": "application/vnd.github+json",
-        "Content-Type": "application/json"
-      };
-
-      setStatus("GitHubへ反映中...", false);
-      fetch(apiUrl, { headers: headers })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (existing) {
-          var body = {
-            message: "Update asagaku_monitor/data.json",
-            content: toBase64Utf8(JSON.stringify(buildPayload(), null, 2) + "\n")
-          };
-          if (existing && existing.sha) body.sha = existing.sha;
-          return fetch(apiUrl, { method: "PUT", headers: headers, body: JSON.stringify(body) });
-        })
-        .then(function (r) {
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          setStatus("GitHubに反映しました！Pages公開後、OBS側で自動反映（またはキャッシュ更新）されます。", false);
-        })
-        .catch(function (err) {
-          setStatus("反映失敗: " + err.message + "（PATの権限・ファイルパスを確認）", true);
-        });
-    });
-
-    (function init() {
-      try {
-        var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-        if (saved.owner) document.getElementById("ghOwner").value = saved.owner;
-        if (saved.repo) document.getElementById("ghRepo").value = saved.repo;
-        if (saved.path) document.getElementById("ghPath").value = saved.path;
-        if (saved.token) document.getElementById("ghToken").value = saved.token;
-      } catch (e) {}
-      renderList();
-      loadJsonFromPages();
-    })();
+    renderList(); loadJsonFromPages();
   </script>
 </body>
 </html>
