@@ -2,1528 +2,204 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>地震情報用 - L3-6 INFORMATION</title>
-  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>震度分布図 (OBS Overlay)</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <style>
-    html, body {
+    html, body, #map {
       margin: 0;
-      padding: 0;
       width: 100%;
       height: 100%;
+      background: transparent;
       overflow: hidden;
-      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
     }
-
-    #wni-eq-screen {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      transition: background-color 0.25s ease;
-    }
-
-    #wni-eq-screen[data-bg="chroma"] { background: #00ff00; }
-    #wni-eq-screen[data-bg="broadcast"] {
-      background: radial-gradient(circle at 35% 40%, #10203a 0%, #070d1a 70%, #040811 100%);
-    }
-
-    #wni-split-layout {
-      display: flex;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-    }
-
-    #wni-map-viewport {
-      position: relative;
-      flex: 1 1 auto;
-      min-width: 0;
-      height: 100%;
-      cursor: grab;
-      user-select: none;
-      transition: flex-basis 0.42s cubic-bezier(0.22, 1, 0.36, 1), width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    #wni-split-layout.is-dock-open #wni-map-viewport { flex: 0 0 64%; width: 64%; }
-    #wni-map-viewport.is-dragging { cursor: grabbing; }
-    #wni-japan-svg { width: 100%; height: 100%; display: block; }
-
-    /* 右側ドック（震度別都道府県パネルは廃止し、津波情報専用に整理） */
-    #wni-right-dock {
-      flex: 0 0 36%;
-      width: 36%;
-      height: 100%;
-      background: #091326;
-      border-left: 2px solid #0284c7;
-      color: #f8fafc;
-      display: flex;
-      flex-direction: column;
-      box-sizing: border-box;
-      z-index: 22;
-      transform: translateX(0);
-      opacity: 1;
-      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
-    }
-
-    #wni-right-dock.is-closed {
-      position: absolute;
-      top: 0;
-      right: 0;
-      width: 36%;
-      height: 100%;
-      transform: translateX(102%);
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    #wni-tsunami-panel {
-      flex: 1 1 auto;
-      min-height: 0;
-      background: #091326;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    #tsunami-panel-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 14px;
-      background: #1e293b;
-      border-bottom: 1px solid #334155;
-      flex-shrink: 0;
-    }
-
-    .ts-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .ts-badge {
-      background: #e11d48;
-      color: #ffffff;
-      font-size: 11px;
-      font-weight: 900;
-      padding: 2px 7px;
-      border-radius: 4px;
-      flex-shrink: 0;
-    }
-
-    #tsunami-panel-status-text {
-      font-size: 12.5px;
-      font-weight: 800;
-      color: #f8fafc;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    #tsunami-external-legend {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      padding: 6px 14px;
-      background: #0b162c;
-      border-bottom: 1px solid #1e293b;
-      font-size: 10.5px;
-      color: #cbd5e1;
-      flex-shrink: 0;
-    }
-
-    .ts-ext-item { display: inline-flex; align-items: center; gap: 5px; line-height: 1.2; }
-
-    #tsunami-panel-content {
-      position: relative;
-      flex: 1 1 auto;
-      min-height: 0;
-      width: 100%;
-      height: 100%;
-      background: #060d1b;
-      overflow: hidden;
-    }
-
-    #wni-tsunami-svg { width: 100%; height: 100%; display: block; }
-
-    #tsunami-subtle-overlay {
-      position: absolute;
-      left: 10px;
-      top: 10px;
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 6px;
-      padding: 4px 8px;
-      font-size: 10px;
-      color: rgba(241, 245, 249, 0.92);
-      max-width: 240px;
-      z-index: 5;
-      pointer-events: none;
-    }
-
-    .ts-target-prefs { color: inherit; font-size: 10px; line-height: 1.35; }
-
-    #wni-tsunami-grid-wrap {
-      position: absolute;
-      right: 8px;
-      bottom: 8px;
-      width: min(330px, calc(100% - 16px));
-      max-height: 168px;
-      display: flex;
-      flex-direction: column;
-      background: rgba(9, 19, 38, 0.92);
-      border: 1px solid rgba(148, 163, 184, 0.42);
-      border-radius: 7px;
-      overflow: hidden;
-      z-index: 6;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-    }
-
-    .ts-grid-head,
-    .ts-grid-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.75fr) minmax(0, 0.95fr);
-      gap: 6px;
-      align-items: center;
-      padding: 4px 8px;
-      font-size: 10.5px;
-      line-height: 1.25;
-    }
-
-    .ts-grid-head {
-      background: rgba(30, 41, 59, 0.95);
-      color: #e2e8f0;
-      font-weight: 800;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.25);
-      flex-shrink: 0;
-    }
-
-    .ts-grid-body { overflow-y: auto; }
-
-    .ts-grid-row {
-      color: #f8fafc;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-      border-left: 3px solid #38bdf8;
-    }
-
-    .ts-grid-row:last-child { border-bottom: none; }
-    .ts-grid-row.rank-major    { border-left-color: #e879f9; background: rgba(112, 26, 117, 0.28); }
-    .ts-grid-row.rank-warning  { border-left-color: #ef4444; background: rgba(153, 27, 27, 0.26); }
-    .ts-grid-row.rank-advisory { border-left-color: #facc15; background: rgba(133, 77, 14, 0.24); }
-    .ts-grid-row.rank-forecast { border-left-color: #38bdf8; }
-
-    .ts-grid-height { font-weight: 800; text-align: center; white-space: nowrap; }
-    .ts-grid-eta    { text-align: right; color: #cbd5e1; white-space: nowrap; }
-
-    /* 津波のみ表示モード */
-    #wni-eq-screen[data-view-mode="tsunami-only"] #wni-map-viewport,
-    #wni-eq-screen[data-view-mode="tsunami-only"] #wni-tsunami-grid-wrap { display: none !important; }
-
-    #wni-eq-screen[data-view-mode="tsunami-only"] #wni-right-dock {
+    .hud-top {
       position: fixed;
-      right: 18px;
-      bottom: 92px;
-      width: 260px;
-      height: 240px;
-      flex: none;
-      transform: none !important;
-      opacity: 1 !important;
-      pointer-events: auto !important;
-      border: 2px solid #475569;
-      border-radius: 8px;
-      background: #091326;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
-      overflow: hidden;
-    }
-
-    /* 地図輪郭・部分ライン */
-    .pref-land {
-      fill: #1e293b;
-      stroke: #64748b;
-      stroke-width: 0.75;
-      stroke-linejoin: round;
-      stroke-linecap: round;
-      fill-opacity: 1;
-    }
-
-    .ts-coast-casing {
-      fill: none;
-      stroke: rgba(9, 13, 22, 0.92);
-      stroke-width: 7.2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .ts-coast-edge { fill: none; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
-    .rank-major    { stroke: #e879f9; }
-    .rank-warning  { stroke: #ef4444; }
-    .rank-advisory { stroke: #facc15; }
-    .rank-forecast { stroke: #38bdf8; }
-
-    .latlon-grid-line { fill: none; stroke: rgba(255, 255, 255, 0.06); stroke-width: 0.5; pointer-events: none; }
-
-    /* 推定震度（EEW）メッシュ・レイヤー */
-    .eew-cell {
-      stroke: rgba(255, 255, 255, 0.32);
-      stroke-width: 0.55;
-      fill-opacity: 0.54;
-      pointer-events: none;
-    }
-
-    /* 確定震度（観測）丸ポチ */
-    .shindo-pin { cursor: pointer; }
-    .shindo-pin circle { fill-opacity: 1; stroke: #ffffff; stroke-width: 1.8; }
-    .shindo-pin:hover circle { stroke: #fef08a; stroke-width: 2.6; }
-    .shindo-pin text.pin-scale-text { font-weight: 900; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-
-    .s-1 { fill: #0284c7; } .s-2 { fill: #1d4ed8; } .s-3 { fill: #4338ca; }
-    .s-4 { fill: #eab308; } .s-5l { fill: #f97316; } .s-5u { fill: #ea580c; }
-    .s-6l { fill: #dc2626; } .s-6u { fill: #991b1b; } .s-7 { fill: #7e22ce; }
-
-    @keyframes waveFadeOutP {
-      0% { r: 8px; opacity: 0.72; stroke-width: 2.4px; }
-      100% { r: 135px; opacity: 0; stroke-width: 0.8px; }
-    }
-    @keyframes waveFadeOutS {
-      0% { r: 6px; opacity: 0.88; stroke-width: 3px; }
-      100% { r: 92px; opacity: 0; stroke-width: 1px; }
-    }
-
-    .wave-ring-p { fill: none; stroke: #ffffff; animation: waveFadeOutP 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite; pointer-events: none; }
-    .wave-ring-s { fill: none; stroke: #ffffff; animation: waveFadeOutS 1.85s cubic-bezier(0.16, 1, 0.3, 1) infinite; pointer-events: none; }
-
-    /* 左上カード */
-    #wni-map-card {
-      position: absolute;
       top: 16px;
       left: 16px;
-      width: 390px;
-      max-width: calc(100% - 32px);
-      background: #0f172a;
-      border: 1px solid #475569;
-      border-radius: 10px;
-      color: #f8fafc;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-      z-index: 20;
-      overflow: hidden;
-    }
-
-    #wni-map-card[data-mode="eew"] #wni-mode-badge { background: #dc2626; color: #ffffff; }
-    #wni-map-card[data-mode="info"] #wni-mode-badge { background: #e11d48; color: #ffffff; }
-
-    #wni-card-header { padding: 11px 14px 9px; background: #1e293b; border-bottom: 1px solid #334155; }
-    #wni-header-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
-    #wni-mode-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 800; }
-
-    #wni-seiwa-pill {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: #334155;
-      color: #e2e8f0;
-      border: 1px solid #64748b;
-    }
-    #wni-seiwa-pill.seiwa-hit { background: #854d0e; color: #fef08a; border-color: #facc15; }
-
-    #wni-epi-line { font-size: 16px; font-weight: 800; line-height: 1.35; }
-    #wni-max-scale { font-size: 21px; color: #facc15; margin-left: 2px; }
-    #wni-sub-line { margin-top: 3px; font-size: 12px; color: #cbd5e1; min-height: 16px; }
-
-    #wni-tsunami-badge-row { margin-top: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .ts-rank-marker {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px 8px;
-      border-radius: 4px;
-      font-size: 11px;
-      font-weight: 900;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-    }
-    .ts-rank-marker.rank-major    { background: #701a75; color: #fae8ff; }
-    .ts-rank-marker.rank-warning  { background: #991b1b; color: #fee2e2; }
-    .ts-rank-marker.rank-advisory { background: #854d0e; color: #fef9c3; }
-    .ts-rank-marker.rank-forecast { background: #075985; color: #e0f2fe; }
-    #wni-tsunami-status-label { font-size: 11.5px; font-weight: 800; color: #f8fafc; }
-
-    #wni-tv-spec-bar { display: grid; grid-template-columns: 74px 66px 1fr 86px; background: #020617; }
-    .spec-cell { padding: 7px 7px; border-right: 1px solid #1e293b; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-    .spec-cell:last-child { border-right: none; }
-    .spec-label { font-size: 10px; color: #94a3b8; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .spec-value { font-size: 13px; font-weight: 800; color: #f8fafc; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    /* 詳細カード・凡例・操作バー */
-    #wni-muni-detail-card {
-      position: absolute;
-      left: 16px;
-      bottom: 66px;
-      min-width: 220px;
-      max-width: 340px;
-      padding: 12px 14px;
-      background: #0f172a;
-      border: 1px solid #94a3b8;
-      border-radius: 10px;
-      color: #f8fafc;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
-      z-index: 25;
-    }
-    #muni-detail-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-    #muni-detail-scale-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #ffffff; background: #1d4ed8; }
-    #btn-close-muni-detail { background: transparent; border: none; color: #cbd5e1; font-size: 15px; font-weight: 700; cursor: pointer; padding: 0 4px; }
-    #btn-close-muni-detail:hover { color: #ffffff; }
-    #muni-detail-name { font-size: 20px; font-weight: 800; line-height: 1.65; }
-    #muni-detail-name ruby { ruby-position: over; }
-    #muni-detail-name rt { font-size: 11px; font-weight: 600; color: #bae6fd; letter-spacing: 0.04em; }
-    #muni-detail-pref { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
-    #muni-detail-meta { font-size: 11px; color: #94a3b8; margin-top: 6px; border-top: 1px solid #334155; padding-top: 5px; }
-
-    #wni-legend { position: absolute; left: 16px; top: 205px; background: #0f172a; border: 1px solid #475569; border-radius: 8px; padding: 8px 10px; color: #f8fafc; z-index: 15; }
-    .legend-title { font-size: 11px; font-weight: 700; color: #cbd5e1; margin-bottom: 4px; }
-    .legend-row { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 1.45; }
-    .legend-dot { width: 17px; height: 17px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900; color: #ffffff; border: 1px solid #ffffff; flex-shrink: 0; }
-    #eew-est-legend-note { margin-top: 5px; font-size: 9.5px; color: #fef08a; }
-
-    .tsunami-swatch { width: 14px; height: 4px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
-    .ts-major { background-color: #e879f9; } .ts-warning { background-color: #ef4444; }
-    .ts-advisory { background-color: #facc15; } .ts-forecast { background-color: #38bdf8; }
-    .dot-7 { background-color: #7e22ce; } .dot-6u { background-color: #991b1b; } .dot-6l { background-color: #dc2626; }
-    .dot-5u { background-color: #ea580c; } .dot-5l { background-color: #f97316; } .dot-4 { background-color: #eab308; color: #0f172a; }
-    .dot-3 { background-color: #4338ca; } .dot-2 { background-color: #1d4ed8; } .dot-1 { background-color: #0284c7; }
-
-    #wni-zoom-bar {
-      position: absolute;
-      bottom: 14px;
-      left: 50%;
-      transform: translateX(-50%);
+      right: 16px;
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 4px;
-      padding: 5px 9px;
-      background: #0f172a;
-      border: 1px solid #475569;
-      border-radius: 10px;
-      z-index: 20;
-      max-width: calc(100% - 24px);
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      padding: 12px 18px;
+      border-left: 8px solid #ef4444;
+      border-radius: 4px;
+      z-index: 10;
+      box-sizing: border-box;
     }
-    #wni-zoom-label { font-size: 12px; font-weight: 700; color: #e2e8f0; min-width: 38px; text-align: center; }
-    .zoom-btn { padding: 4px 7px; font-size: 11px; font-weight: 700; color: #e2e8f0; background: #1e293b; border: 1px solid #475569; border-radius: 6px; cursor: pointer; }
-    .zoom-btn:hover { background: #334155; }
-    .zoom-btn.active { background: #1d4ed8; border-color: #60a5fa; color: #ffffff; }
-    .zoom-btn.bg-toggle-btn { background: #3730a3; border-color: #818cf8; color: #eef2ff; }
-    .zoom-btn.tsunami-only-btn { background: #0369a1; border-color: #38bdf8; color: #f0f9ff; }
-    .zoom-btn.restore-btn { background: #065f46; border-color: #34d399; color: #ecfdf5; }
-    .bar-divider { width: 1px; height: 16px; background: #475569; margin: 0 2px; }
-
-    #wni-controls {
-      position: absolute;
-      right: 14px;
-      bottom: 14px;
-      width: 210px;
-      background: #0f172a;
-      border: 1px solid #475569;
-      border-radius: 8px;
-      padding: 8px 10px;
-      color: #f8fafc;
-      z-index: 30;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    .hud-title { font-size: 20px; font-weight: 700; }
+    .hud-meta { font-size: 13px; opacity: 0.92; margin-top: 2px; }
+    .max-int { font-size: 28px; font-weight: 800; color: #fca5a5; white-space: nowrap; }
+    .hud-legend {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 4px;
+      font-size: 12px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      z-index: 10;
     }
-    #wni-controls.is-panel-hidden { display: none; }
-    .ctrl-row { display: flex; flex-wrap: wrap; gap: 4px; }
-    .ctrl-btn { padding: 4px 7px; font-size: 10.5px; font-weight: 700; color: #e2e8f0; background: #1e293b; border: 1px solid #475569; border-radius: 5px; cursor: pointer; }
-    .ctrl-btn:hover { background: #334155; }
-    #wni-live-status { margin-top: 5px; font-size: 10.5px; color: #cbd5e1; }
-    .is-hidden { display: none !important; }
+    .chip {
+      padding: 2px 7px;
+      border-radius: 3px;
+      color: #111;
+      font-weight: 700;
+    }
+    .controls {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      padding: 7px 12px;
+      border: 0;
+      border-radius: 4px;
+      background: #1e293b;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #334155; }
+    .epic-marker {
+      color: #ef4444;
+      font-size: 34px;
+      line-height: 1;
+      text-shadow: 0 0 8px #fff, 0 0 16px #fff;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
-  <div id="wni-eq-screen" data-bg="chroma" data-view-mode="normal">
-    <div id="wni-split-layout">
-      <!-- 左エリア：地震マップ -->
-      <div id="wni-map-viewport">
-        <svg id="wni-japan-svg" viewBox="0 0 760 760" preserveAspectRatio="xMidYMid meet" aria-label="地震情報マップ"></svg>
+  <div id="map"></div>
 
-        <!-- 左上：地震情報カード -->
-        <div id="wni-map-card" class="is-hidden" data-mode="info">
-          <div id="wni-card-header">
-            <div id="wni-header-top">
-              <span id="wni-mode-badge">地震情報</span>
-              <span id="wni-seiwa-pill">聖和・薬師堂：--</span>
-            </div>
-            <div id="wni-epi-line">震源：-- ／ 最大震度 <strong id="wni-max-scale">--</strong></div>
-            <div id="wni-sub-line"></div>
-            <div id="wni-tsunami-badge-row" class="is-hidden">
-              <span id="wni-tsunami-rank-marker" class="ts-rank-marker">● 津波情報</span>
-              <span id="wni-tsunami-status-label"></span>
-            </div>
-          </div>
-
-          <div id="wni-tv-spec-bar" aria-label="地震速報スペック">
-            <div class="spec-cell">
-              <span class="spec-label">最大震度</span>
-              <span id="spec-val-scale" class="spec-value">--</span>
-            </div>
-            <div class="spec-cell">
-              <span class="spec-label">M</span>
-              <span id="spec-val-mag" class="spec-value">--</span>
-            </div>
-            <div class="spec-cell spec-cell-wide">
-              <span class="spec-label">震源</span>
-              <span id="spec-val-epi" class="spec-value">--</span>
-            </div>
-            <div class="spec-cell">
-              <span class="spec-label">発生時刻</span>
-              <span id="spec-val-time" class="spec-value">--:--頃</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 丸ポチクリック時のみ表示される個別震度・ルビカード -->
-        <div id="wni-muni-detail-card" class="is-hidden" role="dialog" aria-label="市区町村別震度詳細">
-          <div id="muni-detail-head">
-            <span id="muni-detail-scale-badge">--</span>
-            <button id="btn-close-muni-detail" type="button" aria-label="閉じる">✕</button>
-          </div>
-          <div id="muni-detail-name">--</div>
-          <div id="muni-detail-pref">--</div>
-          <div id="muni-detail-meta">--</div>
-        </div>
-
-        <!-- 左側：震度凡例 -->
-        <div id="wni-legend" aria-label="震度凡例">
-          <div class="legend-title">震度</div>
-          <div class="legend-row"><span class="legend-dot dot-7">7</span><span>7</span></div>
-          <div class="legend-row"><span class="legend-dot dot-6u">6+</span><span>6強</span></div>
-          <div class="legend-row"><span class="legend-dot dot-6l">6-</span><span>6弱</span></div>
-          <div class="legend-row"><span class="legend-dot dot-5u">5+</span><span>5強</span></div>
-          <div class="legend-row"><span class="legend-dot dot-5l">5-</span><span>5弱</span></div>
-          <div class="legend-row"><span class="legend-dot dot-4">4</span><span>4</span></div>
-          <div class="legend-row"><span class="legend-dot dot-3">3</span><span>3</span></div>
-          <div class="legend-row"><span class="legend-dot dot-2">2</span><span>2</span></div>
-          <div class="legend-row"><span class="legend-dot dot-1">1</span><span>1</span></div>
-          <div id="eew-est-legend-note" class="is-hidden">※半透明メッシュ＝EEW推定震度</div>
-        </div>
-
-        <!-- 画面下部：地方区分ピンポイント＆表示切替バー -->
-        <div id="wni-zoom-bar" aria-label="地方区分ピンポイント・拡大縮小">
-          <button id="btn-zoom-out" class="zoom-btn" type="button" title="縮小 (-)">－</button>
-          <span id="wni-zoom-label">1.0x</span>
-          <button id="btn-zoom-in" class="zoom-btn" type="button" title="拡大 (+)">＋</button>
-          <span class="bar-divider"></span>
-          <button class="zoom-btn active" data-view="japan" type="button">0:全国</button>
-          <button class="zoom-btn" data-view="hokkaido" type="button">1:北海道</button>
-          <button class="zoom-btn" data-view="tohoku" type="button">2:東北</button>
-          <button class="zoom-btn" data-view="kanto" type="button">3:関東</button>
-          <button class="zoom-btn" data-view="chubu" type="button">4:中部</button>
-          <button class="zoom-btn" data-view="kinki" type="button">5:近畿</button>
-          <button class="zoom-btn" data-view="chugoku" type="button">6:中国</button>
-          <button class="zoom-btn" data-view="shikoku" type="button">7:四国</button>
-          <button class="zoom-btn" data-view="kyushu" type="button">8:九州沖縄</button>
-          <button class="zoom-btn" data-view="miyagi" type="button">9:宮城付近</button>
-          <span class="bar-divider"></span>
-          <button id="btn-toggle-bg" class="zoom-btn bg-toggle-btn" type="button" title="クロマキー背景と放映用背景を切替">背景:緑</button>
-          <button id="btn-toggle-tsunami-only" class="zoom-btn tsunami-only-btn" type="button" title="津波のみ表示を切替">津波のみ</button>
-          <button id="btn-restore-all" class="zoom-btn restore-btn" type="button" title="パネル・表示を元に戻す">戻す</button>
-        </div>
-      </div>
-
-      <!-- 右エリア：津波情報専用ドック（震度別都道府県パネルは廃止） -->
-      <aside id="wni-right-dock" class="is-closed" aria-label="津波情報パネル">
-        <section id="wni-tsunami-panel" class="is-hidden" aria-label="津波情報マップ">
-          <div id="tsunami-panel-header">
-            <div class="ts-head-left">
-              <span class="ts-badge">津波情報</span>
-              <span id="tsunami-panel-status-text">--</span>
-            </div>
-            <button id="btn-exit-tsunami-only" class="ctrl-btn is-hidden" type="button">通常表示へ戻る</button>
-          </div>
-
-          <div id="tsunami-external-legend" aria-label="津波沿岸ランク凡例">
-            <span class="ts-ext-item"><span class="tsunami-swatch ts-major"></span><span>大津波警報</span></span>
-            <span class="ts-ext-item"><span class="tsunami-swatch ts-warning"></span><span>津波警報</span></span>
-            <span class="ts-ext-item"><span class="tsunami-swatch ts-advisory"></span><span>津波注意報</span></span>
-            <span class="ts-ext-item"><span class="tsunami-swatch ts-forecast"></span><span>津波予報</span></span>
-          </div>
-
-          <div id="tsunami-panel-content">
-            <div id="tsunami-subtle-overlay">
-              <div id="tsunami-target-prefs" class="ts-target-prefs"></div>
-            </div>
-            <svg id="wni-tsunami-svg" viewBox="0 0 760 760" preserveAspectRatio="xMidYMid meet" aria-label="津波沿岸マップ"></svg>
-          </div>
-        </section>
-      </aside>
+  <div class="hud-top">
+    <div>
+      <div class="hud-title" id="title">地震情報（テスト表示）</div>
+      <div class="hud-meta" id="meta">震源：--- / M--.- / 深さ --km</div>
     </div>
-
-    <!-- 右下：OBS向け最小限コントロール -->
-    <div id="wni-controls">
-      <div class="ctrl-row">
-        <button id="btn-fetch-gas-now" class="ctrl-btn" type="button">シート更新</button>
-        <button id="btn-reset-pan" class="ctrl-btn" type="button">表示リセット</button>
-        <button id="btn-hide-panel" class="ctrl-btn" type="button">隠す (P)</button>
-      </div>
-      <div id="wni-live-status">シート確認中...</div>
-    </div>
+    <div class="max-int" id="maxInt">最大震度 -</div>
   </div>
 
+  <div class="hud-legend">
+    <span class="chip" style="background:#bae6fd;">1</span>
+    <span class="chip" style="background:#38bdf8;">2</span>
+    <span class="chip" style="background:#4ade80;">3</span>
+    <span class="chip" style="background:#facc15;">4</span>
+    <span class="chip" style="background:#fb923c;">5弱</span>
+    <span class="chip" style="background:#ea580c;color:#fff;">5強</span>
+    <span class="chip" style="background:#dc2626;color:#fff;">6弱</span>
+    <span class="chip" style="background:#991b1b;color:#fff;">6強</span>
+    <span class="chip" style="background:#581c87;color:#fff;">7</span>
+  </div>
+
+  <div class="controls">
+    <button type="button" onclick="loadMock('tohoku')">テスト: 東北震度5強</button>
+    <button type="button" onclick="loadMock('reset')">全国俯瞰</button>
+    <button type="button" onclick="loadLive()">本番: P2P API取得</button>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
-    const SPREADSHEET_ID = "1GeTu-jeOs3bSGG4A-dwesjWowj10Yk2qKg_1CoFX3WM";
-    const QUAKE_GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?sheet=quake&tqx=out:json`;
-    const MUNI_LIST_GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?sheet=${encodeURIComponent("全市区町村名一覧")}&tqx=out:json`;
-
-    const TICKER_STORAGE_KEY = "l36_wn_ticker_config_v1";
-    const EQ_BC_NAME = "sendai_ticker_sync";
-    const NEW_BC_NAME = "l36_wn_ticker_sync_v1";
-
-    const JAPAN_TOPOJSON_URLS = [
-      "https://cdn.jsdelivr.net/gh/dataofjapan/land@master/japan.topojson",
-      "https://unpkg.com/jpn-atlas@1/japan/japan.json",
-      "https://cdn.jsdelivr.net/npm/japan-map-js@1.0.1/data/japan.topojson"
-    ];
-
-    const SHINDO_ORDER = ["1", "2", "3", "4", "5弱", "5強", "6弱", "6強", "7"];
-
-    const SHINDO_STYLE = {
-      "7":   { cls: "s-7",  label: "7",  textColor: "#ffffff", badgeBg: "#7e22ce", r: 9.5 },
-      "6強": { cls: "s-6u", label: "6+", textColor: "#ffffff", badgeBg: "#991b1b", r: 9.5 },
-      "6弱": { cls: "s-6l", label: "6-", textColor: "#ffffff", badgeBg: "#dc2626", r: 9 },
-      "5強": { cls: "s-5u", label: "5+", textColor: "#ffffff", badgeBg: "#ea580c", r: 9 },
-      "5弱": { cls: "s-5l", label: "5-", textColor: "#ffffff", badgeBg: "#f97316", r: 9 },
-      "4":   { cls: "s-4",  label: "4",  textColor: "#0f172a", badgeBg: "#eab308", r: 8.5 },
-      "3":   { cls: "s-3",  label: "3",  textColor: "#ffffff", badgeBg: "#4338ca", r: 8.5 },
-      "2":   { cls: "s-2",  label: "2",  textColor: "#ffffff", badgeBg: "#1d4ed8", r: 8.5 },
-      "1":   { cls: "s-1",  label: "1",  textColor: "#ffffff", badgeBg: "#0284c7", r: 8.5 }
+    const INT_LABELS = {
+      10: '1', 20: '2', 30: '3', 40: '4',
+      45: '5弱', 50: '5強', 55: '6弱', 60: '6強', 70: '7'
     };
 
-    const ALL_PREFECTURES = [
-      "北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県",
-      "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県",
-      "新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県", "岐阜県", "静岡県", "愛知県",
-      "三重県", "滋賀県", "京都府", "大阪府", "兵庫県", "奈良県", "和歌山県",
-      "鳥取県", "島根県", "岡山県", "広島県", "山口県",
-      "徳島県", "香川県", "愛媛県", "高知県",
-      "福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"
-    ];
-
-    const PREF_FALLBACK_COORDS = {
-      "北海道": [141.3544, 43.0618], "青森県": [140.7404, 40.8221], "岩手県": [141.1527, 39.7036],
-      "宮城県": [140.8694, 38.2682], "秋田県": [140.1025, 39.7186], "山形県": [140.3268, 38.2554],
-      "福島県": [140.4676, 37.7608], "茨城県": [140.4468, 36.3418], "栃木県": [139.8836, 36.5551],
-      "群馬県": [139.0608, 36.3912], "埼玉県": [139.6489, 35.8617], "千葉県": [140.1233, 35.6074],
-      "東京都": [139.6917, 35.6895], "神奈川県": [139.6380, 35.4437], "新潟県": [139.0236, 37.9026],
-      "富山県": [137.2113, 36.6959], "石川県": [136.6256, 36.5947], "福井県": [136.2216, 36.0652],
-      "山梨県": [138.5684, 35.6642], "長野県": [138.1811, 36.6513], "岐阜県": [136.7223, 35.3912],
-      "静岡県": [138.3831, 34.9769], "愛知県": [136.9066, 35.1815], "三重県": [136.5086, 34.7303],
-      "滋賀県": [135.8686, 35.0045], "京都府": [135.7556, 35.0116], "大阪府": [135.5023, 34.6937],
-      "兵庫県": [135.1830, 34.6913], "奈良県": [135.8329, 34.6851], "和歌山県": [135.1675, 34.2260],
-      "鳥取県": [134.2351, 35.5011], "島根県": [133.0505, 35.4723], "岡山県": [133.9350, 34.6618],
-      "広島県": [132.4553, 34.3853], "山口県": [131.4705, 34.1861], "徳島県": [134.5593, 34.0658],
-      "香川県": [134.0434, 34.3401], "愛媛県": [132.7657, 33.8392], "高知県": [133.5311, 33.5597],
-      "福岡県": [130.4017, 33.5902], "佐賀県": [130.2988, 33.2494], "長崎県": [129.8777, 32.7503],
-      "熊本県": [130.7417, 32.7898], "大分県": [131.6126, 33.2382], "宮崎県": [131.4239, 31.9111],
-      "鹿児島県": [130.5581, 31.5602], "沖縄県": [127.6809, 26.2124]
-    };
-
-    const CAMERA_VIEWS = {
-      japan:    { center: [137.5, 37.8], scale: 1550 },
-      hokkaido: { center: [142.3, 43.3], scale: 3600 },
-      tohoku:   { center: [140.85, 39.1], scale: 4200 },
-      kanto:    { center: [139.9, 36.0], scale: 5200 },
-      chubu:    { center: [137.8, 36.2], scale: 4500 },
-      kinki:    { center: [135.6, 34.8], scale: 5600 },
-      chugoku:  { center: [133.2, 34.9], scale: 5200 },
-      shikoku:  { center: [133.7, 33.7], scale: 6000 },
-      kyushu:   { center: [130.8, 32.5], scale: 4400 },
-      miyagi:   { center: [141.05, 38.45], scale: 8200 }
-    };
-
-    const KEY_TO_VIEW = {
-      "0": "japan", "1": "hokkaido", "2": "tohoku", "3": "kanto", "4": "chubu",
-      "5": "kinki", "6": "chugoku", "7": "shikoku", "8": "kyushu", "9": "miyagi"
-    };
-
-    /* 細分化された震源・地域座標辞書（強震モニター寄りの位置合わせ） */
-    const DETAILED_AREA_COORDS = {
-      // 北海道
-      "石狩地方北部": [141.65, 43.65], "石狩地方中部": [141.55, 43.15], "石狩地方南部": [141.60, 42.75],
-      "胆振地方中東部": [141.95, 42.68], "胆振地方西部": [140.95, 42.55], "日高地方東部": [143.15, 42.35],
-      "日高地方西部": [142.35, 42.45], "十勝地方北部": [143.05, 43.35], "十勝地方中部": [143.25, 42.90],
-      "十勝地方南部": [143.15, 42.35], "釧路地方北部": [144.35, 43.45], "釧路地方中南部": [144.40, 43.05],
-      "根室地方北部": [145.10, 43.95], "根室地方中部": [145.35, 43.55], "根室地方南部": [145.55, 43.25],
-      "根室半島南東沖": [146.25, 42.65], "釧路沖": [144.95, 42.35], "十勝沖": [144.10, 41.95],
-      // 東北
-      "青森県津軽北部": [140.50, 41.05], "青森県津軽南部": [140.48, 40.62], "青森県三八上北": [141.20, 40.68],
-      "青森県下北": [141.15, 41.28], "青森県東方沖": [142.35, 40.75],
-      "岩手県沿岸北部": [141.88, 39.95], "岩手県沿岸南部": [141.78, 39.25], "岩手県内陸北部": [141.25, 40.05],
-      "岩手県内陸南部": [141.15, 39.15], "岩手県沖": [142.25, 39.45],
-      "宮城県北部": [141.08, 38.68], "宮城県南部": [140.72, 38.05], "宮城県中部": [140.92, 38.38],
-      "宮城県沖": [141.95, 38.35],
-      "秋田県沿岸北部": [140.28, 40.22], "秋田県沿岸南部": [140.05, 39.42], "秋田県内陸北部": [140.65, 40.15],
-      "秋田県内陸南部": [140.52, 39.35],
-      "山形県庄内": [139.88, 38.75], "山形県最上": [140.35, 38.78], "山形県村山": [140.35, 38.28],
-      "山形県置賜": [140.08, 37.88],
-      "福島県中通り": [140.38, 37.45], "福島県浜通り": [140.96, 37.25], "福島県会津": [139.78, 37.42],
-      "福島県沖": [141.95, 37.45],
-      // 関東
-      "茨城県北部": [140.58, 36.68], "茨城県南部": [140.18, 36.12], "茨城県沖": [141.35, 36.35],
-      "栃木県北部": [139.88, 36.92], "栃木県南部": [139.82, 36.38],
-      "群馬県北部": [139.05, 36.72], "群馬県南部": [139.12, 36.28],
-      "埼玉県北部": [139.32, 36.12], "埼玉県南部": [139.65, 35.85], "埼玉県秩父": [139.08, 35.98],
-      "千葉県北東部": [140.65, 35.72], "千葉県北西部": [140.05, 35.75], "千葉県南部": [140.15, 35.15],
-      "千葉県東方沖": [141.25, 35.48], "東京湾": [139.82, 35.52],
-      "東京都23区": [139.75, 35.69], "東京都多摩東部": [139.48, 35.68], "東京都多摩西部": [139.18, 35.72],
-      "神奈川県東部": [139.65, 35.48], "神奈川県西部": [139.18, 35.32],
-      // 中部・北陸
-      "新潟県上越": [138.35, 37.12], "新潟県中越": [138.85, 37.38], "新潟県下越": [139.38, 37.88], "新潟県佐渡": [138.38, 38.02],
-      "富山県東部": [137.45, 36.75], "富山県西部": [136.98, 36.65],
-      "石川県能登": [136.92, 37.22], "石川県加賀": [136.52, 36.38], "能登半島沖": [137.15, 37.65],
-      "福井県嶺北": [136.32, 36.05], "福井県嶺南": [135.88, 35.58],
-      "山梨県中・西部": [138.52, 35.65], "山梨県東部・富士五湖": [138.88, 35.52],
-      "長野県北部": [138.18, 36.72], "長野県中部": [137.98, 36.18], "長野県南部": [137.82, 35.58],
-      "岐阜県飛騨": [137.25, 36.15], "岐阜県美濃東部": [137.15, 35.48], "岐阜県美濃中西部": [136.72, 35.42],
-      "静岡県伊豆": [138.98, 34.92], "静岡県東部": [138.85, 35.18], "静岡県中部": [138.38, 35.02], "静岡県西部": [137.78, 34.82],
-      "愛知県東部": [137.38, 34.82], "愛知県西部": [136.92, 35.18],
-      // 近畿・中国・四国・九州
-      "三重県北部": [136.58, 34.98], "三重県中部": [136.48, 34.58], "三重県南部": [136.15, 34.08],
-      "滋賀県北部": [136.18, 35.42], "滋賀県南部": [135.98, 35.05],
-      "京都府北部": [135.22, 35.52], "京都府南部": [135.75, 35.02],
-      "大阪府北部": [135.55, 34.82], "大阪府南部": [135.42, 34.48],
-      "兵庫県北部": [134.78, 35.52], "兵庫県南東部": [135.25, 34.75], "兵庫県南西部": [134.62, 34.88],
-      "奈良県": [135.85, 34.48], "和歌山県北部": [135.25, 34.18], "和歌山県南部": [135.55, 33.72],
-      "鳥取県東部": [134.25, 35.48], "鳥取県中部": [133.85, 35.42], "鳥取県西部": [133.38, 35.38],
-      "島根県東部": [132.85, 35.35], "島根県西部": [132.15, 34.88],
-      "岡山県北部": [133.95, 35.05], "岡山県南部": [133.92, 34.65],
-      "広島県北部": [132.78, 34.88], "広島県南東部": [133.15, 34.42], "広島県南西部": [132.45, 34.38],
-      "山口県北部": [131.55, 34.42], "山口県東部": [132.02, 34.05], "山口県中部": [131.48, 34.18], "山口県西部": [131.02, 34.08],
-      "徳島県北部": [134.45, 34.08], "徳島県南部": [134.52, 33.75],
-      "香川県東部": [134.18, 34.32], "香川県西部": [133.78, 34.22],
-      "愛媛県東予": [133.25, 33.92], "愛媛県中予": [132.78, 33.82], "愛媛県南予": [132.55, 33.25],
-      "高知県東部": [134.05, 33.48], "高知県中部": [133.52, 33.55], "高知県西部": [132.92, 33.12],
-      "福岡県福岡地方": [130.42, 33.62], "福岡県北九州地方": [130.88, 33.85], "福岡県筑豊地方": [130.72, 33.58], "福岡県筑後地方": [130.52, 33.25],
-      "佐賀県北部": [130.08, 33.38], "佐賀県南部": [130.28, 33.18],
-      "長崎県北部": [129.68, 33.18], "長崎県南西部": [129.88, 32.75], "長崎県対馬": [129.32, 34.22],
-      "熊本県阿蘇地方": [131.08, 32.95], "熊本県熊本地方": [130.72, 32.80], "熊本県天草・芦北地方": [130.22, 32.38], "熊本県球磨地方": [130.78, 32.22],
-      "大分県北部": [131.22, 33.42], "大分県中部": [131.62, 33.22], "大分県南部": [131.78, 32.95],
-      "宮崎県北部平野部": [131.58, 32.42], "宮崎県南部平野部": [131.38, 31.82], "宮崎県北部山沿い": [131.28, 32.58], "宮崎県南部山沿い": [131.08, 31.88],
-      "鹿児島県薩摩地方": [130.42, 31.58], "鹿児島県大隅地方": [130.88, 31.38], "鹿児島県種子島・屋久島": [130.95, 30.55],
-      "沖縄県本島北部": [128.05, 26.68], "沖縄県本島中南部": [127.78, 26.28], "宮古島地方": [125.32, 24.78], "石垣島地方": [124.16, 24.34]
-    };
-
-    /* 確定震度（OBS）と推定震度（EEW）で別途上書きできる座標テーブル */
-    const OBS_OVERRIDE_COORDS = {};
-    const EEW_OVERRIDE_COORDS = {};
-
-    const SHEET_AUX_COORDS = {
-      "宮城県仙台市": [140.8694, 38.2682, "宮城県", "せんだいし"],
-      "宮城県仙台市青葉区": [140.8694, 38.2682, "宮城県", "せんだいしあおばく"],
-      "宮城県仙台市宮城野区": [140.9035, 38.2631, "宮城県", "せんだいしみやぎのく"],
-      "宮城県仙台市若林区": [140.9031, 38.2452, "宮城県", "せんだいしわかばやく"],
-      "宮城県仙台市太白区": [140.8732, 38.2345, "宮城県", "せんだいしたいはくく"],
-      "宮城県仙台市泉区": [140.8825, 38.3254, "宮城県", "せんだいしいずみく"],
-      "宮城県石巻市": [141.3025, 38.4344, "宮城県", "いしのまきし"],
-      "福島県福島市": [140.4676, 37.7608, "福島県", "ふくしまし"],
-      "岩手県盛岡市": [141.1527, 39.7036, "岩手県", "もりおかし"],
-      "山形県山形市": [140.3268, 38.2554, "山形県", "やまがたし"],
-      "秋田県秋田市": [140.1025, 39.7186, "秋田県", "あきたし"],
-      "青森県青森市": [140.7404, 40.8221, "青森県", "あおもりし"],
-      "北海道札幌市": [141.3544, 43.0618, "北海道", "さっぽろし"],
-      "東京都": [139.6917, 35.6895, "東京都", "とうきょうと"],
-      "沖縄県那覇市": [127.6809, 26.2124, "沖縄県", "なはし"]
-    };
-
-    const EPICENTER_COORDS = {
-      "石狩地方": [141.6, 43.3], "根室半島南東沖": [146.1, 42.6], "釧路沖": [144.8, 42.4],
-      "十勝沖": [144.0, 42.1], "青森県東方沖": [142.10, 40.80], "岩手県沖": [142.10, 39.50],
-      "宮城県沖": [141.65, 38.35], "福島県沖": [141.75, 37.73], "茨城県沖": [141.15, 36.45],
-      "千葉県東方沖": [141.05, 35.45], "東京湾": [139.8, 35.5], "伊豆大島近海": [139.4, 34.7],
-      "駿河湾": [138.5, 34.8], "能登半島沖": [137.2, 37.5], "南海トラフ": [136.5, 33.0],
-      "紀伊水道": [134.8, 33.9], "日向灘": [131.95, 31.85], "トカラ列島近海": [129.6, 29.4],
-      "沖縄本島近海": [128.2, 26.4]
-    };
-
-    const STATE = {
-      hasSheetQuakeData: false,
-      lastSheetSig: "",
-      lastExternalSyncTs: 0,
-      japanGeoFeatures: null,
-      cachedSeaEdgesByPref: new Map(),
-      sheetMuniCoords: {},
-      sheetMuniKana: {},
-      allMasterMuniList: [],
-      animRafId: null,
-      animState: { center: [...CAMERA_VIEWS.japan.center], scale: CAMERA_VIEWS.japan.scale },
-      dragState: { active: false, moved: false, startX: 0, startY: 0, startCenter: [137.5, 37.8] },
-      quake: {
-        mode: "info", epiName: "", maxScale: "", mag: "", depth: "", timeLabel: "", sub: "",
-        tsunamiStatus: "", tsunamiAnnouncementText: "", tsunamiRank: "", tsunamiAreas: [],
-        tsunamiGridRows: [], epicenter: null, seiwaScale: "",
-        obsPoints: [],   // 確定震度（観測）専用座標
-        eewCells: []     // 推定震度（EEW）専用メッシュ
-      }
-    };
-
-    Object.entries(SHEET_AUX_COORDS).forEach(([fullKey, v]) => {
-      const entry = { lon: v[0], lat: v[1], pref: v[2], kana: v[3] || "" };
-      STATE.sheetMuniCoords[fullKey] = entry;
-      if (v[3]) STATE.sheetMuniKana[fullKey] = v[3];
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: { version: 8, sources: {}, layers: [] },
+      center: [139.5, 37.5],
+      zoom: 4.6
     });
 
-    const svg = d3.select("#wni-japan-svg");
-    const mapGroup = svg.append("g").attr("id", "layer-land");
-    const gridGroup = svg.append("g").attr("id", "layer-latlon-grid");
-    const eewMeshGroup = svg.append("g").attr("id", "layer-eew-mesh");
-    const pinsGroup = svg.append("g").attr("id", "layer-pins");
-    const epiGroup = svg.append("g").attr("id", "layer-epicenter");
+    let epicMarker = null;
 
-    const tsunamiSvg = d3.select("#wni-tsunami-svg");
-    const tsMapGroup = tsunamiSvg.append("g").attr("id", "ts-layer-land");
-    const tsCoastGroup = tsunamiSvg.append("g").attr("id", "ts-layer-coast");
+    function renderQuake(data) {
+      document.getElementById('title').textContent = `地震情報（${data.time}）`;
+      document.getElementById('meta').textContent =
+        `震源：${data.hypocenter} / M${data.mag} / 深さ ${data.depth}`;
+      document.getElementById('maxInt').textContent =
+        `最大震度 ${INT_LABELS[data.maxScale] ?? '-'}`;
 
-    const toHalfDigits = s => String(s || "").replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
-    const kataToHira = s => String(s || "").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
-    const normalizePrefKey = n => String(n || "").trim().replace(/(都|道|府|県)$/, "").replace(/\s+/g, "");
-    const compareScaleRank = (a, b) => SHINDO_ORDER.indexOf(a) - SHINDO_ORDER.indexOf(b);
-    const tsunamiRankPriority = r => ({ forecast: 1, advisory: 2, warning: 3, major: 4 }[r] || 0);
-    const tsunamiRankLabel = r => ({ major: "大津波警報", warning: "津波警報", advisory: "津波注意報", forecast: "津波予報" }[r] || "津波情報");
-    const buildTsunamiAnnouncement = r => tsunamiRankLabel(r) ? `${tsunamiRankLabel(r)}が発表されています。` : "";
-    const escapeHtml = s => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    const setLiveStatus = msg => { const el = document.querySelector("#wni-live-status"); if (el) el.textContent = msg; };
+      if (epicMarker) epicMarker.remove();
+      const el = document.createElement('div');
+      el.className = 'epic-marker';
+      el.textContent = '★';
+      epicMarker = new maplibregl.Marker({ element: el })
+        .setLngLat([data.lon, data.lat])
+        .addTo(map);
 
-    function normalizeScaleLabel(raw) {
-      if (raw === undefined || raw === null) return "";
-      const s = toHalfDigits(String(raw)).trim().replace(/^震度\s*/, "").replace(/\s+/g, "");
-      const map = { "6+": "6強", "6強": "6強", "6＋": "6強", "6-": "6弱", "6弱": "6弱", "6－": "6弱", "5+": "5強", "5強": "5強", "5＋": "5強", "5-": "5弱", "5弱": "5弱", "5－": "5弱", "7": "7", "4": "4", "3": "3", "2": "2", "1": "1" };
-      return map[s] || "";
-    }
-
-    function normalizeTsunamiRank(text) {
-      const t = String(text || "");
-      if (t.includes("大津波警報")) return "major";
-      if (t.includes("津波警報")) return "warning";
-      if (t.includes("津波注意報")) return "advisory";
-      if (t.includes("津波予報") || t.includes("若干の海面変動") || t.includes("津波")) return "forecast";
-      return "";
-    }
-
-    function hasActiveTsunami() {
-      if (!STATE.hasSheetQuakeData) return false;
-      const q = STATE.quake;
-      return Boolean(q.tsunamiStatus || q.tsunamiRank || (q.tsunamiAreas && q.tsunamiAreas.length) || (q.tsunamiGridRows && q.tsunamiGridRows.length));
-    }
-
-    function getPrefNameFromFeature(d) {
-      const props = (d && d.properties) || {};
-      return String(props.nam_ja || props.name || props.NAME_1 || props.pref || "");
-    }
-
-    function buildSeaEdgeCache(features) {
-      STATE.cachedSeaEdgesByPref.clear();
-      if (!Array.isArray(features) || !features.length) return;
-      const edgeCounts = new Map();
-      const prefRings = [];
-      const quantKey = (a, b) => {
-        if (!Array.isArray(a) || !Array.isArray(b)) return "";
-        const p1 = `${Number(a[0]).toFixed(3)},${Number(a[1]).toFixed(3)}`;
-        const p2 = `${Number(b[0]).toFixed(3)},${Number(b[1]).toFixed(3)}`;
-        return p1 < p2 ? `${p1}|${p2}` : `${p2}|${p1}`;
-      };
-      const scanRing = (ring, prefName) => {
-        if (!Array.isArray(ring) || ring.length < 2) return;
-        prefRings.push({ prefName, ring });
-        for (let i = 0; i < ring.length - 1; i++) {
-          const k = quantKey(ring[i], ring[i + 1]);
-          if (k) edgeCounts.set(k, (edgeCounts.get(k) || 0) + 1);
-        }
-      };
-      const scanGeom = (geom, prefName) => {
-        if (!geom) return;
-        if (geom.type === "Polygon") (geom.coordinates || []).forEach(r => scanRing(r, prefName));
-        else if (geom.type === "MultiPolygon") (geom.coordinates || []).forEach(p => (p || []).forEach(r => scanRing(r, prefName)));
-        else if (geom.type === "GeometryCollection") (geom.geometries || []).forEach(g => scanGeom(g, prefName));
-      };
-      features.forEach(f => scanGeom(f && f.geometry, getPrefNameFromFeature(f)));
-      prefRings.forEach(({ prefName, ring }) => {
-        const segs = [];
-        for (let i = 0; i < ring.length - 1; i++) {
-          const k = quantKey(ring[i], ring[i + 1]);
-          if (k && edgeCounts.get(k) === 1) segs.push([ring[i], ring[i + 1]]);
-        }
-        if (segs.length) STATE.cachedSeaEdgesByPref.set(prefName, [...(STATE.cachedSeaEdgesByPref.get(prefName) || []), ...segs]);
+      map.flyTo({
+        center: [data.lon, data.lat],
+        zoom: data.zoom ?? 6.5,
+        duration: 900
       });
     }
 
-    async function loadMunicipalityMasterSheet() {
+    function loadMock(mode) {
+      if (mode === 'reset') {
+        renderQuake({
+          time: '待機中',
+          hypocenter: '---',
+          mag: '--.-',
+          depth: '--km',
+          lat: 37.5,
+          lon: 139.5,
+          maxScale: null,
+          zoom: 4.6
+        });
+        return;
+      }
+      renderQuake({
+        time: '2026/12/31 23:58',
+        hypocenter: '宮城県沖',
+        mag: '6.4',
+        depth: '50km',
+        lat: 38.3,
+        lon: 141.8,
+        maxScale: 50,
+        zoom: 6.5
+      });
+    }
+
+    async function loadLive() {
       try {
-        const res = await fetch(`${MUNI_LIST_GVIZ_URL}&_t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) return;
-        const text = await res.text();
-        const s = text.indexOf("{"), e = text.lastIndexOf("}");
-        if (s < 0 || e <= s) return;
-        const data = JSON.parse(text.slice(s, e + 1));
-        const rows = (data.table && data.table.rows) || [];
-        const tempMaster = [];
-        rows.forEach(r => {
-          const cells = (r.c || []).map(c => toHalfDigits((c?.f ?? c?.v ?? "").toString().trim()));
-          if (!cells.some(Boolean)) return;
-          let pref = "", muni = "", kana = "", lon = NaN, lat = NaN;
-          cells.forEach(cell => {
-            if (!cell) return;
-            if (!pref && ALL_PREFECTURES.includes(cell)) { pref = cell; return; }
-            const num = parseFloat(cell);
-            if (Number.isFinite(num)) {
-              if (num >= 122 && num <= 154 && !Number.isFinite(lon)) lon = num;
-              else if (num >= 20 && num <= 46 && !Number.isFinite(lat)) lat = num;
-              return;
-            }
-            if (!kana && /^[ぁ-んァ-ヶー・\s]+$/.test(cell) && !ALL_PREFECTURES.includes(cell)) kana = kataToHira(cell).replace(/\s+/g, "");
-            else if (!muni && !/(都道府県|市区町村|コード|経度|緯度)/i.test(cell)) muni = cell;
-          });
-          if (!muni) return;
-          if (!pref) {
-            const pMatch = ALL_PREFECTURES.find(p => muni.startsWith(p) && muni.length > p.length);
-            if (pMatch) { pref = pMatch; muni = muni.slice(pMatch.length).trim(); }
-          }
-          if (kana) {
-            if (pref) STATE.sheetMuniKana[`${pref}${muni}`] = kana;
-            STATE.sheetMuniKana[muni] = kana;
-          }
-          if (Number.isFinite(lon) && Number.isFinite(lat)) {
-            const entry = { name: muni, pref, lon, lat, kana };
-            tempMaster.push(entry);
-            if (pref) STATE.sheetMuniCoords[`${pref}${muni}`] = entry;
-            STATE.sheetMuniCoords[muni] = STATE.sheetMuniCoords[muni] || entry;
-          }
+        const res = await fetch('https://api.p2pquake.net/v2/history?codes=551&limit=1');
+        const list = await res.json();
+        const q = list[0];
+        if (!q || !q.earthquake) return;
+        const eq = q.earthquake;
+        renderQuake({
+          time: eq.time || '不明',
+          hypocenter: eq.hypocenter?.name || '調査中',
+          mag: eq.hypocenter?.magnitude ?? '-',
+          depth: eq.hypocenter?.depth != null ? `${eq.hypocenter.depth}km` : '調査中',
+          lat: eq.hypocenter?.latitude ?? 36.5,
+          lon: eq.hypocenter?.longitude ?? 138.5,
+          maxScale: eq.maxScale,
+          zoom: 6.5
         });
-        if (tempMaster.length) STATE.allMasterMuniList = tempMaster;
-      } catch (err) {
-        console.warn("マスタ読込エラー:", err);
+      } catch (e) {
+        console.error(e);
+        document.getElementById('meta').textContent = 'P2P APIの取得に失敗しました（コンソール確認）';
       }
     }
 
-    /* 「〇〇県北部/南部/東部/西部/中部」の汎用オフセット補正 */
-    function resolveDirectionalPrefCoords(name) {
-      const clean = toHalfDigits(name || "").trim();
-      const pref = ALL_PREFECTURES.find(p => clean.startsWith(p));
-      if (!pref || !PREF_FALLBACK_COORDS[pref]) return null;
-      const [baseLon, baseLat] = PREF_FALLBACK_COORDS[pref];
-      let dLon = 0, dLat = 0;
-      if (clean.includes("北")) dLat += 0.35;
-      if (clean.includes("南")) dLat -= 0.35;
-      if (clean.includes("東")) dLon += 0.42;
-      if (clean.includes("西")) dLon -= 0.42;
-      if (clean.includes("沖")) dLon += 0.85;
-      if (dLon === 0 && dLat === 0) return null;
-      return [baseLon + dLon, baseLat + dLat];
-    }
-
-    /* 確定震度（観測）用の正確な座標解決 */
-    function resolveObsPoint(name, explicitPref = "") {
-      let clean = toHalfDigits(name || "").replace(/[【】\[\]()（）"“”'’]/g, "").trim();
-      if (!clean || /^\d+(\.\d+)?$/.test(clean)) return null;
-      let targetPref = explicitPref;
-      if (!targetPref) {
-        const pMatch = ALL_PREFECTURES.find(p => clean.startsWith(p) && clean.length > p.length);
-        if (pMatch) { targetPref = pMatch; clean = clean.slice(pMatch.length).trim(); }
-      }
-      const fullKey = targetPref ? `${targetPref}${clean}` : clean;
-      if (OBS_OVERRIDE_COORDS[fullKey]) {
-        const [lon, lat] = OBS_OVERRIDE_COORDS[fullKey];
-        return { name: clean, pref: targetPref, kana: kataToHira(clean), lon, lat, estimated: false };
-      }
-      if (DETAILED_AREA_COORDS[fullKey]) {
-        const [lon, lat] = DETAILED_AREA_COORDS[fullKey];
-        return { name: clean, pref: targetPref, kana: kataToHira(clean), lon, lat, estimated: false };
-      }
-      if (DETAILED_AREA_COORDS[clean]) {
-        const [lon, lat] = DETAILED_AREA_COORDS[clean];
-        return { name: clean, pref: targetPref, kana: kataToHira(clean), lon, lat, estimated: false };
-      }
-      const dirCoords = resolveDirectionalPrefCoords(fullKey);
-      if (dirCoords) {
-        return { name: clean, pref: targetPref, kana: kataToHira(clean), lon: dirCoords[0], lat: dirCoords[1], estimated: false };
-      }
-      const hit = (targetPref && STATE.sheetMuniCoords[`${targetPref}${clean}`]) || STATE.sheetMuniCoords[clean];
-      if (hit && Number.isFinite(hit.lon) && Number.isFinite(hit.lat)) {
-        return { name: hit.name || clean, pref: targetPref || hit.pref || "", kana: hit.kana || kataToHira(clean), lon: hit.lon, lat: hit.lat, estimated: false };
-      }
-      if (targetPref && PREF_FALLBACK_COORDS[targetPref]) {
-        const [lon, lat] = PREF_FALLBACK_COORDS[targetPref];
-        return { name: clean || targetPref, pref: targetPref, kana: kataToHira(clean || targetPref), lon, lat, estimated: false };
-      }
-      return null;
-    }
-
-    /* 震源「✕」用の正確な座標解決（EEW/OBS別上書き→細分化地域→方向補正→沖合辞書→都道府県） */
-    function resolveEpicenterCoords(epiName, mode = "info") {
-      const clean = toHalfDigits(epiName || "").trim();
-      if (!clean) return null;
-      const overrideMap = mode === "eew" ? EEW_OVERRIDE_COORDS : OBS_OVERRIDE_COORDS;
-      if (overrideMap[clean]) return overrideMap[clean];
-      if (DETAILED_AREA_COORDS[clean]) return DETAILED_AREA_COORDS[clean];
-      if (EPICENTER_COORDS[clean]) return EPICENTER_COORDS[clean];
-      const detailHit = Object.entries(DETAILED_AREA_COORDS).sort((a, b) => b[0].length - a[0].length).find(([k]) => clean.includes(k));
-      if (detailHit) return detailHit[1];
-      const epiHit = Object.entries(EPICENTER_COORDS).sort((a, b) => b[0].length - a[0].length).find(([k]) => clean.includes(k));
-      if (epiHit) return epiHit[1];
-      const dirCoords = resolveDirectionalPrefCoords(clean);
-      if (dirCoords) return dirCoords;
-      if (STATE.sheetMuniCoords[clean]) return [STATE.sheetMuniCoords[clean].lon, STATE.sheetMuniCoords[clean].lat];
-      const prefHit = ALL_PREFECTURES.find(p => clean.includes(normalizePrefKey(p)));
-      return prefHit ? PREF_FALLBACK_COORDS[prefHit] : null;
-    }
-
-    /* 推定震度（EEW）専用のメッシュ生成（確定観測点とは分離） */
-    function buildEewMeshCells(epiCoords, magRaw, depthRaw, maxScaleRaw) {
-      if (!Array.isArray(epiCoords)) return [];
-      const mag = parseFloat(toHalfDigits(magRaw || "")) || 5.5;
-      const depth = parseFloat(toHalfDigits(depthRaw || "").replace(/[^\d.]/g, "")) || 35;
-      const capIdx = Math.max(0, SHINDO_ORDER.indexOf(normalizeScaleLabel(maxScaleRaw) || "5強"));
-      const [eLon, eLat] = epiCoords;
-      const cosLat = Math.cos((eLat * Math.PI) / 180);
-      const cellLon = 0.25, cellLat = 0.20;
-      const cells = [];
-
-      for (let dLat = -4.0; dLat <= 4.0; dLat += cellLat) {
-        for (let dLon = -5.0; dLon <= 5.0; dLon += cellLon) {
-          const lon = eLon + dLon;
-          const lat = eLat + dLat;
-          if (lon < 124 || lon > 148 || lat < 25 || lat > 46) continue;
-          const dx = (lon - eLon) * 111.3 * cosLat;
-          const dy = (lat - eLat) * 111.3;
-          const hypoDist = Math.sqrt(dx * dx + dy * dy + depth * depth);
-          if (hypoDist > 420) continue;
-          const inst = 1.45 * mag - 3.2 * Math.log10(Math.max(15, hypoDist)) + 1.1;
-          const estScale = inst >= 6.5 ? "7" : inst >= 6.0 ? "6強" : inst >= 5.5 ? "6弱" : inst >= 5.0 ? "5強" : inst >= 4.5 ? "5弱" : inst >= 3.5 ? "4" : inst >= 2.5 ? "3" : inst >= 1.5 ? "2" : inst >= 0.8 ? "1" : "";
-          if (!estScale) continue;
-          const capped = SHINDO_ORDER[Math.min(capIdx, SHINDO_ORDER.indexOf(estScale))];
-          cells.push({ lon, lat, dLon: cellLon, dLat: cellLat, scale: capped });
-        }
-      }
-      return cells;
-    }
-
-    function parsePrefecturePointsFromText(rawText, defaultScale = "") {
-      const text = toHalfDigits(rawText || "").replace(/\r\n/g, "\n").trim();
-      if (!text) return [];
-      const results = [];
-      const re = new RegExp(`(${ALL_PREFECTURES.join("|")})[：:\\s\\t]*([\\s\\S]*?)(?=(?:${ALL_PREFECTURES.join("|")})[：:\\s\\t]|$)`, "g");
-      let m, matched = false;
-      while ((m = re.exec(text)) !== null) {
-        matched = true;
-        const prefName = m[1], body = m[2] || "";
-        const inlineScale = body.match(/震度\s*(7|6[強弱\+\-]|5[強弱\+\-]|[1-4])/)?.[1];
-        const scale = normalizeScaleLabel(inlineScale || defaultScale);
-        if (!scale) continue;
-        const tokens = body.replace(/震度\s*(7|6[強弱\+\-]|5[強弱\+\-]|[1-4])|深さ[^\s、，,\n]*|M\d+(\.\d+)?/gi, " ")
-          .split(/[\t\u0020\u0030、，,\n／/・]+/).map(s => s.trim()).filter(s => s.length >= 2);
-        let addedDetail = false;
-        tokens.forEach(tok => {
-          const pt = resolveObsPoint(tok, prefName);
-          if (pt && pt.name !== prefName) { results.push({ ...pt, scale }); addedDetail = true; }
-        });
-        if (!addedDetail && PREF_FALLBACK_COORDS[prefName]) {
-          const [lon, lat] = PREF_FALLBACK_COORDS[prefName];
-          results.push({ name: prefName, pref: prefName, kana: kataToHira(prefName), lon, lat, scale, estimated: false });
-        }
-      }
-      if (!matched && normalizeScaleLabel(defaultScale)) {
-        const scale = normalizeScaleLabel(defaultScale);
-        text.split(/[\t\u0020\u0030、，,\n／/・]+/).map(s => s.trim()).filter(s => s.length >= 2)
-          .forEach(tok => { const pt = resolveObsPoint(tok, ""); if (pt) results.push({ ...pt, scale }); });
-      }
-      return results;
-    }
-
-    function parseTsunamiRow(labelText, valueText, extraCells = []) {
-      const label = toHalfDigits(labelText || "").trim();
-      const val = toHalfDigits(valueText || "").trim();
-      const combined = `${label} ${val}`.trim();
-      if (!combined.includes("津波") || /津波.{0,8}(なし|無|心配なし|不要|発表なし|未発表)/.test(combined)) return null;
-      const rank = normalizeTsunamiRank(label) || normalizeTsunamiRank(combined);
-      if (!rank) return null;
-      const areas = ALL_PREFECTURES.flatMap(pref => {
-        const shortPref = normalizePrefKey(pref);
-        return (val.includes(pref) || (shortPref.length >= 2 && val.includes(shortPref))) ? [{ pref, rank }] : [];
-      });
-      const heightMatch = `${val} ${extraCells.join(" ")}`.match(/(10m超|\d+(?:\.\d+)?m|第1波到達中|高い|微弱)/i)?.[0] || tsunamiRankLabel(rank);
-      const etaMatch = `${val} ${extraCells.join(" ")}`.match(/(\d{1,2}:\d{2}(?:頃)?|今すぐ|到達中|第1波到達中)/)?.[0] || "--";
-      const gridRows = (areas.length ? areas.map(a => a.pref) : [val || tsunamiRankLabel(rank)]).map(area => ({ area, height: heightMatch, eta: etaMatch, rank }));
-      return { summary: val ? (val.includes("津波") ? val : `${tsunamiRankLabel(rank)}（${val}）`) : tsunamiRankLabel(rank), announcement: buildTsunamiAnnouncement(rank), rank, areas, gridRows };
-    }
-
-    function mergeMunicipalityPoints(pointsList) {
-      const map = new Map();
-      pointsList.forEach(pt => {
-        if (!pt?.name || !Number.isFinite(pt.lon) || !Number.isFinite(pt.lat)) return;
-        const key = `${pt.pref || ""}_${pt.name}`;
-        const prev = map.get(key);
-        if (!prev || compareScaleRank(pt.scale, prev.scale) > 0) map.set(key, pt);
-      });
-      return Array.from(map.values());
-    }
-
-    function ensureTsunamiGridDom() {
-      const content = document.querySelector("#tsunami-panel-content");
-      if (!content) return null;
-      let wrap = document.querySelector("#wni-tsunami-grid-wrap");
-      if (!wrap) {
-        wrap = document.createElement("div");
-        wrap.id = "wni-tsunami-grid-wrap";
-        wrap.innerHTML = `<div class="ts-grid-head"><span>場所</span><span>予想高さ</span><span>予想到達時刻</span></div><div class="ts-grid-body" id="wni-tsunami-grid-body"></div>`;
-        content.appendChild(wrap);
-      }
-      return wrap;
-    }
-
-    function renderTsunamiGrid(rows) {
-      const wrap = ensureTsunamiGridDom();
-      const body = document.querySelector("#wni-tsunami-grid-body");
-      if (!wrap || !body) return;
-      if (!rows.length) { wrap.classList.add("is-hidden"); body.innerHTML = ""; return; }
-      wrap.classList.remove("is-hidden");
-      body.innerHTML = rows.map(r => `
-        <div class="ts-grid-row rank-${escapeHtml(r.rank || "forecast")}">
-          <span>${escapeHtml(r.area)}</span>
-          <span class="ts-grid-height">${escapeHtml(r.height)}</span>
-          <span class="ts-grid-eta">${escapeHtml(r.eta)}</span>
-        </div>
-      `).join("");
-    }
-
-    function renderTsunamiSection() {
-      const screen = document.querySelector("#wni-eq-screen");
-      const tsPanel = document.querySelector("#wni-tsunami-panel");
-      const tsText = document.querySelector("#tsunami-panel-status-text");
-      const tsPrefsEl = document.querySelector("#tsunami-target-prefs");
-      if (!tsPanel) return;
-      const isTsunamiOnly = screen?.getAttribute("data-view-mode") === "tsunami-only";
-      const active = hasActiveTsunami();
-      tsPanel.classList.toggle("is-hidden", !active);
-      tsMapGroup.selectAll("*").remove();
-      tsCoastGroup.selectAll("*").remove();
-      if (!active) { if (tsText) tsText.textContent = ""; if (tsPrefsEl) tsPrefsEl.textContent = ""; renderTsunamiGrid([]); return; }
-      const q = STATE.quake;
-      if (tsText) tsText.textContent = q.tsunamiAnnouncementText || q.tsunamiStatus;
-      if (tsPrefsEl) tsPrefsEl.textContent = q.tsunamiAreas.length ? `対象：${q.tsunamiAreas.map(a => a.pref).join("・")}` : (q.tsunamiAnnouncementText || "");
-      renderTsunamiGrid(q.tsunamiGridRows || []);
-      if (!STATE.japanGeoFeatures?.features) return;
-      let tsCenter = [137.5, 37.8], tsScale = 1550;
-      if (isTsunamiOnly && q.tsunamiAreas.length) {
-        const coords = q.tsunamiAreas.map(a => PREF_FALLBACK_COORDS[ALL_PREFECTURES.find(p => normalizePrefKey(p) === normalizePrefKey(a.pref))]).filter(Boolean);
-        if (coords.length) {
-          const lons = coords.map(c => c[0]), lats = coords.map(c => c[1]);
-          tsCenter = [(Math.min(...lons) + Math.max(...lons)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2];
-          const cosLat = Math.cos((tsCenter[1] * Math.PI) / 180);
-          tsScale = Math.max(2200, Math.min(6800, Math.min(420 / (Math.max(1.8, Math.max(...lons) - Math.min(...lons)) * Math.PI / 180 * Math.max(0.35, cosLat)), 420 / (Math.max(1.8, Math.max(...lats) - Math.min(...lats)) * Math.PI / 180))));
-        }
-      }
-      const tsProj = d3.geoMercator().center(tsCenter).scale(tsScale).translate([380, 380]);
-      const tsPathGen = d3.geoPath().projection(tsProj);
-      tsMapGroup.selectAll("path.ts-pref-land").data(STATE.japanGeoFeatures.features).enter().append("path").attr("class", "pref-land").attr("d", d => tsPathGen(d) || "");
-      const rankByKey = new Map();
-      q.tsunamiAreas.forEach(item => {
-        const k = normalizePrefKey(item.pref);
-        if (k && (!rankByKey.has(k) || tsunamiRankPriority(item.rank) > tsunamiRankPriority(rankByKey.get(k)))) rankByKey.set(k, item.rank);
-      });
-      const drawList = [];
-      STATE.cachedSeaEdgesByPref.forEach((segs, prefName) => {
-        const pKey = normalizePrefKey(prefName);
-        let matchedRank = "";
-        for (const [targetKey, rk] of rankByKey.entries()) {
-          if ((pKey === targetKey || pKey.includes(targetKey) || targetKey.includes(pKey)) && tsunamiRankPriority(rk) > tsunamiRankPriority(matchedRank)) matchedRank = rk;
-        }
-        if (matchedRank) segs.forEach(seg => drawList.push({ seg, rank: matchedRank }));
-      });
-      drawList.sort((a, b) => tsunamiRankPriority(a.rank) - tsunamiRankPriority(b.rank));
-      drawList.forEach(({ seg, rank }) => {
-        const p1 = tsProj(seg[0]), p2 = tsProj(seg[1]);
-        if (!p1 || !p2 || !Number.isFinite(p1[0]) || !Number.isFinite(p2[0])) return;
-        tsCoastGroup.append("line").attr("class", "ts-coast-casing").attr("x1", p1[0].toFixed(1)).attr("y1", p1[1].toFixed(1)).attr("x2", p2[0].toFixed(1)).attr("y2", p2[1].toFixed(1));
-        tsCoastGroup.append("line").attr("class", `ts-coast-edge rank-${rank}`).attr("x1", p1[0].toFixed(1)).attr("y1", p1[1].toFixed(1)).attr("x2", p2[0].toFixed(1)).attr("y2", p2[1].toFixed(1));
-      });
-    }
-
-    function renderRightDock() {
-      const splitLayout = document.querySelector("#wni-split-layout");
-      const rightDock = document.querySelector("#wni-right-dock");
-      const screen = document.querySelector("#wni-eq-screen");
-      if (!splitLayout || !rightDock) return;
-      const isTsunamiOnly = screen?.getAttribute("data-view-mode") === "tsunami-only";
-      const activeTsunami = hasActiveTsunami();
-      const shouldOpenDock = activeTsunami;
-      splitLayout.classList.toggle("is-dock-open", shouldOpenDock && !isTsunamiOnly);
-      rightDock.classList.toggle("is-closed", !shouldOpenDock);
-      renderTsunamiSection();
-    }
-
-    function updateHeaderAndBanners() {
-      const mapCard = document.querySelector("#wni-map-card"), badge = document.querySelector("#wni-mode-badge"), epiLine = document.querySelector("#wni-epi-line"), subLine = document.querySelector("#wni-sub-line"), tsunamiRow = document.querySelector("#wni-tsunami-badge-row"), tsunamiMarker = document.querySelector("#wni-tsunami-rank-marker"), tsunamiStatusLabel = document.querySelector("#wni-tsunami-status-label"), seiwaPill = document.querySelector("#wni-seiwa-pill"), zoomLabel = document.querySelector("#wni-zoom-label"), eewEstNote = document.querySelector("#eew-est-legend-note");
-      const activeTsunami = hasActiveTsunami(), hasEewMesh = STATE.hasSheetQuakeData && STATE.quake.eewCells.length > 0;
-      if (eewEstNote) eewEstNote.classList.toggle("is-hidden", !hasEewMesh);
-      if (zoomLabel) zoomLabel.textContent = `${(STATE.animState.scale / CAMERA_VIEWS.japan.scale).toFixed(1)}x`;
-      if (!STATE.hasSheetQuakeData) { mapCard?.classList.add("is-hidden"); renderRightDock(); return; }
-      const q = STATE.quake;
-      mapCard?.classList.remove("is-hidden"); mapCard?.setAttribute("data-mode", q.mode === "eew" ? "eew" : "info");
-      if (badge) badge.textContent = q.mode === "eew" ? "緊急地震速報" : "地震情報";
-      if (tsunamiRow && tsunamiMarker && tsunamiStatusLabel) {
-        if (activeTsunami) { const rk = q.tsunamiRank || "forecast"; tsunamiRow.classList.remove("is-hidden"); tsunamiMarker.className = `ts-rank-marker rank-${rk}`; tsunamiMarker.textContent = `● ${tsunamiRankLabel(rk)}`; tsunamiStatusLabel.textContent = q.tsunamiAnnouncementText || buildTsunamiAnnouncement(rk); }
-        else { tsunamiRow.classList.add("is-hidden"); tsunamiStatusLabel.textContent = ""; }
-      }
-      if (epiLine) epiLine.innerHTML = `震源：${escapeHtml(q.epiName || "--")} ／ ${q.mode === "eew" ? "予想最大震度" : "最大震度"} <strong id="wni-max-scale">${escapeHtml(q.maxScale || "--")}</strong>`;
-      if (subLine) subLine.textContent = q.sub || "";
-      const setText = (id, v) => { const el = document.querySelector(id); if (el) el.textContent = v; };
-      setText("#spec-val-scale", q.maxScale || "--"); setText("#spec-val-mag", q.mag || "--"); setText("#spec-val-epi", q.epiName || "--"); setText("#spec-val-time", q.timeLabel || "--:--頃");
-      const wakabayashi = q.obsPoints.find(p => (!p.pref || p.pref === "宮城県") && /若林区/.test(p.name));
-      const seiwaScale = q.seiwaScale || wakabayashi?.scale || "";
-      if (seiwaPill) { seiwaPill.textContent = seiwaScale ? `聖和・薬師堂：震度${seiwaScale}` : "聖和・薬師堂：--"; seiwaPill.classList.toggle("seiwa-hit", Boolean(seiwaScale)); }
-      renderRightDock();
-    }
-
-    function renderFineLatLonGrid(projection) {
-      gridGroup.selectAll("*").remove();
-      const [lonMin, latMin] = projection.invert([0, 760]), [lonMax, latMax] = projection.invert([760, 0]), step = 0.5;
-      for (let lon = Math.floor(Math.max(123, lonMin) / step) * step; lon <= Math.ceil(Math.min(146, lonMax) / step) * step; lon += step) {
-        const p1 = projection([lon, latMin]), p2 = projection([lon, latMax]);
-        if (p1 && p2) gridGroup.append("line").attr("class", "latlon-grid-line").attr("x1", p1[0]).attr("y1", p1[1]).attr("x2", p2[0]).attr("y2", p2[1]);
-      }
-      for (let lat = Math.floor(Math.max(24, latMin) / step) * step; lat <= Math.ceil(Math.min(46, latMax) / step) * step; lat += step) {
-        const p1 = projection([lonMin, lat]), p2 = projection([lonMax, lat]);
-        if (p1 && p2) gridGroup.append("line").attr("class", "latlon-grid-line").attr("x1", p1[0]).attr("y1", p1[1]).attr("x2", p2[0]).attr("y2", p2[1]);
-      }
-    }
-
-    function showMunicipalityDetail(pt) {
-      const card = document.querySelector("#wni-muni-detail-card");
-      if (!card || !pt) return;
-      const st = SHINDO_STYLE[pt.scale] || SHINDO_STYLE["1"];
-      const kana = kataToHira(STATE.sheetMuniKana[`${pt.pref}${pt.name}`] || STATE.sheetMuniKana[pt.name] || pt.kana || pt.name);
-      const badge = document.querySelector("#muni-detail-scale-badge");
-      if (badge) { badge.textContent = `確定震度 ${pt.scale}`; badge.style.background = st.badgeBg; badge.style.color = st.textColor; }
-      const nameEl = document.querySelector("#muni-detail-name");
-      if (nameEl) nameEl.innerHTML = `<ruby><rb>${escapeHtml(pt.name)}</rb><rt>${escapeHtml(kana)}</rt></ruby>`;
-      const prefEl = document.querySelector("#muni-detail-pref"); if (prefEl) prefEl.textContent = pt.pref || "観測地点";
-      const metaEl = document.querySelector("#muni-detail-meta"); if (metaEl) metaEl.textContent = `座標: ${Number(pt.lon).toFixed(4)}°E, ${Number(pt.lat).toFixed(4)}°N`;
-      card.classList.remove("is-hidden");
-    }
-
-    function renderAll() {
-      updateHeaderAndBanners();
-      const projection = d3.geoMercator().center(STATE.animState.center).scale(STATE.animState.scale).translate([380, 380]);
-      const pathGen = d3.geoPath().projection(projection);
-      mapGroup.selectAll("*").remove();
-      if (STATE.japanGeoFeatures?.features) mapGroup.selectAll("path.pref-land").data(STATE.japanGeoFeatures.features).enter().append("path").attr("class", "pref-land").attr("d", d => pathGen(d) || "");
-      renderFineLatLonGrid(projection);
-
-      eewMeshGroup.selectAll("*").remove();
-      pinsGroup.selectAll("*").remove();
-      epiGroup.selectAll("*").remove();
-      if (!STATE.hasSheetQuakeData) return;
-
-      /* 1. 推定震度（EEW）メッシュレイヤー */
-      STATE.quake.eewCells.forEach(cell => {
-        const pNW = projection([cell.lon - cell.dLon / 2, cell.lat + cell.dLat / 2]);
-        const pSE = projection([cell.lon + cell.dLon / 2, cell.lat - cell.dLat / 2]);
-        if (!pNW || !pSE) return;
-        const st = SHINDO_STYLE[cell.scale] || SHINDO_STYLE["1"];
-        eewMeshGroup.append("rect")
-          .attr("class", `eew-cell ${st.cls}`)
-          .attr("x", Math.min(pNW[0], pSE[0]).toFixed(1))
-          .attr("y", Math.min(pNW[1], pSE[1]).toFixed(1))
-          .attr("width", Math.max(1.5, Math.abs(pSE[0] - pNW[0])).toFixed(1))
-          .attr("height", Math.max(1.5, Math.abs(pSE[1] - pNW[1])).toFixed(1));
-      });
-
-      /* 2. 確定震度（観測）丸ポチレイヤー */
-      [...STATE.quake.obsPoints].sort((a, b) => compareScaleRank(a.scale, b.scale)).forEach(pt => {
-        const coords = projection([pt.lon, pt.lat]);
-        if (!coords || !Number.isFinite(coords[0])) return;
-        const st = SHINDO_STYLE[pt.scale] || SHINDO_STYLE["1"];
-        const g = pinsGroup.append("g").attr("class", "shindo-pin").attr("transform", `translate(${coords[0].toFixed(2)}, ${coords[1].toFixed(2)})`).on("click", ev => { ev.stopPropagation(); showMunicipalityDetail(pt); });
-        g.append("circle").attr("r", st.r).attr("class", st.cls);
-        g.append("text").attr("class", "pin-scale-text").attr("fill", st.textColor).attr("font-size", "9.5px").text(st.label);
-      });
-
-      /* 3. 震源「✕」レイヤー */
-      if (Array.isArray(STATE.quake.epicenter)) {
-        const epi = projection(STATE.quake.epicenter);
-        if (epi && Number.isFinite(epi[0])) {
-          const eg = epiGroup.append("g").attr("transform", `translate(${epi[0]}, ${epi[1]})`);
-          eg.append("circle").attr("class", "wave-ring-p").attr("r", 8); eg.append("circle").attr("class", "wave-ring-s").attr("r", 6);
-          [[-11, -11, 11, 11], [11, -11, -11, 11]].forEach(([x1, y1, x2, y2]) => {
-            eg.append("line").attr("x1", x1).attr("y1", y1).attr("x2", x2).attr("y2", y2).attr("stroke", "#ffffff").attr("stroke-width", 6).attr("stroke-linecap", "round");
-            eg.append("line").attr("x1", x1).attr("y1", y1).attr("x2", x2).attr("y2", y2).attr("stroke", "#ef4444").attr("stroke-width", 3.8).attr("stroke-linecap", "round");
-          });
-        }
-      }
-    }
-
-    function animateCameraToCenterScale(targetCenter, targetScale) {
-      if (STATE.animRafId) cancelAnimationFrame(STATE.animRafId);
-      const startCenter = [...STATE.animState.center], startScale = STATE.animState.scale, t0 = performance.now();
-      const iLon = d3.interpolateNumber(startCenter[0], targetCenter[0]), iLat = d3.interpolateNumber(startCenter[1], targetCenter[1]), iSc = d3.interpolateNumber(startScale, targetScale);
-      const step = now => { const t = d3.easeCubicOut(Math.min(1, (now - t0) / 600)); STATE.animState = { center: [iLon(t), iLat(t)], scale: iSc(t) }; renderAll(); if (t < 1) STATE.animRafId = requestAnimationFrame(step); };
-      STATE.animRafId = requestAnimationFrame(step);
-    }
-
-    function autoFitToDistribution(quake) {
-      const coords = [...(Array.isArray(quake.epicenter) ? [quake.epicenter] : []), ...quake.obsPoints.map(p => [p.lon, p.lat])];
-      if (!coords.length) return animateCameraToCenterScale(CAMERA_VIEWS.japan.center, CAMERA_VIEWS.japan.scale);
-      const lons = coords.map(c => c[0]), lats = coords.map(c => c[1]);
-      const cLon = (Math.min(...lons) + Math.max(...lons)) / 2, cLat = (Math.min(...lats) + Math.max(...lats)) / 2, cosLat = Math.cos((cLat * Math.PI) / 180);
-      const scale = Math.max(1550, Math.min(8200, Math.min(460 / (Math.max(1.2, Math.max(...lons) - Math.min(...lons)) * Math.PI / 180 * Math.max(0.35, cosLat)), 460 / (Math.max(1.2, Math.max(...lats) - Math.min(...lats)) * Math.PI / 180))));
-      animateCameraToCenterScale([cLon, cLat], scale);
-    }
-
-    async function fetchGasAndQuakeSheet(isManual = false) {
-      try {
-        if (isManual) setLiveStatus("シート読込中...");
-        const res = await fetch(`${QUAKE_GVIZ_URL}&_t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) return;
-        const text = await res.text(), s = text.indexOf("{"), e = text.lastIndexOf("}");
-        if (s < 0 || e <= s) return;
-        const rows = (JSON.parse(text.slice(s, e + 1)).table?.rows) || [];
-        const matrix = rows.map(r => (r.c || []).map(c => toHalfDigits((c?.f ?? c?.v ?? "").toString().trim())));
-        const sig = JSON.stringify(matrix);
-        if (!isManual && sig === STATE.lastSheetSig) return;
-        STATE.lastSheetSig = sig;
-        let epiName = "", maxScaleFromSheet = "", mag = "", depth = "", timeLabel = "", mode = "info", seiwaScale = "", tsunamiStatus = "", tsunamiAnnouncementText = "", tsunamiRank = "";
-        const tsunamiAreas = [], tsunamiGridRows = [], sheetPoints = [];
-        matrix.forEach(row => {
-          const nonEmpty = row.filter(Boolean); if (!nonEmpty.length) return;
-          const joined = nonEmpty.join("\t"), colA = row[0] || "", colB = row[1] || "", colC = row[2] || "", key = colB || colA, val = colB ? (colC || row.slice(2).join("\t")) : (row.slice(1).join("\t") || colA);
-          if ((key.includes("緊急地震速報") || colA.includes("緊急地震速報")) && val && !/^(なし|無|未入力|-|--)$/.test(val)) mode = "eew";
-          if (key.includes("震源") && !epiName) epiName = val;
-          else if (key.includes("最大震度") && !maxScaleFromSheet) maxScaleFromSheet = normalizeScaleLabel(val);
-          else if ((key.includes("マグニチュード") || key === "M") && !mag) mag = val.replace(/^[Mm]/, "");
-          else if (key.includes("深さ") && !depth) depth = val;
-          else if ((key.includes("発生日時") || key.includes("発生時刻")) && !timeLabel) timeLabel = val;
-          else if (key.includes("聖和") || key.includes("薬師堂")) seiwaScale = normalizeScaleLabel(val) || val;
-          if (key.includes("津波") || colA.includes("津波") || joined.includes("津波")) {
-            const tsInfo = parseTsunamiRow(key, val || colC, row.slice(3));
-            if (tsInfo) {
-              if (!tsunamiRank || tsunamiRankPriority(tsInfo.rank) > tsunamiRankPriority(tsunamiRank)) { tsunamiRank = tsInfo.rank; tsunamiStatus = tsInfo.summary; tsunamiAnnouncementText = tsInfo.announcement; }
-              else if (!tsunamiStatus) tsunamiStatus = tsInfo.summary;
-              tsunamiAreas.push(...tsInfo.areas); tsunamiGridRows.push(...tsInfo.gridRows);
-            }
-          }
-          const rowScale = normalizeScaleLabel(key);
-          if (rowScale) sheetPoints.push(...parsePrefecturePointsFromText(val, rowScale));
-          else if (ALL_PREFECTURES.some(p => joined.includes(p)) && !/(最大震度|震源|津波)/.test(key)) sheetPoints.push(...parsePrefecturePointsFromText(joined, ""));
-        });
-        const mergedObsPoints = mergeMunicipalityPoints(sheetPoints);
-        if (!epiName && !maxScaleFromSheet && !mergedObsPoints.length && !tsunamiStatus && !seiwaScale) {
-          STATE.hasSheetQuakeData = false;
-          STATE.quake = { mode: "info", epiName: "", maxScale: "", mag: "", depth: "", timeLabel: "", sub: "", tsunamiStatus: "", tsunamiAnnouncementText: "", tsunamiRank: "", tsunamiAreas: [], tsunamiGridRows: [], epicenter: null, seiwaScale: "", obsPoints: [], eewCells: [] };
-          document.querySelector("#wni-muni-detail-card")?.classList.add("is-hidden");
-          animateCameraToCenterScale(CAMERA_VIEWS.japan.center, CAMERA_VIEWS.japan.scale);
-          setLiveStatus("シート未入力（全国表示）");
-          return;
-        }
-        STATE.hasSheetQuakeData = true;
-        const epiCoords = resolveEpicenterCoords(epiName, mode);
-        const eewCells = mode === "eew" && epiCoords ? buildEewMeshCells(epiCoords, mag, depth, maxScaleFromSheet) : [];
-        const finalMaxScale = maxScaleFromSheet || (mergedObsPoints.length ? mergedObsPoints.reduce((acc, p) => compareScaleRank(p.scale, acc) > 0 ? p.scale : acc, mergedObsPoints[0].scale) : "--");
-        const cleanDepth = depth ? depth.replace(/(?:km|ｋｍ)+$/gi, "").replace(/^約\s*/, "").trim() : "";
-        const sub = [mag && `M${mag}`, cleanDepth && `深さ約${cleanDepth}km`, timeLabel && `発生 ${timeLabel}`].filter(Boolean).join("・");
-        STATE.quake = { mode, epiName: epiName || "震源未記載", maxScale: finalMaxScale, mag: mag || "--", depth: cleanDepth, timeLabel: timeLabel || "--:--頃", sub, tsunamiStatus, tsunamiAnnouncementText, tsunamiRank, tsunamiAreas, tsunamiGridRows, epicenter: epiCoords, seiwaScale, obsPoints: mergedObsPoints, eewCells };
-        renderAll(); autoFitToDistribution(STATE.quake);
-        setLiveStatus(mode === "eew" ? `EEW推定メッシュ（${eewCells.length}セル）` : `確定震度反映（${mergedObsPoints.length}地点）`);
-      } catch (err) { console.error("Sheet sync error:", err); if (isManual) setLiveStatus("シート取得エラー"); }
-    }
-
-    async function initJapanMap() {
-      renderAll(); loadMunicipalityMasterSheet();
-      for (const url of JAPAN_TOPOJSON_URLS) {
-        try {
-          const data = await d3.json(url);
-          if (data?.type === "FeatureCollection" && Array.isArray(data.features)) { STATE.japanGeoFeatures = data; buildSeaEdgeCache(data.features); renderAll(); return; }
-          if (data?.objects && typeof topojson !== "undefined") {
-            const key = ["japan", "prefectures", "pref", "subunits"].find(k => data.objects[k]) || Object.keys(data.objects)[0];
-            const geo = key && topojson.feature(data, data.objects[key]);
-            if (geo?.features?.length) { STATE.japanGeoFeatures = geo; buildSeaEdgeCache(geo.features); renderAll(); return; }
-          }
-        } catch (_) {}
-      }
-      setLiveStatus("地図データの読込に失敗");
-    }
-
-    function applyExternalQuakeConfig(cfg, { eqCommit = true, ts = Date.now() } = {}) {
-      if (!cfg || typeof cfg !== "object") return;
-      if (ts && ts < STATE.lastExternalSyncTs) return;
-      if (cfg.mode !== "earthquake" && !eqCommit) return;
-
-      const q = cfg.quake || {};
-      const epiName = toHalfDigits(q.epi || "").trim();
-      const maxScale = normalizeScaleLabel(q.scale || "");
-      const mag = toHalfDigits(q.mag || "").replace(/^[Mm]/, "").trim();
-      const depth = toHalfDigits(q.depth || "").replace(/(?:km|ｋｍ)+$/gi, "").replace(/^約\s*/, "").trim();
-      const timeLabel = toHalfDigits(q.time || "").trim();
-      const seiwaScale = normalizeScaleLabel(q.seiwa || "") || String(q.seiwa || "").trim();
-      const tsunamiText = toHalfDigits(q.tsunami || "").trim();
-
-      const points = [];
-      const intensities = q.intensities && typeof q.intensities === "object" ? q.intensities : {};
-      Object.entries(intensities).forEach(([rawScale, rawAreas]) => {
-        const scale = normalizeScaleLabel(rawScale);
-        if (!scale || !rawAreas) return;
-        points.push(...parsePrefecturePointsFromText(String(rawAreas), scale));
-      });
-      const mergedObsPoints = mergeMunicipalityPoints(points);
-
-      const tsInfo = tsunamiText ? parseTsunamiRow("津波", tsunamiText) : null;
-      const hasAnyData = Boolean(epiName || maxScale || mag || mergedObsPoints.length || tsInfo || seiwaScale);
-      if (!hasAnyData) return;
-
-      STATE.lastExternalSyncTs = ts || Date.now();
-      STATE.hasSheetQuakeData = true;
-      const mode = cfg.mode === "eew" ? "eew" : "info";
-      const epiCoords = resolveEpicenterCoords(epiName, mode);
-      const eewCells = mode === "eew" && epiCoords ? buildEewMeshCells(epiCoords, mag, depth, maxScale) : [];
-      const finalMaxScale = maxScale || (mergedObsPoints.length
-        ? mergedObsPoints.reduce((acc, p) => compareScaleRank(p.scale, acc) > 0 ? p.scale : acc, mergedObsPoints[0].scale)
-        : "--");
-      const sub = [mag && `M${mag}`, depth && `深さ約${depth}km`, timeLabel && `発生 ${timeLabel}`].filter(Boolean).join("・");
-
-      STATE.quake = {
-        mode,
-        epiName: epiName || "震源未記載",
-        maxScale: finalMaxScale,
-        mag: mag || "--",
-        depth,
-        timeLabel: timeLabel || "--:--頃",
-        sub,
-        tsunamiStatus: tsInfo ? tsInfo.summary : "",
-        tsunamiAnnouncementText: tsInfo ? tsInfo.announcement : "",
-        tsunamiRank: tsInfo ? tsInfo.rank : "",
-        tsunamiAreas: tsInfo ? tsInfo.areas : [],
-        tsunamiGridRows: tsInfo ? tsInfo.gridRows : [],
-        epicenter: epiCoords,
-        seiwaScale,
-        obsPoints: mergedObsPoints,
-        eewCells
-      };
-
-      renderAll();
-      autoFitToDistribution(STATE.quake);
-      setLiveStatus(`admin同期反映（${new Date(STATE.lastExternalSyncTs).toLocaleTimeString("ja-JP")}）`);
-    }
-
-    function bindExternalSync() {
-      const handleMsg = (ev) => {
-        const d = ev?.data;
-        if (!d || typeof d !== "object") return;
-        if (d.type === "QUAKE_UPDATE" && d.config) {
-          applyExternalQuakeConfig(d.config, { eqCommit: true, ts: d.ts || Date.now() });
-        } else if (d.type === "config" && d.config && d.eqCommit) {
-          applyExternalQuakeConfig(d.config, { eqCommit: true, ts: d.ts || Date.now() });
-        }
-      };
-
-      try {
-        const eqBc = new BroadcastChannel(EQ_BC_NAME);
-        eqBc.onmessage = handleMsg;
-      } catch (_) {}
-
-      try {
-        const newBc = new BroadcastChannel(NEW_BC_NAME);
-        newBc.onmessage = handleMsg;
-      } catch (_) {}
-
-      window.addEventListener("storage", (ev) => {
-        if (ev.key !== TICKER_STORAGE_KEY || !ev.newValue) return;
-        try {
-          const parsed = JSON.parse(ev.newValue);
-          if (parsed && parsed.mode === "earthquake") {
-            applyExternalQuakeConfig(parsed, { eqCommit: true, ts: Date.now() });
-          }
-        } catch (_) {}
-      });
-
-      try {
-        const saved = JSON.parse(localStorage.getItem(TICKER_STORAGE_KEY) || "null");
-        if (saved && saved.mode === "earthquake" && !STATE.hasSheetQuakeData) {
-          applyExternalQuakeConfig(saved, { eqCommit: true, ts: Date.now() });
-        }
-      } catch (_) {}
-    }
-
-    function bindEvents() {
-      if (new URLSearchParams(location.search).get("obs") === "1") document.querySelector("#wni-controls")?.classList.add("is-panel-hidden");
-      const viewport = document.querySelector("#wni-map-viewport");
-      if (viewport) {
-        viewport.addEventListener("mousedown", e => {
-          if (e.button !== 0 || e.target.closest("#wni-zoom-bar, #wni-legend, #wni-tv-spec-bar, #wni-muni-detail-card, #wni-controls")) return;
-          if (STATE.animRafId) cancelAnimationFrame(STATE.animRafId);
-          STATE.dragState = { active: true, moved: false, startX: e.clientX, startY: e.clientY, startCenter: [...STATE.animState.center] };
-          viewport.classList.add("is-dragging");
-        });
-        window.addEventListener("mousemove", e => {
-          if (!STATE.dragState.active) return;
-          const dx = e.clientX - STATE.dragState.startX, dy = e.clientY - STATE.dragState.startY;
-          if (Math.hypot(dx, dy) > 4) STATE.dragState.moved = true;
-          const rect = document.querySelector("#wni-japan-svg")?.getBoundingClientRect(), scaleFit = rect?.width && rect?.height ? Math.min(rect.width / 760, rect.height / 760) : 1;
-          const newCenter = d3.geoMercator().center(STATE.dragState.startCenter).scale(STATE.animState.scale).translate([380, 380]).invert([380 - dx / scaleFit, 380 - dy / scaleFit]);
-          if (newCenter && Number.isFinite(newCenter[0])) { STATE.animState.center = [Math.max(123, Math.min(146, newCenter[0])), Math.max(24, Math.min(46, newCenter[1]))]; renderAll(); }
-        });
-        window.addEventListener("mouseup", e => {
-          if (!STATE.dragState.active) return;
-          const wasMoved = STATE.dragState.moved; STATE.dragState.active = false; viewport.classList.remove("is-dragging");
-          if (!wasMoved && !e.target.closest(".shindo-pin")) document.querySelector("#wni-muni-detail-card")?.classList.add("is-hidden");
-        });
-        viewport.addEventListener("wheel", e => { e.preventDefault(); animateCameraToCenterScale([...STATE.animState.center], Math.max(900, Math.min(12000, STATE.animState.scale * (e.deltaY < 0 ? 1.18 : 0.82)))); }, { passive: false });
-      }
-      document.addEventListener("keydown", e => {
-        if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target?.tagName || "")) return;
-        if (e.key.toLowerCase() === "p") return document.querySelector("#wni-controls")?.classList.toggle("is-panel-hidden");
-        const digit = /^[0-9]$/.test(e.key) ? e.key : /^Numpad[0-9]$/.test(e.code || "") ? e.code.replace("Numpad", "") : "";
-        if (digit && KEY_TO_VIEW[digit]) {
-          e.preventDefault(); const cfg = CAMERA_VIEWS[KEY_TO_VIEW[digit]];
-          document.querySelectorAll(".zoom-btn[data-view]").forEach(b => b.classList.toggle("active", b.getAttribute("data-view") === KEY_TO_VIEW[digit]));
-          animateCameraToCenterScale([...cfg.center], cfg.scale);
-        }
-      });
-      document.querySelector("#btn-close-muni-detail")?.addEventListener("click", () => document.querySelector("#wni-muni-detail-card")?.classList.add("is-hidden"));
-      document.querySelector("#btn-toggle-bg")?.addEventListener("click", () => {
-        const screen = document.querySelector("#wni-eq-screen"), btn = document.querySelector("#btn-toggle-bg");
-        if (!screen) return;
-        const next = screen.getAttribute("data-bg") === "broadcast" ? "chroma" : "broadcast";
-        screen.setAttribute("data-bg", next); if (btn) btn.textContent = next === "broadcast" ? "背景:放映" : "背景:緑";
-      });
-      const setTsOnly = en => {
-        document.querySelector("#wni-eq-screen")?.setAttribute("data-view-mode", en ? "tsunami-only" : "normal");
-        document.querySelector("#btn-exit-tsunami-only")?.classList.toggle("is-hidden", !en);
-        document.querySelector("#btn-toggle-tsunami-only")?.classList.toggle("active", en);
-        renderTsunamiSection();
-      };
-      document.querySelector("#btn-toggle-tsunami-only")?.addEventListener("click", () => setTsOnly(document.querySelector("#wni-eq-screen")?.getAttribute("data-view-mode") !== "tsunami-only"));
-      document.querySelector("#btn-exit-tsunami-only")?.addEventListener("click", () => setTsOnly(false));
-      document.querySelector("#btn-restore-all")?.addEventListener("click", () => {
-        document.querySelector("#wni-controls")?.classList.remove("is-panel-hidden");
-        document.querySelector("#wni-muni-detail-card")?.classList.add("is-hidden");
-        setTsOnly(false);
-        STATE.hasSheetQuakeData ? autoFitToDistribution(STATE.quake) : animateCameraToCenterScale([...CAMERA_VIEWS.japan.center], CAMERA_VIEWS.japan.scale);
-        setLiveStatus("表示を元に戻しました");
-      });
-      document.querySelector("#btn-reset-pan")?.addEventListener("click", () => STATE.hasSheetQuakeData ? autoFitToDistribution(STATE.quake) : animateCameraToCenterScale([...CAMERA_VIEWS.japan.center], CAMERA_VIEWS.japan.scale));
-      document.querySelector("#btn-zoom-in")?.addEventListener("click", () => animateCameraToCenterScale([...STATE.animState.center], Math.min(12000, STATE.animState.scale * 1.18)));
-      document.querySelector("#btn-zoom-out")?.addEventListener("click", () => animateCameraToCenterScale([...STATE.animState.center], Math.max(900, STATE.animState.scale * 0.82)));
-      document.querySelectorAll(".zoom-btn[data-view]").forEach(btn => btn.addEventListener("click", () => {
-        const k = btn.getAttribute("data-view") || "japan", cfg = CAMERA_VIEWS[k] || CAMERA_VIEWS.japan;
-        document.querySelectorAll(".zoom-btn[data-view]").forEach(b => b.classList.toggle("active", b.getAttribute("data-view") === k));
-        animateCameraToCenterScale([...cfg.center], cfg.scale);
-      }));
-      document.querySelector("#btn-fetch-gas-now")?.addEventListener("click", () => { STATE.lastSheetSig = ""; loadMunicipalityMasterSheet(); fetchGasAndQuakeSheet(true); });
-      document.querySelector("#btn-hide-panel")?.addEventListener("click", () => document.querySelector("#wni-controls")?.classList.add("is-panel-hidden"));
-    }
-
-    function boot() {
-      bindEvents();
-      bindExternalSync();
-      initJapanMap();
-      fetchGasAndQuakeSheet(false);
-      setInterval(() => fetchGasAndQuakeSheet(false), 5000);
-    }
-    document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", boot) : boot();
+    map.on('load', () => {
+      loadMock('tohoku');
+    });
   </script>
 </body>
 </html>
