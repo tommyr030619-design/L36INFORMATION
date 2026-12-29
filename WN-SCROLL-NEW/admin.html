@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WN風スクロール・新 管理画面 - L3-6 INFORMATION</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #0f172a;
+      --line: #334155;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #0284c7;
+      --ok: #16a34a;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+    .head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    h1 { font-size: 21px; font-weight: 900; }
+    h2 { font-size: 16px; font-weight: 800; }
+    .sub { font-size: 13px; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, a.btn, label.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 0 13px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); border-color: #38bdf8; }
+    button.ok { background: var(--ok); border-color: #4ade80; }
+    button.danger { background: var(--danger); border-color: #f87171; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); }
+    th, td { border-bottom: 1px solid #1e293b; padding: 8px; text-align: left; vertical-align: middle; }
+    th { background: #020617; color: #cbd5e1; font-size: 12px; white-space: nowrap; }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid #475569;
+      background: #020617;
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .col-slot { width: 210px; }
+    .col-title { width: 200px; }
+    .col-key { width: 220px; }
+    .col-act { width: 156px; white-space: nowrap; }
+    .status { font-size: 13px; font-weight: 700; color: #86efac; min-height: 20px; }
+    .hint { font-size: 12px; color: var(--muted); }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .chip button {
+      min-height: 22px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: #334155;
+    }
+    .warn-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .warn-add input { width: 260px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="panel">
+      <div class="head">
+        <div>
+          <h1>WN風スクロール・新 管理画面（スプレッドシート代替）</h1>
+          <div class="sub">保存先：<code>localStorage</code>（<code>l36_wn_ticker_config_v1</code>）／同期：<code>BroadcastChannel</code>（<code>l36_wn_ticker_sync_v1</code>）</div>
+        </div>
+        <div class="toolbar">
+          <a class="btn" href="./index.html" target="_blank" rel="noopener">表示画面を開く</a>
+          <button type="button" class="ok" id="btn-save">保存して反映</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="primary" id="btn-add-item">＋ テロップ行を追加</button>
+        <button type="button" id="btn-demo">デモ読込</button>
+        <button type="button" id="btn-export">JSON書き出し</button>
+        <label class="btn">JSON読込<input type="file" id="file-import" accept="application/json" hidden /></label>
+        <button type="button" class="danger" id="btn-clear-items">テロップ全消去</button>
+      </div>
+      <div class="status" id="status">準備完了</div>
+    </section>
+
+    <section class="panel">
+      <div class="head">
+        <h2>1. テロップ・時間帯（<code>items</code>）</h2>
+        <span class="hint">時間帯が空欄なら全時間帯で表示。例：<code>(火)12:00～23:59</code></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-slot">時間帯枠（slot）</th>
+              <th class="col-title">タイトル</th>
+              <th>テロップ内容（<code>"晴れ"</code> / <code>【最新見解】</code> 対応）</th>
+              <th class="col-act">操作</th>
+            </tr>
+          </thead>
+          <tbody id="items-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="head">
+        <h2>2. アイコン・校章URL（<code>assets</code>）</h2>
+        <button type="button" class="primary" id="btn-add-asset">＋ アセット行を追加</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-key">キー名（例：晴れ / 校章・白）</th>
+              <th>画像URL（https://...）</th>
+              <th class="col-act">操作</th>
+            </tr>
+          </thead>
+          <tbody id="assets-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="head">
+        <h2>3. 警報・注意報 強調候補（<code>warningCandidates</code>）</h2>
+        <span class="hint">テロップ内の <code>"大雨警報"</code> などがここに含まれると帯色マーカーで強調</span>
+      </div>
+      <div class="warn-add">
+        <input type="text" id="warn-input" placeholder="例：暴風雪警報、大雨注意報" />
+        <button type="button" class="primary" id="btn-add-warn">候補を追加</button>
+      </div>
+      <div class="chip-list" id="warn-chips"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "l36_wn_ticker_config_v1";
+      const BC_NAME = "l36_wn_ticker_sync_v1";
+
+      const EMBLEM_URLS = {
+        white: "https://i.postimg.cc/FHBzcv8X/Yg-Y6FNRVa4Zpgv-S1795942468-1795942528-2.png",
+        black: "https://i.postimg.cc/0yBjmvFq/Yg-Y6FNRVa4Zpgv-S1795942468-1795942528.png"
+      };
+
+      const DEFAULT_CONFIG = {
+        items: [
+          {
+            slot: "",
+            title: "きょうの時間割",
+            content: "【最新見解】ローカル設定モードで稼働中。1〜6校時の連絡はここから即時更新できます。"
+          },
+          {
+            slot: "",
+            title: "気象警報・注意報",
+            content: "仙台市東部：現在、警報・注意報は発表されていません。"
+          },
+          {
+            slot: "",
+            title: "鉄道運行情報",
+            content: "JR仙石線・東北本線：\"平常運転\" にて運行中です。"
+          }
+        ],
+        assets: {
+          "校章・白": EMBLEM_URLS.white,
+          "校章・黒": EMBLEM_URLS.black
+        },
+        warningCandidates: ["大雨警報", "洪水警報", "暴風警報", "波浪警報", "大雪警報", "雷注意報", "強風注意報"]
+      };
+
+      const itemsTbody = document.getElementById("items-tbody");
+      const assetsTbody = document.getElementById("assets-tbody");
+      const warnChipsEl = document.getElementById("warn-chips");
+      const warnInputEl = document.getElementById("warn-input");
+      const statusEl = document.getElementById("status");
+
+      let warnList = DEFAULT_CONFIG.warningCandidates.slice();
+
+      const escAttr = (v) =>
+        String(v ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/"/g, "&quot;")
+          .replace(/</g, "&lt;");
+
+      function normalizeConfig(raw) {
+        const items = Array.isArray(raw?.items)
+          ? raw.items.map((r) => ({
+              slot: String(r?.slot ?? "").trim(),
+              title: String(r?.title ?? "").trim(),
+              content: String(r?.content ?? "").trim()
+            }))
+          : DEFAULT_CONFIG.items.slice();
+
+        const assetsObj = raw?.assets && typeof raw.assets === "object" ? raw.assets : DEFAULT_CONFIG.assets;
+        const assets = Object.entries(assetsObj).map(([key, url]) => ({
+          key: String(key ?? "").trim(),
+          url: String(url ?? "").trim()
+        }));
+
+        const warningCandidates = Array.isArray(raw?.warningCandidates)
+          ? raw.warningCandidates.map((s) => String(s).trim()).filter(Boolean)
+          : DEFAULT_CONFIG.warningCandidates.slice();
+
+        return { items, assets, warningCandidates };
+      }
+
+      function loadConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return normalizeConfig(DEFAULT_CONFIG);
+          return normalizeConfig(JSON.parse(raw));
+        } catch {
+          return normalizeConfig(DEFAULT_CONFIG);
+        }
+      }
+
+      function renderItems(rows) {
+        itemsTbody.innerHTML = rows.map((r) => `
+          <tr>
+            <td><input type="text" class="i-slot" value="${escAttr(r.slot)}" placeholder="(火)12:00～23:59" /></td>
+            <td><input type="text" class="i-title" value="${escAttr(r.title)}" placeholder="例：きょうの時間割" /></td>
+            <td><input type="text" class="i-content" value="${escAttr(r.content)}" placeholder="テロップ本文" /></td>
+            <td class="col-act">
+              <button type="button" class="btn-up">↑</button>
+              <button type="button" class="btn-down">↓</button>
+              <button type="button" class="danger btn-del">削除</button>
+            </td>
+          </tr>
+        `).join("");
+      }
+
+      function renderAssets(rows) {
+        assetsTbody.innerHTML = rows.map((r) => `
+          <tr>
+            <td><input type="text" class="a-key" value="${escAttr(r.key)}" placeholder="例：晴れ / 校章・白" /></td>
+            <td><input type="text" class="a-url" value="${escAttr(r.url)}" placeholder="https://..." /></td>
+            <td class="col-act">
+              <button type="button" class="btn-up">↑</button>
+              <button type="button" class="btn-down">↓</button>
+              <button type="button" class="danger btn-del">削除</button>
+            </td>
+          </tr>
+        `).join("");
+      }
+
+      function renderWarnChips() {
+        warnChipsEl.innerHTML = warnList.map((w, idx) => `
+          <span class="chip">
+            <span>${escAttr(w)}</span>
+            <button type="button" data-idx="${idx}" aria-label="削除">×</button>
+          </span>
+        `).join("");
+      }
+
+      function collectConfig() {
+        const items = [...itemsTbody.querySelectorAll("tr")]
+          .map((tr) => ({
+            slot: (tr.querySelector(".i-slot")?.value || "").trim(),
+            title: (tr.querySelector(".i-title")?.value || "").trim(),
+            content: (tr.querySelector(".i-content")?.value || "").trim()
+          }))
+          .filter((r) => r.title && r.content);
+
+        const assets = {};
+        for (const tr of assetsTbody.querySelectorAll("tr")) {
+          const k = (tr.querySelector(".a-key")?.value || "").trim();
+          const u = (tr.querySelector(".a-url")?.value || "").trim();
+          if (k && /^https?:\/\//i.test(u)) assets[k] = u;
+        }
+
+        return {
+          items,
+          assets,
+          warningCandidates: warnList.slice()
+        };
+      }
+
+      function saveAndBroadcast(cfg, msg) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch {}
+        try {
+          const bc = new BroadcastChannel(BC_NAME);
+          bc.postMessage({ type: "config", config: cfg, ts: Date.now() });
+          bc.close();
+        } catch {}
+        statusEl.textContent = msg;
+      }
+
+      function bindRowActions(tbody) {
+        tbody.addEventListener("click", (e) => {
+          const tr = e.target.closest("tr");
+          if (!tr) return;
+          if (e.target.classList.contains("btn-del")) tr.remove();
+          else if (e.target.classList.contains("btn-up") && tr.previousElementSibling) {
+            tr.parentNode.insertBefore(tr, tr.previousElementSibling);
+          } else if (e.target.classList.contains("btn-down") && tr.nextElementSibling) {
+            tr.parentNode.insertBefore(tr.nextElementSibling, tr);
+          }
+        });
+      }
+
+      bindRowActions(itemsTbody);
+      bindRowActions(assetsTbody);
+
+      document.getElementById("btn-add-item").addEventListener("click", () => {
+        const current = [...itemsTbody.querySelectorAll("tr")].map((tr) => ({
+          slot: tr.querySelector(".i-slot")?.value ?? "",
+          title: tr.querySelector(".i-title")?.value ?? "",
+          content: tr.querySelector(".i-content")?.value ?? ""
+        }));
+        current.push({ slot: "", title: "", content: "" });
+        renderItems(current);
+      });
+
+      document.getElementById("btn-add-asset").addEventListener("click", () => {
+        const current = [...assetsTbody.querySelectorAll("tr")].map((tr) => ({
+          key: tr.querySelector(".a-key")?.value ?? "",
+          url: tr.querySelector(".a-url")?.value ?? ""
+        }));
+        current.push({ key: "", url: "" });
+        renderAssets(current);
+      });
+
+      document.getElementById("btn-add-warn").addEventListener("click", () => {
+        const v = (warnInputEl.value || "").trim();
+        if (!v) return;
+        if (!warnList.includes(v)) warnList.push(v);
+        warnInputEl.value = "";
+        renderWarnChips();
+      });
+
+      warnChipsEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-idx]");
+        if (!btn) return;
+        const idx = Number(btn.dataset.idx);
+        warnList.splice(idx, 1);
+        renderWarnChips();
+      });
+
+      document.getElementById("btn-save").addEventListener("click", () => {
+        const cfg = collectConfig();
+        saveAndBroadcast(cfg, `${cfg.items.length}件のテロップ・${Object.keys(cfg.assets).length}件のアセットを保存して送信しました。`);
+      });
+
+      document.getElementById("btn-demo").addEventListener("click", () => {
+        const demo = normalizeConfig(DEFAULT_CONFIG);
+        warnList = demo.warningCandidates.slice();
+        renderItems(demo.items);
+        renderAssets(demo.assets);
+        renderWarnChips();
+        saveAndBroadcast(collectConfig(), "デモ設定を保存・送信しました。");
+      });
+
+      document.getElementById("btn-clear-items").addEventListener("click", () => {
+        renderItems([]);
+        saveAndBroadcast(collectConfig(), "テロップ行を空にして送信しました（表示画面はデフォルトへフォールバック）。");
+      });
+
+      document.getElementById("btn-export").addEventListener("click", () => {
+        const cfg = collectConfig();
+        const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "wn-ticker-config.json";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        statusEl.textContent = "JSONを書き出しました。";
+      });
+
+      document.getElementById("file-import").addEventListener("change", async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try {
+          const parsed = normalizeConfig(JSON.parse(await f.text()));
+          warnList = parsed.warningCandidates.slice();
+          renderItems(parsed.items);
+          renderAssets(parsed.assets);
+          renderWarnChips();
+          saveAndBroadcast(collectConfig(), "JSONを読み込んで保存・送信しました。");
+        } catch {
+          statusEl.textContent = "JSONの読み込みに失敗しました。";
+        }
+        e.target.value = "";
+      });
+
+      window.addEventListener("storage", (e) => {
+        if (e.key === STORAGE_KEY) {
+          const cfg = loadConfig();
+          warnList = cfg.warningCandidates.slice();
+          renderItems(cfg.items);
+          renderAssets(cfg.assets);
+          renderWarnChips();
+          statusEl.textContent = "別タブからの変更を反映しました。";
+        }
+      });
+
+      const initial = loadConfig();
+      warnList = initial.warningCandidates.slice();
+      renderItems(initial.items);
+      renderAssets(initial.assets);
+      renderWarnChips();
+    })();
+  </script>
+</body>
+</html>
