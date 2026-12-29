@@ -669,6 +669,10 @@
     const QUAKE_GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?sheet=quake&tqx=out:json`;
     const MUNI_LIST_GVIZ_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?sheet=${encodeURIComponent("全市区町村名一覧")}&tqx=out:json`;
 
+    const TICKER_STORAGE_KEY = "l36_wn_ticker_config_v1";
+    const EQ_BC_NAME = "sendai_ticker_sync";
+    const NEW_BC_NAME = "l36_wn_ticker_sync_v1";
+
     const JAPAN_TOPOJSON_URLS = [
       "https://cdn.jsdelivr.net/gh/dataofjapan/land@master/japan.topojson",
       "https://unpkg.com/jpn-atlas@1/japan/japan.json",
@@ -768,6 +772,7 @@
     const STATE = {
       hasSheetQuakeData: false,
       lastSheetSig: "",
+      lastExternalSyncTs: 0,
       japanGeoFeatures: null,
       cachedSeaEdgesByPref: new Map(),
       sheetMuniCoords: {},
@@ -1306,6 +1311,103 @@
       setLiveStatus("地図データの読込に失敗");
     }
 
+    function applyExternalQuakeConfig(cfg, { eqCommit = true, ts = Date.now() } = {}) {
+      if (!cfg || typeof cfg !== "object") return;
+      if (ts && ts < STATE.lastExternalSyncTs) return;
+      if (cfg.mode !== "earthquake" && !eqCommit) return;
+
+      const q = cfg.quake || {};
+      const epiName = toHalfDigits(q.epi || "").trim();
+      const maxScale = normalizeScaleLabel(q.scale || "");
+      const mag = toHalfDigits(q.mag || "").replace(/^[Mm]/, "").trim();
+      const depth = toHalfDigits(q.depth || "").replace(/(?:km|ｋｍ)+$/gi, "").replace(/^約\s*/, "").trim();
+      const timeLabel = toHalfDigits(q.time || "").trim();
+      const seiwaScale = normalizeScaleLabel(q.seiwa || "") || String(q.seiwa || "").trim();
+      const tsunamiText = toHalfDigits(q.tsunami || "").trim();
+
+      const points = [];
+      const intensities = q.intensities && typeof q.intensities === "object" ? q.intensities : {};
+      Object.entries(intensities).forEach(([rawScale, rawAreas]) => {
+        const scale = normalizeScaleLabel(rawScale);
+        if (!scale || !rawAreas) return;
+        points.push(...parsePrefecturePointsFromText(String(rawAreas), scale));
+      });
+      const mergedPoints = mergeMunicipalityPoints(points);
+
+      const tsInfo = tsunamiText ? parseTsunamiRow("津波", tsunamiText) : null;
+      const hasAnyData = Boolean(epiName || maxScale || mag || mergedPoints.length || tsInfo || seiwaScale);
+      if (!hasAnyData) return;
+
+      STATE.lastExternalSyncTs = ts || Date.now();
+      STATE.hasSheetQuakeData = true;
+      const epiCoords = resolveEpicenterCoords(epiName);
+      const finalMaxScale = maxScale || (mergedPoints.length
+        ? mergedPoints.reduce((acc, p) => compareScaleRank(p.scale, acc) > 0 ? p.scale : acc, mergedPoints[0].scale)
+        : "--");
+      const sub = [mag && `M${mag}`, depth && `深さ約${depth}km`, timeLabel && `発生 ${timeLabel}`].filter(Boolean).join("・");
+
+      STATE.quake = {
+        mode: cfg.mode === "eew" ? "eew" : "info",
+        epiName: epiName || "震源未記載",
+        maxScale: finalMaxScale,
+        mag: mag || "--",
+        depth,
+        timeLabel: timeLabel || "--:--頃",
+        sub,
+        tsunamiStatus: tsInfo ? tsInfo.summary : "",
+        tsunamiAnnouncementText: tsInfo ? tsInfo.announcement : "",
+        tsunamiRank: tsInfo ? tsInfo.rank : "",
+        tsunamiAreas: tsInfo ? tsInfo.areas : [],
+        tsunamiGridRows: tsInfo ? tsInfo.gridRows : [],
+        epicenter: epiCoords,
+        seiwaScale,
+        points: mergedPoints
+      };
+
+      renderAll();
+      autoFitToDistribution(STATE.quake);
+      setLiveStatus(`admin同期反映（${new Date(STATE.lastExternalSyncTs).toLocaleTimeString("ja-JP")}）`);
+    }
+
+    function bindExternalSync() {
+      const handleMsg = (ev) => {
+        const d = ev?.data;
+        if (!d || typeof d !== "object") return;
+        if (d.type === "QUAKE_UPDATE" && d.config) {
+          applyExternalQuakeConfig(d.config, { eqCommit: true, ts: d.ts || Date.now() });
+        } else if (d.type === "config" && d.config && d.eqCommit) {
+          applyExternalQuakeConfig(d.config, { eqCommit: true, ts: d.ts || Date.now() });
+        }
+      };
+
+      try {
+        const eqBc = new BroadcastChannel(EQ_BC_NAME);
+        eqBc.onmessage = handleMsg;
+      } catch (_) {}
+
+      try {
+        const newBc = new BroadcastChannel(NEW_BC_NAME);
+        newBc.onmessage = handleMsg;
+      } catch (_) {}
+
+      window.addEventListener("storage", (ev) => {
+        if (ev.key !== TICKER_STORAGE_KEY || !ev.newValue) return;
+        try {
+          const parsed = JSON.parse(ev.newValue);
+          if (parsed && parsed.mode === "earthquake") {
+            applyExternalQuakeConfig(parsed, { eqCommit: true, ts: Date.now() });
+          }
+        } catch (_) {}
+      });
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(TICKER_STORAGE_KEY) || "null");
+        if (saved && saved.mode === "earthquake" && !STATE.hasSheetQuakeData) {
+          applyExternalQuakeConfig(saved, { eqCommit: true, ts: Date.now() });
+        }
+      } catch (_) {}
+    }
+
     function bindEvents() {
       if (new URLSearchParams(location.search).get("obs") === "1") document.querySelector("#wni-controls")?.classList.add("is-panel-hidden");
       const viewport = document.querySelector("#wni-map-viewport");
@@ -1376,7 +1478,10 @@
     }
 
     function boot() {
-      bindEvents(); initJapanMap(); fetchGasAndQuakeSheet(false);
+      bindEvents();
+      bindExternalSync();
+      initJapanMap();
+      fetchGasAndQuakeSheet(false);
       setInterval(() => fetchGasAndQuakeSheet(false), 5000);
     }
     document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", boot) : boot();
