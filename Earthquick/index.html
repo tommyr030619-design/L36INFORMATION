@@ -1164,4 +1164,222 @@
       const [lonMin, latMin] = projection.invert([0, 760]), [lonMax, latMax] = projection.invert([760, 0]), step = 0.5;
       for (let lon = Math.floor(Math.max(123, lonMin) / step) * step; lon <= Math.ceil(Math.min(146, lonMax) / step) * step; lon += step) {
         const p1 = projection([lon, latMin]), p2 = projection([lon, latMax]);
-        if (p1 && p2) gridGroup.append("line").attr("class", "latlon-grid-line").attr("x1", p1[0
+        if (p1 && p2) gridGroup.append("line").attr("class", "latlon-grid-line").attr("x1", p1[0]).attr("y1", p1[1]).attr("x2", p2[0]).attr("y2", p2[1]);
+      }
+      for (let lat = Math.floor(Math.max(24, latMin) / step) * step; lat <= Math.ceil(Math.min(46, latMax) / step) * step; lat += step) {
+        const p1 = projection([lonMin, lat]), p2 = projection([lonMax, lat]);
+        if (p1 && p2) gridGroup.append("line").attr("class", "latlon-grid-line").attr("x1", p1[0]).attr("y1", p1[1]).attr("x2", p2[0]).attr("y2", p2[1]);
+      }
+    }
+
+    function showMunicipalityDetail(pt) {
+      const card = document.querySelector("#wni-muni-detail-card");
+      if (!card || !pt) return;
+      const st = SHINDO_STYLE[pt.scale] || SHINDO_STYLE["1"];
+      const kana = kataToHira(STATE.sheetMuniKana[`${pt.pref}${pt.name}`] || STATE.sheetMuniKana[pt.name] || pt.kana || pt.name);
+      const badge = document.querySelector("#muni-detail-scale-badge");
+      if (badge) { badge.textContent = `${pt.estimated ? "予想震度" : "震度"} ${pt.scale}`; badge.style.background = st.badgeBg; badge.style.color = st.textColor; }
+      const nameEl = document.querySelector("#muni-detail-name");
+      if (nameEl) nameEl.innerHTML = `<ruby><rb>${escapeHtml(pt.name)}</rb><rt>${escapeHtml(kana)}</rt></ruby>`;
+      const prefEl = document.querySelector("#muni-detail-pref"); if (prefEl) prefEl.textContent = pt.pref || "シート指定地点";
+      const metaEl = document.querySelector("#muni-detail-meta"); if (metaEl) metaEl.textContent = `座標: ${Number(pt.lon).toFixed(4)}°E, ${Number(pt.lat).toFixed(4)}°N`;
+      card.classList.remove("is-hidden");
+    }
+
+    function renderAll() {
+      updateHeaderAndBanners();
+      const projection = d3.geoMercator().center(STATE.animState.center).scale(STATE.animState.scale).translate([380, 380]);
+      const pathGen = d3.geoPath().projection(projection);
+      mapGroup.selectAll("*").remove();
+      if (STATE.japanGeoFeatures?.features) mapGroup.selectAll("path.pref-land").data(STATE.japanGeoFeatures.features).enter().append("path").attr("class", "pref-land").attr("d", d => pathGen(d) || "");
+      renderFineLatLonGrid(projection);
+      pinsGroup.selectAll("*").remove(); epiGroup.selectAll("*").remove();
+      if (!STATE.hasSheetQuakeData) return;
+      [...STATE.quake.points].sort((a, b) => compareScaleRank(a.scale, b.scale)).forEach(pt => {
+        const coords = projection([pt.lon, pt.lat]);
+        if (!coords || !Number.isFinite(coords[0])) return;
+        const st = SHINDO_STYLE[pt.scale] || SHINDO_STYLE["1"];
+        const g = pinsGroup.append("g").attr("class", pt.estimated ? "shindo-pin is-estimated" : "shindo-pin").attr("transform", `translate(${coords[0].toFixed(2)}, ${coords[1].toFixed(2)})`).on("click", ev => { ev.stopPropagation(); showMunicipalityDetail(pt); });
+        g.append("circle").attr("r", st.r).attr("class", st.cls);
+        g.append("text").attr("class", "pin-scale-text").attr("fill", st.textColor).attr("font-size", "9.5px").text(st.label);
+      });
+      if (Array.isArray(STATE.quake.epicenter)) {
+        const epi = projection(STATE.quake.epicenter);
+        if (epi && Number.isFinite(epi[0])) {
+          const eg = epiGroup.append("g").attr("transform", `translate(${epi[0]}, ${epi[1]})`);
+          eg.append("circle").attr("class", "wave-ring-p").attr("r", 8); eg.append("circle").attr("class", "wave-ring-s").attr("r", 6);
+          [[-11, -11, 11, 11], [11, -11, -11, 11]].forEach(([x1, y1, x2, y2]) => {
+            eg.append("line").attr("x1", x1).attr("y1", y1).attr("x2", x2).attr("y2", y2).attr("stroke", "#ffffff").attr("stroke-width", 6).attr("stroke-linecap", "round");
+            eg.append("line").attr("x1", x1).attr("y1", y1).attr("x2", x2).attr("y2", y2).attr("stroke", "#ef4444").attr("stroke-width", 3.8).attr("stroke-linecap", "round");
+          });
+        }
+      }
+    }
+
+    function animateCameraToCenterScale(targetCenter, targetScale) {
+      if (STATE.animRafId) cancelAnimationFrame(STATE.animRafId);
+      const startCenter = [...STATE.animState.center], startScale = STATE.animState.scale, t0 = performance.now();
+      const iLon = d3.interpolateNumber(startCenter[0], targetCenter[0]), iLat = d3.interpolateNumber(startCenter[1], targetCenter[1]), iSc = d3.interpolateNumber(startScale, targetScale);
+      const step = now => { const t = d3.easeCubicOut(Math.min(1, (now - t0) / 600)); STATE.animState = { center: [iLon(t), iLat(t)], scale: iSc(t) }; renderAll(); if (t < 1) STATE.animRafId = requestAnimationFrame(step); };
+      STATE.animRafId = requestAnimationFrame(step);
+    }
+
+    function autoFitToDistribution(quake) {
+      const coords = [...(Array.isArray(quake.epicenter) ? [quake.epicenter] : []), ...quake.points.map(p => [p.lon, p.lat])];
+      if (!coords.length) return animateCameraToCenterScale(CAMERA_VIEWS.japan.center, CAMERA_VIEWS.japan.scale);
+      const lons = coords.map(c => c[0]), lats = coords.map(c => c[1]);
+      const cLon = (Math.min(...lons) + Math.max(...lons)) / 2, cLat = (Math.min(...lats) + Math.max(...lats)) / 2, cosLat = Math.cos((cLat * Math.PI) / 180);
+      const scale = Math.max(1550, Math.min(8200, Math.min(460 / (Math.max(1.2, Math.max(...lons) - Math.min(...lons)) * Math.PI / 180 * Math.max(0.35, cosLat)), 460 / (Math.max(1.2, Math.max(...lats) - Math.min(...lats)) * Math.PI / 180))));
+      animateCameraToCenterScale([cLon, cLat], scale);
+    }
+
+    async function fetchGasAndQuakeSheet(isManual = false) {
+      try {
+        if (isManual) setLiveStatus("シート読込中...");
+        const res = await fetch(`${QUAKE_GVIZ_URL}&_t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const text = await res.text(), s = text.indexOf("{"), e = text.lastIndexOf("}");
+        if (s < 0 || e <= s) return;
+        const rows = (JSON.parse(text.slice(s, e + 1)).table?.rows) || [];
+        const matrix = rows.map(r => (r.c || []).map(c => toHalfDigits((c?.f ?? c?.v ?? "").toString().trim())));
+        const sig = JSON.stringify(matrix);
+        if (!isManual && sig === STATE.lastSheetSig) return;
+        STATE.lastSheetSig = sig;
+        let epiName = "", maxScaleFromSheet = "", mag = "", depth = "", timeLabel = "", mode = "info", seiwaScale = "", tsunamiStatus = "", tsunamiAnnouncementText = "", tsunamiRank = "";
+        const tsunamiAreas = [], tsunamiGridRows = [], sheetPoints = [];
+        matrix.forEach(row => {
+          const nonEmpty = row.filter(Boolean); if (!nonEmpty.length) return;
+          const joined = nonEmpty.join("\t"), colA = row[0] || "", colB = row[1] || "", colC = row[2] || "", key = colB || colA, val = colB ? (colC || row.slice(2).join("\t")) : (row.slice(1).join("\t") || colA);
+          if ((key.includes("緊急地震速報") || colA.includes("緊急地震速報")) && val && !/^(なし|無|未入力|-|--)$/.test(val)) mode = "eew";
+          if (key.includes("震源") && !epiName) epiName = val;
+          else if (key.includes("最大震度") && !maxScaleFromSheet) maxScaleFromSheet = normalizeScaleLabel(val);
+          else if ((key.includes("マグニチュード") || key === "M") && !mag) mag = val.replace(/^[Mm]/, "");
+          else if (key.includes("深さ") && !depth) depth = val;
+          else if ((key.includes("発生日時") || key.includes("発生時刻")) && !timeLabel) timeLabel = val;
+          else if (key.includes("聖和") || key.includes("薬師堂")) seiwaScale = normalizeScaleLabel(val) || val;
+          if (key.includes("津波") || colA.includes("津波") || joined.includes("津波")) {
+            const tsInfo = parseTsunamiRow(key, val || colC, row.slice(3));
+            if (tsInfo) {
+              if (!tsunamiRank || tsunamiRankPriority(tsInfo.rank) > tsunamiRankPriority(tsunamiRank)) { tsunamiRank = tsInfo.rank; tsunamiStatus = tsInfo.summary; tsunamiAnnouncementText = tsInfo.announcement; }
+              else if (!tsunamiStatus) tsunamiStatus = tsInfo.summary;
+              tsunamiAreas.push(...tsInfo.areas); tsunamiGridRows.push(...tsInfo.gridRows);
+            }
+          }
+          const rowScale = normalizeScaleLabel(key);
+          if (rowScale) sheetPoints.push(...parsePrefecturePointsFromText(val, rowScale));
+          else if (ALL_PREFECTURES.some(p => joined.includes(p)) && !/(最大震度|震源|津波)/.test(key)) sheetPoints.push(...parsePrefecturePointsFromText(joined, ""));
+        });
+        let mergedPoints = mergeMunicipalityPoints(sheetPoints);
+        if (!epiName && !maxScaleFromSheet && !mergedPoints.length && !tsunamiStatus && !seiwaScale) {
+          STATE.hasSheetQuakeData = false;
+          STATE.quake = { mode: "info", epiName: "", maxScale: "", mag: "", depth: "", timeLabel: "", sub: "", tsunamiStatus: "", tsunamiAnnouncementText: "", tsunamiRank: "", tsunamiAreas: [], tsunamiGridRows: [], epicenter: null, seiwaScale: "", points: [] };
+          document.querySelector("#wni-muni-detail-card")?.classList.add("is-hidden");
+          animateCameraToCenterScale(CAMERA_VIEWS.japan.center, CAMERA_VIEWS.japan.scale);
+          setLiveStatus("シート未入力（全国表示）");
+          return;
+        }
+        STATE.hasSheetQuakeData = true;
+        const epiCoords = resolveEpicenterCoords(epiName);
+        if (mode === "eew" && !mergedPoints.length && epiCoords) mergedPoints = buildEstimatedEewPoints(epiCoords, mag, depth, maxScaleFromSheet);
+        const finalMaxScale = maxScaleFromSheet || (mergedPoints.length ? mergedPoints.reduce((acc, p) => compareScaleRank(p.scale, acc) > 0 ? p.scale : acc, mergedPoints[0].scale) : "--");
+        const cleanDepth = depth ? depth.replace(/(?:km|ｋｍ)+$/gi, "").replace(/^約\s*/, "").trim() : "";
+        const sub = [mag && `M${mag}`, cleanDepth && `深さ約${cleanDepth}km`, timeLabel && `発生 ${timeLabel}`].filter(Boolean).join("・");
+        STATE.quake = { mode, epiName: epiName || "震源未記載", maxScale: finalMaxScale, mag: mag || "--", depth: cleanDepth, timeLabel: timeLabel || "--:--頃", sub, tsunamiStatus, tsunamiAnnouncementText, tsunamiRank, tsunamiAreas, tsunamiGridRows, epicenter: epiCoords, seiwaScale, points: mergedPoints };
+        renderAll(); autoFitToDistribution(STATE.quake);
+        setLiveStatus(mode === "eew" ? `緊急地震速報（推定${mergedPoints.length}地点）` : `地震情報反映（${mergedPoints.length}地点）`);
+      } catch (err) { console.error("Sheet sync error:", err); if (isManual) setLiveStatus("シート取得エラー"); }
+    }
+
+    async function initJapanMap() {
+      renderAll(); loadMunicipalityMasterSheet();
+      for (const url of JAPAN_TOPOJSON_URLS) {
+        try {
+          const data = await d3.json(url);
+          if (data?.type === "FeatureCollection" && Array.isArray(data.features)) { STATE.japanGeoFeatures = data; buildSeaEdgeCache(data.features); renderAll(); return; }
+          if (data?.objects && typeof topojson !== "undefined") {
+            const key = ["japan", "prefectures", "pref", "subunits"].find(k => data.objects[k]) || Object.keys(data.objects)[0];
+            const geo = key && topojson.feature(data, data.objects[key]);
+            if (geo?.features?.length) { STATE.japanGeoFeatures = geo; buildSeaEdgeCache(geo.features); renderAll(); return; }
+          }
+        } catch (_) {}
+      }
+      setLiveStatus("地図データの読込に失敗");
+    }
+
+    function bindEvents() {
+      if (new URLSearchParams(location.search).get("obs") === "1") document.querySelector("#wni-controls")?.classList.add("is-panel-hidden");
+      const viewport = document.querySelector("#wni-map-viewport");
+      if (viewport) {
+        viewport.addEventListener("mousedown", e => {
+          if (e.button !== 0 || e.target.closest("#wni-zoom-bar, #wni-legend, #wni-tv-spec-bar, #wni-muni-detail-card, #wni-controls")) return;
+          if (STATE.animRafId) cancelAnimationFrame(STATE.animRafId);
+          STATE.dragState = { active: true, moved: false, startX: e.clientX, startY: e.clientY, startCenter: [...STATE.animState.center] };
+          viewport.classList.add("is-dragging");
+        });
+        window.addEventListener("mousemove", e => {
+          if (!STATE.dragState.active) return;
+          const dx = e.clientX - STATE.dragState.startX, dy = e.clientY - STATE.dragState.startY;
+          if (Math.hypot(dx, dy) > 4) STATE.dragState.moved = true;
+          const rect = document.querySelector("#wni-japan-svg")?.getBoundingClientRect(), scaleFit = rect?.width && rect?.height ? Math.min(rect.width / 760, rect.height / 760) : 1;
+          const newCenter = d3.geoMercator().center(STATE.dragState.startCenter).scale(STATE.animState.scale).translate([380, 380]).invert([380 - dx / scaleFit, 380 - dy / scaleFit]);
+          if (newCenter && Number.isFinite(newCenter[0])) { STATE.animState.center = [Math.max(123, Math.min(146, newCenter[0])), Math.max(24, Math.min(46, newCenter[1]))]; renderAll(); }
+        });
+        window.addEventListener("mouseup", e => {
+          if (!STATE.dragState.active) return;
+          const wasMoved = STATE.dragState.moved; STATE.dragState.active = false; viewport.classList.remove("is-dragging");
+          if (!wasMoved && !e.target.closest(".shindo-pin, .region-pref-chip")) document.querySelector("#wni-muni-detail-card")?.classList.add("is-hidden");
+        });
+        viewport.addEventListener("wheel", e => { e.preventDefault(); animateCameraToCenterScale([...STATE.animState.center], Math.max(900, Math.min(12000, STATE.animState.scale * (e.deltaY < 0 ? 1.18 : 0.82)))); }, { passive: false });
+      }
+      document.addEventListener("keydown", e => {
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target?.tagName || "")) return;
+        if (e.key.toLowerCase() === "p") return document.querySelector("#wni-controls")?.classList.toggle("is-panel-hidden");
+        const digit = /^[0-9]$/.test(e.key) ? e.key : /^Numpad[0-9]$/.test(e.code || "") ? e.code.replace("Numpad", "") : "";
+        if (digit && KEY_TO_VIEW[digit]) {
+          e.preventDefault(); const cfg = CAMERA_VIEWS[KEY_TO_VIEW[digit]];
+          document.querySelectorAll(".zoom-btn[data-view]").forEach(b => b.classList.toggle("active", b.getAttribute("data-view") === KEY_TO_VIEW[digit]));
+          animateCameraToCenterScale([...cfg.center], cfg.scale);
+        }
+      });
+      document.querySelector("#btn-close-muni-detail")?.addEventListener("click", () => document.querySelector("#wni-muni-detail-card")?.classList.add("is-hidden"));
+      document.querySelector("#btn-toggle-bg")?.addEventListener("click", () => {
+        const screen = document.querySelector("#wni-eq-screen"), btn = document.querySelector("#btn-toggle-bg");
+        if (!screen) return;
+        const next = screen.getAttribute("data-bg") === "broadcast" ? "chroma" : "broadcast";
+        screen.setAttribute("data-bg", next); if (btn) btn.textContent = next === "broadcast" ? "背景:放映" : "背景:緑";
+      });
+      const setTsOnly = en => {
+        document.querySelector("#wni-eq-screen")?.setAttribute("data-view-mode", en ? "tsunami-only" : "normal");
+        document.querySelector("#btn-exit-tsunami-only")?.classList.toggle("is-hidden", !en);
+        document.querySelector("#btn-toggle-tsunami-only")?.classList.toggle("active", en);
+        renderTsunamiSection();
+      };
+      document.querySelector("#btn-toggle-tsunami-only")?.addEventListener("click", () => setTsOnly(document.querySelector("#wni-eq-screen")?.getAttribute("data-view-mode") !== "tsunami-only"));
+      document.querySelector("#btn-exit-tsunami-only")?.addEventListener("click", () => setTsOnly(false));
+      document.querySelector("#btn-restore-all")?.addEventListener("click", () => {
+        document.querySelector("#wni-controls")?.classList.remove("is-panel-hidden");
+        document.querySelector("#wni-muni-detail-card")?.classList.add("is-hidden");
+        setTsOnly(false);
+        STATE.hasSheetQuakeData ? autoFitToDistribution(STATE.quake) : animateCameraToCenterScale([...CAMERA_VIEWS.japan.center], CAMERA_VIEWS.japan.scale);
+        setLiveStatus("表示を元に戻しました");
+      });
+      document.querySelector("#btn-reset-pan")?.addEventListener("click", () => STATE.hasSheetQuakeData ? autoFitToDistribution(STATE.quake) : animateCameraToCenterScale([...CAMERA_VIEWS.japan.center], CAMERA_VIEWS.japan.scale));
+      document.querySelector("#btn-zoom-in")?.addEventListener("click", () => animateCameraToCenterScale([...STATE.animState.center], Math.min(12000, STATE.animState.scale * 1.18)));
+      document.querySelector("#btn-zoom-out")?.addEventListener("click", () => animateCameraToCenterScale([...STATE.animState.center], Math.max(900, STATE.animState.scale * 0.82)));
+      document.querySelectorAll(".zoom-btn[data-view]").forEach(btn => btn.addEventListener("click", () => {
+        const k = btn.getAttribute("data-view") || "japan", cfg = CAMERA_VIEWS[k] || CAMERA_VIEWS.japan;
+        document.querySelectorAll(".zoom-btn[data-view]").forEach(b => b.classList.toggle("active", b.getAttribute("data-view") === k));
+        animateCameraToCenterScale([...cfg.center], cfg.scale);
+      }));
+      document.querySelector("#btn-fetch-gas-now")?.addEventListener("click", () => { STATE.lastSheetSig = ""; loadMunicipalityMasterSheet(); fetchGasAndQuakeSheet(true); });
+      document.querySelector("#btn-hide-panel")?.addEventListener("click", () => document.querySelector("#wni-controls")?.classList.add("is-panel-hidden"));
+    }
+
+    function boot() {
+      bindEvents(); initJapanMap(); fetchGasAndQuakeSheet(false);
+      setInterval(() => fetchGasAndQuakeSheet(false), 5000);
+    }
+    document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", boot) : boot();
+  </script>
+</body>
+</html>
