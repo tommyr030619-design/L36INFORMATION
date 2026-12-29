@@ -528,6 +528,7 @@
   <script>
     (() => {
       const STORAGE_KEY = "l36_chroma_monitor_playlist_v1";
+      const BC_NAME = "l36_chroma_sync_v1";
       const FALLBACK_WALLPAPER_URL = "https://i.postimg.cc/3xPVPcP7/sheng-he-2.png";
       const DEFAULT_PLAYLIST = [
         { no: "1", title: "聖和学園 案内", url: FALLBACK_WALLPAPER_URL },
@@ -978,6 +979,24 @@
           if (e.key.toLowerCase() === "h") toggleUI();
         });
       }
+
+      try {
+        const bc = new BroadcastChannel(BC_NAME);
+        bc.onmessage = (ev) => {
+          if (ev?.data?.type === "playlist" && Array.isArray(ev.data.playlist)) {
+            playlist = sanitizePlaylist(ev.data.playlist);
+            index = 0;
+            setStatus(playlist.length ? `同期完了：${playlist.length}件` : "空→壁紙表示");
+            renderStage();
+          }
+        };
+      } catch {}
+
+      window.addEventListener("storage", (ev) => {
+        if (ev.key === STORAGE_KEY) {
+          loadLocalPlaylist();
+        }
+      });
 
       window.addEventListener("resize", fitStage);
       fitStage();
