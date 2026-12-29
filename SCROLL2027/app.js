@@ -7,6 +7,9 @@
     "https://docs.google.com/spreadsheets/d/e/2PACX-1vTJUYJS2auF2NFhZt6lXQMGpbPsbyFjxvV5eZqg4UCbrgidith_9G4DpFBmXCcLDTiLrNUnonGmpQJl/pub?gid=1764996114&single=true&output=csv";
   const FORTUNE_JSON_URL = "./fortune.json";
 
+  const SCROLL_CACHE_KEY = "l36_scroll2027_normal_v1";
+  const SCROLL_BC_NAME = "l36_scroll2027_sync_v1";
+
   const BAND_COLORS = {
     blue: "#1456c8",
     yellow: "#f5b800",
@@ -239,6 +242,16 @@
           params.get("debug") === "true" ||
           wrap.dataset.debug === "on";
     wrap.dataset.debug = isDebug ? "on" : "off";
+  }
+
+  function syncUrlOptions() {
+    const params = new URLSearchParams(location.search);
+    const root = document.getElementById("d-root");
+    const colorCtrl = document.getElementById("color-controls");
+    if (root && params.get("chroma") === "1") root.dataset.chroma = "on";
+    if (colorCtrl && params.get("controls") === "0") {
+      colorCtrl.style.display = "none";
+    }
   }
 
   function fitStages() {
@@ -746,7 +759,7 @@
     let inWarn = false,
       inTrain = false;
     const names = [];
-    trainStatusStyles = new Map();
+    const nextTrainStyles = new Map();
 
     for (const r of rows) {
       const joined = r.join(" ");
@@ -792,9 +805,11 @@
           bg = "#16a34a";
           fg = "#ffffff";
         }
-        trainStatusStyles.set(status, { bg, fg });
+        nextTrainStyles.set(status, { bg, fg });
       }
     }
+
+    if (nextTrainStyles.size) trainStatusStyles = nextTrainStyles;
 
     if (!names.length) return "normal";
     let sev = "normal";
@@ -872,7 +887,7 @@
         fetch(bustUrl(SHEET_CSV_URL), { cache: "no-store" }),
         fetch(bustUrl(INPUT_CSV_URL), { cache: "no-store" }).catch(() => null)
       ]);
-      if (!sheetRes.ok) return;
+      if (!sheetRes.ok) throw new Error(String(sheetRes.status));
       const rows = parseCsv(await sheetRes.text()).slice(1);
       const slot = normSlot(getSlotKey(new Date()));
 
@@ -932,6 +947,10 @@
       }
       applySeverityColor();
 
+      try {
+        localStorage.setItem(SCROLL_CACHE_KEY, JSON.stringify(normalItems));
+      } catch {}
+
       const normalSig = `${slot}::${JSON.stringify(normalItems)}`;
       if (inEmergencyMode || !cycleItems.length) {
         inEmergencyMode = false;
@@ -945,6 +964,16 @@
         pendingNormalItems = normalItems;
       }
     } catch {
+      if (!cycleItems.length) {
+        try {
+          const cached = JSON.parse(
+            localStorage.getItem(SCROLL_CACHE_KEY) || "null"
+          );
+          if (Array.isArray(cached) && cached.length) {
+            startImmediateCycle(cached);
+          }
+        } catch {}
+      }
     } finally {
       isFetching = false;
     }
@@ -1006,7 +1035,28 @@
     requestAnimationFrame(stepAnimation);
   }
 
+  try {
+    const bc = new BroadcastChannel(SCROLL_BC_NAME);
+    bc.onmessage = (ev) => {
+      const list = ev?.data?.items;
+      if (Array.isArray(list) && list.length) {
+        const normalized = list
+          .map((it) => ({
+            title: String(it?.title || it?.tag || "INFO").trim(),
+            content: String(it?.content || it?.text || "").trim()
+          }))
+          .filter((x) => x.title && x.content);
+        if (normalized.length) {
+          inEmergencyMode = false;
+          lastNormalSig = `bc::${JSON.stringify(normalized)}`;
+          startImmediateCycle(normalized);
+        }
+      }
+    };
+  } catch {}
+
   syncDebugMode();
+  syncUrlOptions();
   fitStages();
   window.addEventListener("resize", fitStages);
   const fitObserver = new ResizeObserver(fitStages);
