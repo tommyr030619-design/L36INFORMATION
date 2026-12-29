@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>震度分布図 (WNI風・同期対応)</title>
+  <title>震度分布図 単体検証 (Earthquick)</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map {
@@ -16,11 +16,7 @@
       display: flex; justify-content: space-between; align-items: center;
       background: rgba(15, 23, 42, 0.9); color: #fff; padding: 10px 16px;
       border-left: 7px solid #ef4444; border-radius: 4px; z-index: 1000;
-      box-sizing: border-box; transition: transform .25s ease, box-shadow .35s ease;
-    }
-    .hud-top.flash {
-      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.85), 0 10px 28px rgba(0, 0, 0, 0.55);
-      transform: translateY(2px);
+      box-sizing: border-box;
     }
     .hud-title { font-size: 19px; font-weight: 700; }
     .hud-meta { font-size: 12px; opacity: 0.92; margin-top: 2px; }
@@ -32,41 +28,49 @@
     }
     .chip { padding: 2px 7px; border-radius: 999px; font-weight: 800; border: 1px solid rgba(255,255,255,.7); }
     .controls {
-      position: fixed; right: 14px; bottom: 14px; z-index: 1000; display: flex; gap: 6px;
+      position: fixed; right: 14px; bottom: 14px; z-index: 1000;
+      display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 68vw;
     }
     .controls.hidden { display: none; }
     button {
       padding: 6px 10px; border: 0; border-radius: 4px;
-      background: #1e293b; color: #fff; font-weight: 700; cursor: pointer;
+      background: #1e293b; color: #fff; font-weight: 700; cursor: pointer; font-size: 12px;
+    }
+    button:hover { background: #334155; }
+    .epic-x-wrap {
+      width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
     }
     .epic-x {
-      color: #ef4444; font-size: 40px; font-weight: 900; line-height: 1;
-      text-shadow: 0 0 6px #fff, 0 0 14px rgba(0,0,0,.7);
-      transform: translate(-50%, -50%);
+      color: #ef4444; font-size: 38px; font-weight: 900; line-height: 1;
+      text-shadow: 0 0 6px #fff, 0 0 14px rgba(0,0,0,.75);
       animation: pulseX 1.2s ease-in-out infinite;
     }
     @keyframes pulseX {
-      0%, 100% { transform: translate(-50%, -50%) scale(1); }
-      50% { transform: translate(-50%, -50%) scale(1.18); }
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.16); }
     }
     .q-dot {
-      width: 22px; height: 22px; border-radius: 50%;
-      border: 1.5px solid rgba(255,255,255,0.92);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.55);
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.95);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.6);
       display: flex; align-items: center; justify-content: center;
-      font-size: 12px; font-weight: 900;
-      transform: translate(-50%, -50%);
-      box-sizing: border-box;
+      font-size: 12px; font-weight: 900; box-sizing: border-box;
+    }
+    .verify-pin {
+      background: rgba(15, 23, 42, 0.92); color: #fde047;
+      border: 1px solid #fde047; border-radius: 3px;
+      padding: 1px 5px; font-size: 10px; font-weight: 700; white-space: nowrap;
+      transform: translate(-50%, -100%);
     }
   </style>
 </head>
 <body>
   <div id="map"></div>
 
-  <div class="hud-top" id="hudTop">
+  <div class="hud-top">
     <div>
-      <div class="hud-title" id="title">地震情報（同期待機中）</div>
-      <div class="hud-meta" id="meta">震源：--- / M--.- / 深さ --km</div>
+      <div class="hud-title" id="title">地震情報（単体検証）</div>
+      <div class="hud-meta" id="meta">震源：--- / M--.- / 深さ --km | クリック座標: ---</div>
     </div>
     <div class="max-int" id="maxInt">最大震度 -</div>
   </div>
@@ -84,8 +88,10 @@
   </div>
 
   <div class="controls" id="controls">
-    <button type="button" onclick="loadKantoDemo()">テスト: 関東同期</button>
-    <button type="button" onclick="loadLive()">本番: P2P取得＆同期</button>
+    <button type="button" onclick="runCase('kanto')">検証1: 関東（東京駅基準）</button>
+    <button type="button" onclick="runCase('tohoku')">検証2: 宮城沖（仙台駅基準）</button>
+    <button type="button" onclick="toggleVerifyPins()">基準ピン切替</button>
+    <button type="button" onclick="loadLive()">P2P最新取得</button>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -102,35 +108,46 @@
       70: { label: '7',  bg: '#4a148c', fg: '#fff', z: 900 }
     };
 
-    const SYNC_CHANNEL = 'l36-quake-sync';
-    const STORAGE_KEY = 'l36_latest_quake';
-    const bc = ('BroadcastChannel' in window) ? new BroadcastChannel(SYNC_CHANNEL) : null;
+    const LANDMARKS = [
+      { name: '東京駅', lat: 35.681236, lon: 139.767125 },
+      { name: '横浜駅', lat: 35.465786, lon: 139.622313 },
+      { name: '仙台駅', lat: 38.260136, lon: 140.882438 },
+      { name: '福島駅', lat: 37.754275, lon: 140.459650 }
+    ];
 
     if (new URLSearchParams(location.search).get('debug') === '0') {
       document.getElementById('controls').classList.add('hidden');
     }
 
-    const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([35.65, 139.75], 8);
+    const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([35.68, 139.76], 8);
     L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
       maxZoom: 14,
       opacity: 0.95
     }).addTo(map);
 
     const dotsLayer = L.layerGroup().addTo(map);
+    const verifyLayer = L.layerGroup().addTo(map);
+    let showVerifyPins = true;
     let epicMarker = null;
-    let lastSignature = '';
+    let lastClickText = '---';
 
-    function publishToScroll(payload) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
-      if (bc) bc.postMessage({ type: 'quake_update', payload });
+    function renderVerifyPins() {
+      verifyLayer.clearLayers();
+      if (!showVerifyPins) return;
+      for (const lm of LANDMARKS) {
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="verify-pin">▼ ${lm.name}</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+        L.marker([lm.lat, lm.lon], { icon, zIndexOffset: 3000 }).addTo(verifyLayer);
+      }
     }
 
-    function flashHud() {
-      const hud = document.getElementById('hudTop');
-      hud.classList.remove('flash');
-      void hud.offsetWidth;
-      hud.classList.add('flash');
-      setTimeout(() => hud.classList.remove('flash'), 1200);
+    function toggleVerifyPins() {
+      showVerifyPins = !showVerifyPins;
+      renderVerifyPins();
     }
 
     function drawPoints(points) {
@@ -142,62 +159,59 @@
         const icon = L.divIcon({
           className: '',
           html: `<div class="q-dot" style="background:${st.bg};color:${st.fg};">${st.label}</div>`,
-          iconSize: [0, 0]
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
         });
-        L.marker([p.lat, p.lon], { icon, zIndexOffset: st.z }).addTo(dotsLayer);
+        L.marker([p.lat, p.lon], { icon, zIndexOffset: st.z })
+          .bindTooltip(`${p.name || '点'} (震度${st.label})`)
+          .addTo(dotsLayer);
       }
     }
 
-    function renderQuake(data, options = {}) {
+    function updateMeta(baseText) {
+      document.getElementById('meta').textContent = `${baseText} | クリック座標: ${lastClickText}`;
+    }
+
+    function renderQuake(data) {
       const maxSt = SCALE[data.maxScale];
       const maxLabel = maxSt ? maxSt.label : '-';
-      const sig = `${data.time}|${data.hypocenter}|${data.maxScale}|${data.mag}`;
-      const isNew = sig !== lastSignature;
-      lastSignature = sig;
-
       document.getElementById('title').textContent = `地震情報（${data.time}）`;
-      document.getElementById('meta').textContent =
-        `震源：${data.hypocenter} / M${data.mag} / 深さ ${data.depth}`;
+      updateMeta(`震源：${data.hypocenter} / M${data.mag} / 深さ ${data.depth}`);
       document.getElementById('maxInt').textContent = `最大震度 ${maxLabel}`;
 
       if (epicMarker) map.removeLayer(epicMarker);
       const xIcon = L.divIcon({
         className: '',
-        html: '<div class="epic-x">×</div>',
-        iconSize: [0, 0]
+        html: '<div class="epic-x-wrap"><div class="epic-x">×</div></div>',
+        iconSize: [40, 40],
+        iconAnchor: [20, 20]
       });
-      epicMarker = L.marker([data.lat, data.lon], { icon: xIcon, zIndexOffset: 2000 }).addTo(map);
+      epicMarker = L.marker([data.lat, data.lon], { icon: xIcon, zIndexOffset: 2500 }).addTo(map);
 
       drawPoints(data.points || []);
       map.setView([data.lat, data.lon], data.zoom ?? 8);
-
-      if (isNew) flashHud();
-
-      const syncPayload = {
-        updatedAt: Date.now(),
-        time: data.time,
-        hypocenter: data.hypocenter,
-        mag: data.mag,
-        depth: data.depth,
-        maxScale: data.maxScale,
-        maxLabel,
-        tickerText: `【地震情報】${data.time}頃、${data.hypocenter}を震源とする地震（M${data.mag}／深さ${data.depth}）。最大震度${maxLabel}を観測しました。`
-      };
-      if (options.sync !== false) publishToScroll(syncPayload);
     }
 
-    function loadKantoDemo() {
-      const pts = [];
-      for (let r = 0; r < 14; r++) {
-        for (let c = 0; c < 16; c++) {
-          const lat = 35.18 + r * 0.09 + Math.sin(r * 7 + c * 3) * 0.03;
-          const lon = 139.25 + c * 0.11 + Math.cos(r * 5 + c * 11) * 0.04;
-          const d = Math.hypot((lat - 35.58) * 1.2, (lon - 139.78));
-          pts.push({ lat, lon, scale: d < 0.16 ? 30 : (d < 0.55 ? 20 : 10) });
-        }
+    function runCase(kind) {
+      if (kind === 'tohoku') {
+        renderQuake({
+          time: '検証2（宮城沖）',
+          hypocenter: '宮城県沖',
+          mag: '6.2',
+          depth: '50km',
+          lat: 38.30,
+          lon: 141.80,
+          maxScale: 50,
+          zoom: 8,
+          points: [
+            { name: '仙台駅直上', lat: 38.260136, lon: 140.882438, scale: 50 },
+            { name: '福島駅直上', lat: 37.754275, lon: 140.459650, scale: 40 }
+          ]
+        });
+        return;
       }
       renderQuake({
-        time: '2026/12/25 08:00',
+        time: '検証1（東京湾付近）',
         hypocenter: '東京湾',
         mag: '4.8',
         depth: '70km',
@@ -205,7 +219,10 @@
         lon: 139.70,
         maxScale: 30,
         zoom: 8,
-        points: pts
+        points: [
+          { name: '東京駅直上', lat: 35.681236, lon: 139.767125, scale: 30 },
+          { name: '横浜駅直上', lat: 35.465786, lon: 139.622313, scale: 20 }
+        ]
       });
     }
 
@@ -221,24 +238,26 @@
           hypocenter: eq.hypocenter?.name || '調査中',
           mag: eq.hypocenter?.magnitude ?? '-',
           depth: eq.hypocenter?.depth != null ? `${eq.hypocenter.depth}km` : '調査中',
-          lat: eq.hypocenter?.latitude ?? 35.6,
-          lon: eq.hypocenter?.longitude ?? 139.7,
+          lat: eq.hypocenter?.latitude ?? 35.68,
+          lon: eq.hypocenter?.longitude ?? 139.76,
           maxScale: eq.maxScale,
           zoom: 8,
           points: []
         });
       } catch (e) {
         console.error(e);
-        document.getElementById('meta').textContent = 'P2P APIの取得に失敗しました';
+        updateMeta('P2P API取得エラー');
       }
     }
 
-    // 任意: ?live=1 で起動時に本番取得
-    if (new URLSearchParams(location.search).get('live') === '1') {
-      loadLive();
-    } else {
-      loadKantoDemo();
-    }
+    map.on('click', (e) => {
+      lastClickText = `${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`;
+      const current = document.getElementById('meta').textContent.split(' | クリック座標:')[0];
+      updateMeta(current);
+    });
+
+    renderVerifyPins();
+    runCase('kanto');
   </script>
 </body>
 </html>
