@@ -22,11 +22,8 @@
       --title-w: 260px;
       --right-w: 114px;
 
-      --mode-ms: 520ms;
-      --title-ms: 650ms;
-      --right-ms: 650ms;
       --dock-ms: 850ms;
-      --ease: cubic-bezier(0.25, 0.85, 0.25, 1);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
       --live-size: 13px;
       --clock-size: 24px;
@@ -79,53 +76,72 @@
     .broadcast-frame {
       position: relative; width: 100%; height: 100%; max-width: 1920px; max-height: 1080px;
       display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
-      padding: 0 var(--pad-x) var(--pad-bottom); gap: 10px; overflow: hidden;
+      padding: 0 var(--pad-x) var(--pad-bottom); gap: 10px; overflow: visible;
     }
 
-    /* 下方向スライドイン／スライドアウト（通常・速報・地震SCROLL共通） */
+    /* 画面上で素直に下へ抜けて下から上がるスライド切替（つぶれ・見切れ防止） */
     .stage-stack {
-      position: relative; width: 100%; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+      position: relative; width: 100%; display: flex; flex-direction: column; gap: 8px;
+      overflow: visible;
     }
     .one-tier-stage {
-      position: relative; width: 100%; overflow: hidden;
+      position: relative; width: 100%;
+      transform: translate3d(0, 0, 0); opacity: 1;
       will-change: transform, opacity;
     }
-    .one-tier-stage.slide-down-in {
-      animation: stageSlideDownIn var(--mode-ms) var(--ease) forwards;
+    .one-tier-stage.mode-slide-out {
+      animation: modeSlideDownOut 420ms cubic-bezier(0.32, 0, 0.67, 1) forwards;
+      pointer-events: none;
     }
-    .one-tier-stage.slide-down-out {
-      animation: stageSlideDownOut var(--mode-ms) var(--ease) forwards;
+    .one-tier-stage.mode-slide-in {
+      animation: modeSlideDownIn 480ms var(--ease) forwards;
     }
-    @keyframes stageSlideDownIn {
-      0% { transform: translate3d(0, 110%, 0); opacity: 0.05; }
-      100% { transform: translate3d(0, 0, 0); opacity: 1; }
+    @keyframes modeSlideDownOut {
+      0%   { transform: translate3d(0, 0, 0);    opacity: 1; }
+      100% { transform: translate3d(0, 120%, 0); opacity: 0; }
     }
-    @keyframes stageSlideDownOut {
-      0% { transform: translate3d(0, 0, 0); opacity: 1; }
-      100% { transform: translate3d(0, 110%, 0); opacity: 0; }
+    @keyframes modeSlideDownIn {
+      0%   { transform: translate3d(0, 120%, 0); opacity: 0; }
+      100% { transform: translate3d(0, 0, 0);    opacity: 1; }
     }
 
-    /* 地震上段リボン（文言帯＋前面バッジ） */
+    /* 地震上段リボン（EEW左スライド＋点滅 / 地震情報黒帯） */
     .eq-ribbon {
-      position: relative; width: 100%; height: 52px; border-radius: var(--radius-outer);
+      position: relative; width: 100%; height: 56px; border-radius: var(--radius-outer);
       overflow: hidden; display: none; align-items: stretch;
     }
     .one-tier-stage[data-mode="earthquake"] .eq-ribbon.is-visible { display: flex; }
+    .eq-ribbon-badge-wrap {
+      position: relative; width: 360px; flex-shrink: 0; z-index: 3;
+    }
+    .eq-ribbon-badge-wrap.badge-slide-in {
+      animation: eqBadgeSlideInLeft 0.46s var(--ease) forwards;
+    }
+    @keyframes eqBadgeSlideInLeft {
+      0% { transform: translateX(-100%); opacity: 0; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
     .eq-ribbon-badge {
-      width: 320px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-      color: #ffffff; font-size: 28px; letter-spacing: 0.04em; z-index: 2;
-      clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 50%, calc(100% - 26px) 100%, 0 100%);
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      color: #ffffff; font-size: 30px; letter-spacing: 0.04em;
+      clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 0 100%);
     }
     .eq-ribbon.mode-eew .eq-ribbon-badge { background: linear-gradient(135deg, #9333ea 0%, #6b21a8 100%); }
     .eq-ribbon.mode-info .eq-ribbon-badge { background: linear-gradient(180deg, #18181b 0%, #090d16 100%); }
+    .eq-blink { animation: eqBlinkAnim 0.45s steps(1, end) 8; }
+    @keyframes eqBlinkAnim { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
     .eq-ribbon-msg {
-      flex: 1; margin-left: -26px; padding: 0 24px 0 46px;
-      display: flex; align-items: center; justify-content: center; font-size: 27px; white-space: nowrap;
+      flex: 1; margin-left: -30px; padding: 0 24px 0 52px;
+      display: flex; align-items: center; justify-content: center; font-size: 28px; white-space: nowrap;
       background: var(--band-bg); color: var(--title-fg); box-shadow: var(--band-highlight);
     }
-    .eq-ribbon-msg.tone-red { background: linear-gradient(180deg, var(--band-red-top) 0%, var(--band-red-mid) 100%); color: #ffffff; }
-    .eq-ribbon-msg.tone-yellow { background: linear-gradient(180deg, var(--band-yellow-top) 0%, var(--band-yellow-mid) 100%); color: #11161d; }
-    .eq-ribbon-msg.tone-blue { background: linear-gradient(180deg, var(--band-blue-top) 0%, var(--band-blue-mid) 100%); color: #ffffff; }
+    .eq-ribbon-msg.tone-red { background: linear-gradient(180deg, #f87171 0%, #dc2626 60%, #b91c1c 100%); color: #ffffff; }
+    .eq-ribbon-msg.tone-amber { background: linear-gradient(180deg, #fef08a 0%, #facc15 55%, #eab308 100%); color: #0f172a; }
+    .eq-ribbon-msg.tone-blue { background: linear-gradient(180deg, #60a5fa 0%, #2563eb 60%, #1d4ed8 100%); color: #ffffff; }
+    .eq-ribbon-msg.tsunami-none { background: linear-gradient(180deg, #60a5fa 0%, #2563eb 60%, #1d4ed8 100%); color: #ffffff; }
+    .eq-ribbon-msg.tsunami-advisory { background: linear-gradient(180deg, #fef08a 0%, #facc15 55%, #eab308 100%); color: #0f172a; }
+    .eq-ribbon-msg.tsunami-warning { background: linear-gradient(180deg, #f87171 0%, #dc2626 60%, #b91c1c 100%); color: #ffffff; }
+    .eq-ribbon-msg.tsunami-major { background: linear-gradient(180deg, #a855f7 0%, #7e22ce 60%, #581c87 100%); color: #ffffff; }
 
     .single-bar-outer {
       position: relative; display: flex; align-items: stretch; justify-content: flex-end;
@@ -149,8 +165,8 @@
       position: absolute; inset: 0; padding: 0 calc(var(--slant-px) + 10px) 0 14px;
       display: flex; align-items: center; justify-content: center; font-size: 30px; white-space: nowrap; overflow: hidden;
     }
-    .bar-title-slide.slide-right-out { animation: titleAttachedOut var(--title-ms) var(--ease) forwards; }
-    .bar-title-slide.slide-right-in  { animation: titleAttachedIn  var(--title-ms) var(--ease) forwards; }
+    .bar-title-slide.slide-right-out { animation: titleAttachedOut 650ms var(--ease) forwards; }
+    .bar-title-slide.slide-right-in  { animation: titleAttachedIn  650ms var(--ease) forwards; }
     @keyframes titleAttachedOut { 0% { transform: translate3d(0,0,0); } 100% { transform: translate3d(100%,0,0); } }
     @keyframes titleAttachedIn  { 0% { transform: translate3d(-100%,0,0); } 100% { transform: translate3d(0,0,0); } }
 
@@ -171,7 +187,7 @@
     }
     .fit-text, .pill-body-inner { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transform-origin: center center; }
 
-    /* 地震EEW下段スロット（同バー内） */
+    /* 地震EEW下段スロット */
     .eew-slots {
       display: none; width: 100%; height: 100%; align-items: center; justify-content: space-evenly;
       padding: 0 38px 0 34px; background: #090d16; color: #ffffff; gap: 10px;
@@ -180,9 +196,7 @@
     .one-tier-stage[data-mode="earthquake"][data-eq-sub="eew"] .eew-slots { display: flex; }
     .eew-slot { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
     .eew-lbl { font-size: 20px; color: #cbd5e1; }
-    .eew-val {
-      background: #ffffff; color: #090d16; padding: 3px 12px; border-radius: 8px; font-size: 28px;
-    }
+    .eew-val { background: #ffffff; color: #090d16; padding: 3px 12px; border-radius: 8px; font-size: 28px; }
 
     .bar-right-zone { position: relative; width: var(--right-w); flex-shrink: 0; height: 100%; z-index: 5; transition: width var(--dock-ms) var(--ease); }
     .one-tier-stage.is-docked .bar-right-zone { width: calc(var(--right-w) - var(--slant-px) * 0.5); }
@@ -193,8 +207,8 @@
     }
     .one-tier-stage.is-docked .bar-right-clip { clip-path: none; border-radius: var(--radius-outer); }
     .bar-right-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-    .bar-right-slide.slide-up-out { animation: rightAttachedUpOut var(--right-ms) var(--ease) forwards; }
-    .bar-right-slide.slide-up-in  { animation: rightAttachedUpIn  var(--right-ms) var(--ease) forwards; }
+    .bar-right-slide.slide-up-out { animation: rightAttachedUpOut 650ms var(--ease) forwards; }
+    .bar-right-slide.slide-up-in  { animation: rightAttachedUpIn  650ms var(--ease) forwards; }
     @keyframes rightAttachedUpOut { 0% { transform: translate3d(0,0,0); } 100% { transform: translate3d(0,-100%,0); } }
     @keyframes rightAttachedUpIn  { 0% { transform: translate3d(0,100%,0); } 100% { transform: translate3d(0,0,0); } }
 
@@ -233,7 +247,9 @@
       <div class="stage-stack">
         <div id="one-tier-stage" class="one-tier-stage" data-band="blue" data-mode="normal" data-eq-sub="eew">
           <div id="eq-ribbon" class="eq-ribbon mode-eew is-visible">
-            <div class="eq-ribbon-badge"><span id="eq-ribbon-badge-text">緊急地震速報</span></div>
+            <div id="eq-ribbon-badge-wrap" class="eq-ribbon-badge-wrap">
+              <div class="eq-ribbon-badge"><span id="eq-ribbon-badge-text">緊急地震速報</span></div>
+            </div>
             <div id="eq-ribbon-msg" class="eq-ribbon-msg tone-red"><span id="eq-ribbon-msg-text">校内放送の指示に従ってください</span></div>
           </div>
 
@@ -299,6 +315,7 @@
     (() => {
       const STORAGE_KEY = "l36_wn_ticker_config_v1";
       const BC_NAME = "l36_wn_ticker_sync_v1";
+      const EQ_BC_NAME = "sendai_ticker_sync";
       const EMBLEM_URLS = {
         white: "https://i.postimg.cc/FHBzcv8X/Yg-Y6FNRVa4Zpgv-S1795942468-1795942528-2.png",
         black: "https://i.postimg.cc/0yBjmvFq/Yg-Y6FNRVa4Zpgv-S1795942468-1795942528.png"
@@ -306,20 +323,12 @@
       const ALL_INTENSITIES = ["震度7","震度6強","震度6弱","震度5強","震度5弱","震度4","震度3","震度2","震度1"];
 
       const DEFAULT_CONFIG = {
-        mode: "normal",
-        bandMode: "auto",
-        emblemMode: "band",
-        docked: false,
+        mode: "normal", bandMode: "auto", emblemMode: "band", docked: false,
         breaking: { title: "ニュース速報", content: "【速報】校内連絡・最新情報をお知らせします。" },
         quake: {
-          subMode: "eew",
-          scale: "5弱",
-          mag: "6.1",
-          epi: "宮城県沖",
-          time: "21:44頃",
-          tsunami: "",
-          seiwa: "聖和では揺れは観測していません。",
-          phrases: ["机の下に身を隠してください", "校内放送の指示に従ってください"],
+          subMode: "eew", scale: "5弱", mag: "6.1", epi: "宮城県沖", time: "21:44頃",
+          tsunami: "", seiwa: "聖和では揺れは観測していません。",
+          phrases: ["机の下に身を隠してください", "校内放送の指示に従ってください", "教職員の指示に従ってください"],
           phraseVisible: true,
           intensities: { "震度5弱": "【宮城県】仙台市若林区" }
         },
@@ -355,7 +364,7 @@
       let items = DEFAULT_CONFIG.items.slice();
       let idx = 0, scrollX = 0, lastMs = 0, phraseIdx = 0;
       let isTitleAnim = false, isRightAnim = false, isModeAnim = false;
-      // 右枠の時計/校章位相はモード変更で絶対にリセットしない
+      // 右枠の時計・校章位相はモード切替でリセットしない
       let rightShowEmblem = false;
       let curTitleText = "きょうの時間割";
       let lastSig = "";
@@ -365,7 +374,6 @@
       const normKey = (s) => String(s ?? "").trim().toLowerCase().replace(/\.(png|jpe?g|webp|gif|svg)$/i,"").replace(/[・\s ]+/g,"");
       const getSlotKey = (now = new Date()) => `(${DOW[now.getDay()]})${now.getHours() >= 12 ? "12:00～23:59" : "00:00～11:59"}`;
 
-      // 色は基本「通常モード」基準、色ボタン（blue/yellow/red）が押されたら最優先
       function effectiveBand() {
         return cfg.bandMode === "auto" ? autoNormalBand : cfg.bandMode;
       }
@@ -494,35 +502,51 @@
         return (slotRows.length ? slotRows : cfg.items || []).filter((r) => r.title && r.content);
       }
 
-      function syncEqRibbon() {
+      function playBadgeSlideAndBlink() {
+        const wrap = document.getElementById("eq-ribbon-badge-wrap");
+        const txt = document.getElementById("eq-ribbon-badge-text");
+        if (!wrap || !txt) return;
+        txt.classList.remove("eq-blink");
+        wrap.classList.remove("badge-slide-in");
+        void wrap.offsetWidth;
+        wrap.classList.add("badge-slide-in");
+        setTimeout(() => { txt.classList.add("eq-blink"); }, 460);
+      }
+
+      function syncEqRibbon(animateBadge = false) {
         const isEq = cfg.mode === "earthquake";
         const q = cfg.quake || {};
-        ribbonEl.classList.toggle("is-visible", isEq && (q.phraseVisible !== false));
-        ribbonEl.classList.toggle("mode-eew", (q.subMode || "eew") === "eew");
-        ribbonEl.classList.toggle("mode-info", q.subMode === "info");
+        const sub = q.subMode || "eew";
+        ribbonEl.classList.toggle("mode-eew", sub === "eew");
+        ribbonEl.classList.toggle("mode-info", sub === "info");
 
         const badge = document.getElementById("eq-ribbon-badge-text");
         const msgBox = document.getElementById("eq-ribbon-msg");
         const msgText = document.getElementById("eq-ribbon-msg-text");
 
-        if (q.subMode === "info") {
+        if (sub === "info") {
           badge.textContent = "地震情報";
           const t = (q.tsunami || "").trim();
           msgText.textContent = t;
           ribbonEl.classList.toggle("is-visible", isEq && Boolean(t));
-          msgBox.className = "eq-ribbon-msg " + (/大津波警報/.test(t) ? "tone-red" : /津波警報/.test(t) ? "tone-red" : /津波注意報/.test(t) ? "tone-yellow" : "tone-blue");
+          const cls = /大津波警報/.test(t) ? "tsunami-major" : /津波警報/.test(t) ? "tsunami-warning" : /津波注意報/.test(t) ? "tsunami-advisory" : "tsunami-none";
+          msgBox.className = `eq-ribbon-msg ${cls}`;
         } else {
           badge.textContent = "緊急地震速報";
+          ribbonEl.classList.toggle("is-visible", isEq && (q.phraseVisible !== false));
           const phrases = Array.isArray(q.phrases) && q.phrases.length ? q.phrases : ["机の下に身を隠してください"];
           const p = phrases[phraseIdx % phrases.length];
           msgText.textContent = p;
-          msgBox.className = "eq-ribbon-msg " + (/机の下|頭部/.test(p) ? "tone-red" : /校内放送/.test(p) ? "tone-yellow" : "tone-blue");
+          const tone = /机の下|頭部/.test(p) ? "tone-red" : /校内放送/.test(p) ? "tone-amber" : "tone-blue";
+          msgBox.className = `eq-ribbon-msg ${tone}`;
         }
 
         document.getElementById("eq-val-scale").textContent = q.scale || "5弱";
         document.getElementById("eq-val-mag").textContent = q.mag || "6.1";
         document.getElementById("eq-val-epi").textContent = q.epi || "宮城県沖";
         document.getElementById("eq-val-time").textContent = q.time || "21:44頃";
+
+        if (isEq && animateBadge) playBadgeSlideAndBlink();
       }
 
       function spawn(i, reset = true) {
@@ -539,25 +563,34 @@
       }
 
       function animateModeSlideDown(applyFn) {
-        if (isModeAnim || !stageEl) { applyFn(); return; }
+        if (!stageEl || isModeAnim) { applyFn(); return; }
         isModeAnim = true;
-        stageEl.classList.remove("slide-down-in","slide-down-out");
-        stageEl.classList.add("slide-down-out");
+        stageEl.classList.remove("mode-slide-in", "mode-slide-out");
+        void stageEl.offsetWidth;
+        stageEl.classList.add("mode-slide-out");
         setTimeout(() => {
           applyFn();
-          stageEl.classList.remove("slide-down-out");
+          stageEl.classList.remove("mode-slide-out");
           void stageEl.offsetWidth;
-          stageEl.classList.add("slide-down-in");
+          stageEl.classList.add("mode-slide-in");
           setTimeout(() => {
-            stageEl.classList.remove("slide-down-in");
+            stageEl.classList.remove("mode-slide-in");
             isModeAnim = false;
-          }, 520);
+          }, 480);
         }, 420);
       }
 
-      function applyConfig(raw, { animateMode = false } = {}) {
-        const next = { ...DEFAULT_CONFIG, ...(raw || {}), breaking: { ...DEFAULT_CONFIG.breaking, ...(raw?.breaking || {}) }, quake: { ...DEFAULT_CONFIG.quake, ...(raw?.quake || {}) } };
-        const sig = JSON.stringify(next);
+      function applyConfig(raw, { animateMode = false, eqCommit = false } = {}) {
+        const prevQuake = cfg.quake;
+        const next = {
+          ...DEFAULT_CONFIG,
+          ...(raw || {}),
+          breaking: { ...DEFAULT_CONFIG.breaking, ...(raw?.breaking || {}) },
+          quake: eqCommit
+            ? { ...DEFAULT_CONFIG.quake, ...(raw?.quake || {}) }
+            : prevQuake
+        };
+        const sig = JSON.stringify({ ...next, quake: eqCommit ? next.quake : prevQuake });
         const modeChanged = next.mode !== cfg.mode;
         cfg = next;
 
@@ -579,21 +612,21 @@
           controlsEl?.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === cfg.mode));
           controlsEl?.querySelectorAll("[data-band-mode]").forEach((b) => b.classList.toggle("active", b.dataset.bandMode === cfg.bandMode));
           controlsEl?.querySelectorAll("[data-emblem-mode]").forEach((b) => b.classList.toggle("active", b.dataset.emblemMode === cfg.emblemMode));
-          syncEqRibbon();
+          syncEqRibbon(eqCommit || modeChanged);
           renderRight(rightCurEl, rightShowEmblem);
-          if (sig !== lastSig || modeChanged) {
+          if (sig !== lastSig || modeChanged || eqCommit) {
             lastSig = sig;
             spawn(0, true);
           }
         };
 
-        if (animateMode && modeChanged) animateModeSlideDown(applyDom);
+        if (animateMode && (modeChanged || eqCommit)) animateModeSlideDown(applyDom);
         else applyDom();
       }
 
-      function saveAndBroadcast(next) {
+      function saveAndBroadcast(next, eqCommit = false) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
-        try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage({ type: "config", config: next, ts: Date.now() }); bc.close(); } catch {}
+        try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage({ type: "config", config: next, eqCommit, ts: Date.now() }); bc.close(); } catch {}
       }
 
       function loadStorage() {
@@ -614,7 +647,13 @@
 
       controlsEl?.addEventListener("click", (ev) => {
         const mb = ev.target.closest("[data-mode]");
-        if (mb) { const n = { ...cfg, mode: mb.dataset.mode }; applyConfig(n, { animateMode: true }); saveAndBroadcast(n); return; }
+        if (mb) {
+          const isEq = mb.dataset.mode === "earthquake";
+          const n = { ...cfg, mode: mb.dataset.mode };
+          applyConfig(n, { animateMode: true, eqCommit: isEq });
+          saveAndBroadcast(n, isEq);
+          return;
+        }
         const bb = ev.target.closest("[data-band-mode]");
         if (bb) { const n = { ...cfg, bandMode: bb.dataset.bandMode }; applyConfig(n); saveAndBroadcast(n); return; }
         const eb = ev.target.closest("[data-emblem-mode]");
@@ -625,12 +664,24 @@
 
       try {
         const bc = new BroadcastChannel(BC_NAME);
-        bc.onmessage = (ev) => { if (ev?.data?.type === "config" && ev.data.config) applyConfig(ev.data.config, { animateMode: true }); };
+        bc.onmessage = (ev) => {
+          if (ev?.data?.type === "config" && ev.data.config) {
+            applyConfig(ev.data.config, { animateMode: true, eqCommit: Boolean(ev.data.eqCommit) });
+          }
+        };
       } catch {}
-      window.addEventListener("storage", (ev) => { if (ev.key === STORAGE_KEY) applyConfig(loadStorage(), { animateMode: true }); });
+      try {
+        const eqBc = new BroadcastChannel(EQ_BC_NAME);
+        eqBc.onmessage = (ev) => {
+          if (ev?.data?.type === "QUAKE_UPDATE" && ev.data.config) {
+            applyConfig(ev.data.config, { animateMode: true, eqCommit: true });
+          }
+        };
+      } catch {}
+      window.addEventListener("storage", (ev) => { if (ev.key === STORAGE_KEY) applyConfig(loadStorage(), { animateMode: true, eqCommit: true }); });
       window.addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "h") document.body.classList.toggle("is-ui-hidden"); });
 
-      applyConfig(loadStorage());
+      applyConfig(loadStorage(), { eqCommit: true });
       renderRight(rightCurEl, false);
       fitTitle(titleCurEl);
       spawn(0, true);
@@ -638,7 +689,7 @@
 
       setInterval(() => { if (!rightShowEmblem) { const l = document.getElementById("pill-clock-label"); if (l) l.textContent = clockText(); } }, 500);
       setInterval(switchRight, 8000);
-      setInterval(() => { phraseIdx++; if (cfg.mode === "earthquake" && cfg.quake?.subMode !== "info") syncEqRibbon(); }, 3500);
+      setInterval(() => { phraseIdx++; if (cfg.mode === "earthquake" && cfg.quake?.subMode !== "info") syncEqRibbon(false); }, 3500);
     })();
   </script>
 </body>
