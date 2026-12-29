@@ -1,263 +1,356 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>震度分布図 単体検証 (Earthquick)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>リアルタイム地震・震度モニター（強震モニタ＋P2P）</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    html, body, #map {
-      margin: 0; width: 100%; height: 100%;
-      background: #0b5fa5; overflow: hidden;
-      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    :root {
+      --bg: #0b1120;
+      --panel: rgba(15, 23, 42, 0.88);
+      --border: rgba(148, 163, 184, 0.25);
+      --text: #f8fafc;
+      --muted: #94a3b8;
     }
-    .hud-top {
-      position: fixed; top: 14px; left: 14px; right: 14px;
-      display: flex; justify-content: space-between; align-items: center;
-      background: rgba(15, 23, 42, 0.9); color: #fff; padding: 10px 16px;
-      border-left: 7px solid #ef4444; border-radius: 4px; z-index: 1000;
-      box-sizing: border-box;
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+      overflow: hidden;
     }
-    .hud-title { font-size: 19px; font-weight: 700; }
-    .hud-meta { font-size: 12px; opacity: 0.92; margin-top: 2px; }
-    .max-int { font-size: 26px; font-weight: 800; color: #fca5a5; white-space: nowrap; }
-    .hud-legend {
-      position: fixed; left: 14px; bottom: 14px;
-      background: rgba(15, 23, 42, 0.9); color: #fff; padding: 8px 12px;
-      border-radius: 4px; font-size: 12px; display: flex; gap: 5px; z-index: 1000;
+    #map { width: 100%; height: 100%; background: #0f172a; }
+
+    /* 左上コントロールパネル */
+    .hud-panel {
+      position: fixed; top: 14px; left: 14px; z-index: 1000;
+      width: 320px; max-width: calc(100vw - 28px);
+      background: var(--panel);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
-    .chip { padding: 2px 7px; border-radius: 999px; font-weight: 800; border: 1px solid rgba(255,255,255,.7); }
-    .controls {
-      position: fixed; right: 14px; bottom: 14px; z-index: 1000;
-      display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 68vw;
+    .hud-title {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+      color: #e2e8f0; margin-bottom: 8px;
     }
-    .controls.hidden { display: none; }
-    button {
-      padding: 6px 10px; border: 0; border-radius: 4px;
-      background: #1e293b; color: #fff; font-weight: 700; cursor: pointer; font-size: 12px;
+    .live-dot {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; color: #4ade80; font-weight: 700;
     }
-    button:hover { background: #334155; }
-    .epic-x-wrap {
-      width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+    .live-dot::before {
+      content: ""; width: 8px; height: 8px; border-radius: 50%;
+      background: #22c55e; box-shadow: 0 0 8px #22c55e;
+      animation: pulse 1.6s infinite;
     }
-    .epic-x {
-      color: #ef4444; font-size: 38px; font-weight: 900; line-height: 1;
-      text-shadow: 0 0 6px #fff, 0 0 14px rgba(0,0,0,.75);
-      animation: pulseX 1.2s ease-in-out infinite;
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
     }
-    @keyframes pulseX {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.16); }
+
+    .eq-card {
+      background: rgba(30, 41, 59, 0.85);
+      border-radius: 8px; padding: 10px;
+      border-left: 5px solid #64748b;
+      margin-bottom: 10px;
     }
-    .q-dot {
-      width: 24px; height: 24px; border-radius: 50%;
-      border: 1.5px solid rgba(255,255,255,0.95);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.6);
+    .eq-top {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .eq-max-badge {
+      min-width: 48px; height: 48px; border-radius: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-weight: 900; line-height: 1; border: 2px solid #fff;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+    }
+    .eq-max-badge span.lbl { font-size: 9px; font-weight: 700; opacity: 0.9; margin-bottom: 2px; }
+    .eq-max-badge span.val { font-size: 20px; }
+    .eq-meta { flex: 1; min-width: 0; }
+    .eq-place { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .eq-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .eq-time { font-size: 11px; color: #cbd5e1; margin-top: 6px; border-top: 1px solid var(--border); padding-top: 5px; }
+
+    .controls { display: grid; gap: 6px; font-size: 12px; }
+    .ctrl-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .ctrl-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .btn {
+      background: #2563eb; color: #fff; border: none; border-radius: 6px;
+      padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .btn:hover { background: #1d4ed8; }
+    .status-line {
+      margin-top: 8px; font-size: 11px; color: var(--muted);
+      display: flex; justify-content: space-between;
+    }
+
+    /* ウェザーニュース風 震度バッジ */
+    .shindo-badge {
       display: flex; align-items: center; justify-content: center;
-      font-size: 12px; font-weight: 900; box-sizing: border-box;
+      min-width: 30px; height: 30px; padding: 0 5px;
+      border-radius: 999px;
+      font-weight: 900; font-size: 14px; line-height: 1;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
     }
-    .verify-pin {
-      background: rgba(15, 23, 42, 0.92); color: #fde047;
-      border: 1px solid #fde047; border-radius: 3px;
-      padding: 1px 5px; font-size: 10px; font-weight: 700; white-space: nowrap;
-      transform: translate(-50%, -100%);
+    .scale-10 { background: #475569; color: #f8fafc; }
+    .scale-20 { background: #0284c7; color: #ffffff; }
+    .scale-30 { background: #16a34a; color: #ffffff; }
+    .scale-40 { background: #eab308; color: #111827; }
+    .scale-45 { background: #f97316; color: #ffffff; }
+    .scale-50 { background: #ea580c; color: #ffffff; }
+    .scale-55 { background: #ef4444; color: #ffffff; }
+    .scale-60 { background: #991b1b; color: #ffffff; }
+    .scale-70 { background: #7e22ce; color: #ffffff; }
+
+    /* 震央マーカー */
+    .hypo-mark {
+      font-size: 26px; font-weight: 900; color: #ff2e2e;
+      text-shadow: 0 0 4px #fff, 0 0 10px #000;
+      transform: translate(-50%, -50%);
+      line-height: 1;
     }
   </style>
 </head>
 <body>
   <div id="map"></div>
 
-  <div class="hud-top">
-    <div>
-      <div class="hud-title" id="title">地震情報（単体検証）</div>
-      <div class="hud-meta" id="meta">震源：--- / M--.- / 深さ --km | クリック座標: ---</div>
+  <div class="hud-panel">
+    <div class="hud-title">
+      <span>地震・強震リアルタイムモニター</span>
+      <span class="live-dot" id="liveIndicator">LIVE</span>
     </div>
-    <div class="max-int" id="maxInt">最大震度 -</div>
-  </div>
 
-  <div class="hud-legend">
-    <span class="chip" style="background:#5c6bc0;color:#fff;">1</span>
-    <span class="chip" style="background:#4dd0e1;color:#0f172a;">2</span>
-    <span class="chip" style="background:#7cb342;color:#fff;">3</span>
-    <span class="chip" style="background:#fdd835;color:#0f172a;">4</span>
-    <span class="chip" style="background:#fb8c00;color:#fff;">5弱</span>
-    <span class="chip" style="background:#e53935;color:#fff;">5強</span>
-    <span class="chip" style="background:#b71c1c;color:#fff;">6弱</span>
-    <span class="chip" style="background:#880e4f;color:#fff;">6強</span>
-    <span class="chip" style="background:#4a148c;color:#fff;">7</span>
-  </div>
+    <div class="eq-card" id="eqCard">
+      <div class="eq-top">
+        <div class="eq-max-badge scale-10" id="eqMaxBadge">
+          <span class="lbl">最大</span>
+          <span class="val">-</span>
+        </div>
+        <div class="eq-meta">
+          <div class="eq-place" id="eqPlace">P2P地震情報 取得中...</div>
+          <div class="eq-sub" id="eqSub">M - / 深さ -</div>
+        </div>
+      </div>
+      <div class="eq-time" id="eqTime">発生時刻: --/-- --:--:--</div>
+    </div>
 
-  <div class="controls" id="controls">
-    <button type="button" onclick="runCase('kanto')">検証1: 関東（東京駅基準）</button>
-    <button type="button" onclick="runCase('tohoku')">検証2: 宮城沖（仙台駅基準）</button>
-    <button type="button" onclick="toggleVerifyPins()">基準ピン切替</button>
-    <button type="button" onclick="loadLive()">P2P最新取得</button>
+    <div class="controls">
+      <div class="ctrl-row">
+        <label><input type="checkbox" id="toggleKmoni" checked /> 強震モニタ（リアルタイム震度）</label>
+        <input type="range" id="kmoniOpacity" min="0.1" max="1" step="0.1" value="0.8" style="width:70px;" />
+      </div>
+      <div class="ctrl-row">
+        <label><input type="checkbox" id="toggleP2p" checked /> P2P 震度バッジ表示</label>
+        <button class="btn" id="refreshBtn">今すぐ更新</button>
+      </div>
+    </div>
+
+    <div class="status-line">
+      <span id="kmoniTime">強震: 同期中</span>
+      <span id="p2pCount">観測点: 0</span>
+    </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const SCALE = {
-      10: { label: '1',  bg: '#5c6bc0', fg: '#fff', z: 100 },
-      20: { label: '2',  bg: '#4dd0e1', fg: '#0f172a', z: 200 },
-      30: { label: '3',  bg: '#7cb342', fg: '#fff', z: 300 },
-      40: { label: '4',  bg: '#fdd835', fg: '#0f172a', z: 400 },
-      45: { label: '5弱', bg: '#fb8c00', fg: '#fff', z: 500 },
-      50: { label: '5強', bg: '#e53935', fg: '#fff', z: 600 },
-      55: { label: '6弱', bg: '#b71c1c', fg: '#fff', z: 700 },
-      60: { label: '6強', bg: '#880e4f', fg: '#fff', z: 800 },
-      70: { label: '7',  bg: '#4a148c', fg: '#fff', z: 900 }
-    };
-
-    const LANDMARKS = [
-      { name: '東京駅', lat: 35.681236, lon: 139.767125 },
-      { name: '横浜駅', lat: 35.465786, lon: 139.622313 },
-      { name: '仙台駅', lat: 38.260136, lon: 140.882438 },
-      { name: '福島駅', lat: 37.754275, lon: 140.459650 }
-    ];
-
-    if (new URLSearchParams(location.search).get('debug') === '0') {
-      document.getElementById('controls').classList.add('hidden');
-    }
-
-    const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([35.68, 139.76], 8);
-    L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
-      maxZoom: 14,
-      opacity: 0.95
-    }).addTo(map);
-
-    const dotsLayer = L.layerGroup().addTo(map);
-    const verifyLayer = L.layerGroup().addTo(map);
-    let showVerifyPins = true;
-    let epicMarker = null;
-    let lastClickText = '---';
-
-    function renderVerifyPins() {
-      verifyLayer.clearLayers();
-      if (!showVerifyPins) return;
-      for (const lm of LANDMARKS) {
-        const icon = L.divIcon({
-          className: '',
-          html: `<div class="verify-pin">▼ ${lm.name}</div>`,
-          iconSize: [0, 0],
-          iconAnchor: [0, 0]
-        });
-        L.marker([lm.lat, lm.lon], { icon, zIndexOffset: 3000 }).addTo(verifyLayer);
-      }
-    }
-
-    function toggleVerifyPins() {
-      showVerifyPins = !showVerifyPins;
-      renderVerifyPins();
-    }
-
-    function drawPoints(points) {
-      dotsLayer.clearLayers();
-      const sorted = [...points].sort((a, b) => (SCALE[a.scale]?.z ?? 0) - (SCALE[b.scale]?.z ?? 0));
-      for (const p of sorted) {
-        const st = SCALE[p.scale];
-        if (!st) continue;
-        const icon = L.divIcon({
-          className: '',
-          html: `<div class="q-dot" style="background:${st.bg};color:${st.fg};">${st.label}</div>`,
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
-        });
-        L.marker([p.lat, p.lon], { icon, zIndexOffset: st.z })
-          .bindTooltip(`${p.name || '点'} (震度${st.label})`)
-          .addTo(dotsLayer);
-      }
-    }
-
-    function updateMeta(baseText) {
-      document.getElementById('meta').textContent = `${baseText} | クリック座標: ${lastClickText}`;
-    }
-
-    function renderQuake(data) {
-      const maxSt = SCALE[data.maxScale];
-      const maxLabel = maxSt ? maxSt.label : '-';
-      document.getElementById('title').textContent = `地震情報（${data.time}）`;
-      updateMeta(`震源：${data.hypocenter} / M${data.mag} / 深さ ${data.depth}`);
-      document.getElementById('maxInt').textContent = `最大震度 ${maxLabel}`;
-
-      if (epicMarker) map.removeLayer(epicMarker);
-      const xIcon = L.divIcon({
-        className: '',
-        html: '<div class="epic-x-wrap"><div class="epic-x">×</div></div>',
-        iconSize: [40, 40],
-        iconAnchor: [20, 20]
-      });
-      epicMarker = L.marker([data.lat, data.lon], { icon: xIcon, zIndexOffset: 2500 }).addTo(map);
-
-      drawPoints(data.points || []);
-      map.setView([data.lat, data.lon], data.zoom ?? 8);
-    }
-
-    function runCase(kind) {
-      if (kind === 'tohoku') {
-        renderQuake({
-          time: '検証2（宮城沖）',
-          hypocenter: '宮城県沖',
-          mag: '6.2',
-          depth: '50km',
-          lat: 38.30,
-          lon: 141.80,
-          maxScale: 50,
-          zoom: 8,
-          points: [
-            { name: '仙台駅直上', lat: 38.260136, lon: 140.882438, scale: 50 },
-            { name: '福島駅直上', lat: 37.754275, lon: 140.459650, scale: 40 }
-          ]
-        });
-        return;
-      }
-      renderQuake({
-        time: '検証1（東京湾付近）',
-        hypocenter: '東京湾',
-        mag: '4.8',
-        depth: '70km',
-        lat: 35.42,
-        lon: 139.70,
-        maxScale: 30,
-        zoom: 8,
-        points: [
-          { name: '東京駅直上', lat: 35.681236, lon: 139.767125, scale: 30 },
-          { name: '横浜駅直上', lat: 35.465786, lon: 139.622313, scale: 20 }
-        ]
-      });
-    }
-
-    async function loadLive() {
-      try {
-        const res = await fetch('https://api.p2pquake.net/v2/history?codes=551&limit=1');
-        const list = await res.json();
-        const q = list[0];
-        if (!q || !q.earthquake) return;
-        const eq = q.earthquake;
-        renderQuake({
-          time: eq.time || '不明',
-          hypocenter: eq.hypocenter?.name || '調査中',
-          mag: eq.hypocenter?.magnitude ?? '-',
-          depth: eq.hypocenter?.depth != null ? `${eq.hypocenter.depth}km` : '調査中',
-          lat: eq.hypocenter?.latitude ?? 35.68,
-          lon: eq.hypocenter?.longitude ?? 139.76,
-          maxScale: eq.maxScale,
-          zoom: 8,
-          points: []
-        });
-      } catch (e) {
-        console.error(e);
-        updateMeta('P2P API取得エラー');
-      }
-    }
-
-    map.on('click', (e) => {
-      lastClickText = `${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`;
-      const current = document.getElementById('meta').textContent.split(' | クリック座標:')[0];
-      updateMeta(current);
+    // =========================================================================
+    // 1. 地図初期化（暗めのベースマップ）
+    // =========================================================================
+    const map = L.map("map", {
+      center: [37.5, 139.0],
+      zoom: 6,
+      zoomControl: false
     });
 
-    renderVerifyPins();
-    runCase('kanto');
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      attribution: "&copy; OpenStreetMap &copy; CARTO",
+      maxZoom: 14
+    }).addTo(map);
+
+    // 強震モニタ日本全国画像の表示範囲（緯度経度バウンディングボックス）
+    const KMONI_BOUNDS = [[20.0, 122.0], [47.0, 150.0]];
+    const kmoniLayer = L.imageOverlay("", KMONI_BOUNDS, {
+      opacity: 0.8,
+      interactive: false
+    }).addTo(map);
+
+    const p2pLayer = L.layerGroup().addTo(map);
+
+    // =========================================================================
+    // 2. 震度コード変換テーブル（P2P地震情報 API v2 準拠）
+    // =========================================================================
+    const SCALE_MAP = {
+      10: { label: "1",   cls: "scale-10", color: "#475569", rank: 10 },
+      20: { label: "2",   cls: "scale-20", color: "#0284c7", rank: 20 },
+      30: { label: "3",   cls: "scale-30", color: "#16a34a", rank: 30 },
+      40: { label: "4",   cls: "scale-40", color: "#eab308", rank: 40 },
+      45: { label: "5-",  cls: "scale-45", color: "#f97316", rank: 45 },
+      50: { label: "5+",  cls: "scale-50", color: "#ea580c", rank: 50 },
+      55: { label: "6-",  cls: "scale-55", color: "#ef4444", rank: 55 },
+      60: { label: "6+",  cls: "scale-60", color: "#991b1b", rank: 60 },
+      70: { label: "7",   cls: "scale-70", color: "#7e22ce", rank: 70 }
+    };
+
+    // 簡易代表座標マスタ（必要に応じて r0812puboffice_sjis.csv 変換JSONに差し替え可能）
+    const AREA_COORDS = {
+      "北海道": [43.064, 141.347], "青森県": [40.824, 140.740], "岩手県": [39.704, 141.153],
+      "宮城県": [38.269, 140.872], "秋田県": [39.719, 140.102], "山形県": [38.240, 140.363],
+      "福島県": [37.750, 140.468], "茨城県": [36.342, 140.447], "栃木県": [36.566, 139.884],
+      "群馬県": [36.391, 139.060], "埼玉県": [35.857, 139.649], "千葉県": [35.605, 140.123],
+      "東京都": [35.690, 139.692], "神奈川県": [35.448, 139.642], "新潟県": [37.902, 139.024],
+      "富山県": [36.695, 137.211], "石川県": [36.595, 136.626], "福井県": [36.065, 136.222],
+      "山梨県": [35.664, 138.568], "長野県": [36.651, 138.181], "岐阜県": [35.391, 136.722],
+      "静岡県": [34.977, 138.383], "愛知県": [35.180, 136.907], "三重県": [34.730, 136.509],
+      "滋賀県": [35.004, 135.869], "京都府": [35.021, 135.756], "大阪府": [34.686, 135.520],
+      "兵庫県": [34.691, 135.183], "奈良県": [34.685, 135.833], "和歌山県": [34.226, 135.168],
+      "鳥取県": [35.504, 134.238], "島根県": [35.472, 133.051], "岡山県": [34.662, 133.935],
+      "広島県": [34.397, 132.459], "山口県": [34.186, 131.471], "徳島県": [34.066, 134.559],
+      "香川県": [34.340, 134.043], "愛媛県": [33.842, 132.766], "高知県": [33.560, 133.531],
+      "福岡県": [33.606, 130.418], "佐賀県": [33.249, 130.299], "長崎県": [32.745, 129.874],
+      "熊本県": [32.790, 130.742], "大分県": [33.238, 131.613], "宮崎県": [31.911, 131.424],
+      "鹿児島県": [31.560, 130.558], "沖縄県": [26.212, 127.681]
+    };
+
+    // =========================================================================
+    // 3. 強震モニタ リアルタイム更新（1秒〜2秒周期）
+    //    ※ブラウザのCORS制約で取得できない環境ではプロキシ経由またはローカルで実行
+    // =========================================================================
+    const pad2 = (n) => String(n).padStart(2, "0");
+
+    function formatKmoniTime(date) {
+      // 強震モニタは実時刻より数秒遅れて配信されるため 2秒前を参照
+      const d = new Date(date.getTime() - 2000);
+      const y = d.getFullYear();
+      const m = pad2(d.getMonth() + 1);
+      const day = pad2(d.getDate());
+      const h = pad2(d.getHours());
+      const min = pad2(d.getMinutes());
+      const s = pad2(d.getSeconds());
+      return {
+        dir: `${y}${m}${day}`,
+        file: `${y}${m}${day}${h}${min}${s}`,
+        label: `${h}:${min}:${s}`
+      };
+    }
+
+    function updateKmoni() {
+      if (!document.getElementById("toggleKmoni").checked) {
+        kmoniLayer.setUrl("");
+        document.getElementById("kmoniTime").textContent = "強震: OFF";
+        return;
+      }
+      const t = formatKmoniTime(new Date());
+      // 防災科研 強震モニタ リアルタイム震度画像（jma_s）
+      const url = `http://www.kmoni.bosai.go.jp/data/map_img/RealTimeImg/jma_s/${t.dir}/${t.file}.jma_s.gif`;
+      kmoniLayer.setUrl(url);
+      document.getElementById("kmoniTime").textContent = `強震: ${t.label}`;
+    }
+
+    // =========================================================================
+    // 4. P2P地震情報 最新確定情報（codes=551）の取得・反映
+    // =========================================================================
+    async function fetchP2P() {
+      try {
+        const res = await fetch("https://api.p2pquake.net/v2/history?codes=551&limit=1");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const list = await res.json();
+        if (!Array.isArray(list) || list.length === 0) return;
+
+        renderP2P(list[0]);
+      } catch (e) {
+        console.warn("P2P取得エラー:", e);
+        document.getElementById("eqPlace").textContent = "P2P取得エラー";
+      }
+    }
+
+    function renderP2P(data) {
+      const eq = data.earthquake || {};
+      const hypo = eq.hypocenter || {};
+      const maxInfo = SCALE_MAP[eq.maxScale] || { label: "-", cls: "scale-10", color: "#64748b", rank: 0 };
+
+      // 左上パネル更新
+      const badge = document.getElementById("eqMaxBadge");
+      badge.className = `eq-max-badge ${maxInfo.cls}`;
+      badge.innerHTML = `<span class="lbl">最大</span><span class="val">${maxInfo.label}</span>`;
+      document.getElementById("eqCard").style.borderLeftColor = maxInfo.color;
+      document.getElementById("eqPlace").textContent = hypo.name || "情報なし";
+      const mag = hypo.magnitude != null && hypo.magnitude >= 0 ? `M${hypo.magnitude.toFixed(1)}` : "M-";
+      const dep = hypo.depth != null && hypo.depth >= 0 ? `深さ${hypo.depth}km` : "深さ-";
+      document.getElementById("eqSub").textContent = `${mag} / ${dep}`;
+      document.getElementById("eqTime").textContent = `発生時刻: ${eq.time || "--"}`;
+
+      // 地図上のマーカー再描画
+      p2pLayer.clearLayers();
+      if (!document.getElementById("toggleP2p").checked) {
+        document.getElementById("p2pCount").textContent = "観測点: OFF";
+        return;
+      }
+
+      // 震央（×マーク）
+      if (hypo.latitude > 0 && hypo.longitude > 0) {
+        L.marker([hypo.latitude, hypo.longitude], {
+          icon: L.divIcon({ className: "", html: `<div class="hypo-mark">×</div>`, iconSize: [0, 0] }),
+          zIndexOffset: 2000
+        }).addTo(p2pLayer);
+      }
+
+      // 各地の震度（都道府県ごとに最大震度を集約して重なり防止）
+      const points = Array.isArray(data.points) ? data.points : [];
+      const prefMax = new Map();
+
+      for (const p of points) {
+        const pref = p.pref;
+        const scale = p.scale;
+        if (!pref || !SCALE_MAP[scale]) continue;
+        const prev = prefMax.get(pref);
+        if (!prev || scale > prev) {
+          prefMax.set(pref, scale);
+        }
+      }
+
+      for (const [pref, scale] of prefMax.entries()) {
+        const coord = AREA_COORDS[pref];
+        if (!coord) continue;
+        const info = SCALE_MAP[scale];
+        L.marker(coord, {
+          icon: L.divIcon({
+            className: "",
+            html: `<div class="shindo-badge ${info.cls}" title="${pref} 震度${info.label}">${info.label}</div>`,
+            iconSize: [0, 0]
+          }),
+          zIndexOffset: info.rank * 10
+        }).addTo(p2pLayer);
+      }
+
+      document.getElementById("p2pCount").textContent = `観測点: ${points.length}件（${prefMax.size}都道府県）`;
+    }
+
+    // =========================================================================
+    // 5. イベント＆タイマー
+    // =========================================================================
+    document.getElementById("toggleKmoni").addEventListener("change", updateKmoni);
+    document.getElementById("kmoniOpacity").addEventListener("input", (e) => {
+      kmoniLayer.setOpacity(parseFloat(e.target.value));
+    });
+    document.getElementById("toggleP2p").addEventListener("change", fetchP2P);
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      updateKmoni();
+      fetchP2P();
+    });
+
+    // 初回実行＋定期更新
+    updateKmoni();
+    fetchP2P();
+    setInterval(updateKmoni, 1000);   // 強震モニタ: 1秒ごと
+    setInterval(fetchP2P, 15000);     // P2P最新確定情報: 15秒ごと
   </script>
 </body>
 </html>
