@@ -180,271 +180,109 @@
   </div>
 
   <script>
-    (() => {
-      const STORAGE_KEY = "l36_wn_ticker_config_v1";
-      const BC_NAME = "l36_wn_ticker_sync_v1";
+(() => {
+  const STORAGE_KEY = "l36_wn_ticker_config_v1";
+  const BC_NAME = "l36_wn_ticker_sync_v1";
+  const SHEET_BASE =
+    "https://docs.google.com/spreadsheets/d/e/2PACX-1vTJUYJS2auF2NFhZt6lXQMGpbPsbyFjxvV5eZqg4UCbrgidith_9G4DpFBmXCcLDTiLrNUnonGmpQJl/pub";
 
-      const EMBLEM_URLS = {
-        white: "https://i.postimg.cc/FHBzcv8X/Yg-Y6FNRVa4Zpgv-S1795942468-1795942528-2.png",
-        black: "https://i.postimg.cc/0yBjmvFq/Yg-Y6FNRVa4Zpgv-S1795942468-1795942528.png"
-      };
+  const CSV_SOURCES = {
+    data: `${SHEET_BASE}?output=csv`,
+    gid0: `${SHEET_BASE}?gid=0&single=true&output=csv`,
+    input: `${SHEET_BASE}?gid=1506707524&single=true&output=csv`,
+    assets: `${SHEET_BASE}?gid=1764996114&single=true&output=csv`,
+    ref: `${SHEET_BASE}?gid=1929449407&single=true&output=csv`
+  };
 
-      const DEFAULT_CONFIG = {
-        items: [
-          {
-            slot: "",
-            title: "きょうの時間割",
-            content: "【最新見解】ローカル設定モードで稼働中。1〜6校時の連絡はここから即時更新できます。"
-          },
-          {
-            slot: "",
-            title: "気象警報・注意報",
-            content: "仙台市東部：現在、警報・注意報は発表されていません。"
-          },
-          {
-            slot: "",
-            title: "鉄道運行情報",
-            content: "JR仙石線・東北本線：\"平常運転\" にて運行中です。"
-          }
-        ],
-        assets: {
-          "校章・白": EMBLEM_URLS.white,
-          "校章・黒": EMBLEM_URLS.black
-        },
-        warningCandidates: ["大雨警報", "洪水警報", "暴風警報", "波浪警報", "大雪警報", "雷注意報", "強風注意報"]
-      };
+  let bc = null;
+  try {
+    bc = new BroadcastChannel(BC_NAME);
+  } catch {}
 
-      const itemsTbody = document.getElementById("items-tbody");
-      const assetsTbody = document.getElementById("assets-tbody");
-      const warnChipsEl = document.getElementById("warn-chips");
-      const warnInputEl = document.getElementById("warn-input");
-      const statusEl = document.getElementById("status");
+  function parseCsv(csv) {
+    const rows = [];
+    let row = [], cell = "", q = false;
+    for (let i = 0; i < csv.length; i++) {
+      const c = csv[i], n = csv[i + 1];
+      if (q) {
+        if (c === '"' && n === '"') { cell += '"'; i++; }
+        else if (c === '"') q = false;
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { row.push(cell); cell = ""; }
+      else if (c === "\r" && n === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; i++; }
+      else if (c === "\n" || c === "\r") { row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += c;
+    }
+    if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
 
-      let warnList = DEFAULT_CONFIG.warningCandidates.slice();
+  function pushRealtimeConfig(cfg, statusText) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch {}
+    try {
+      bc?.postMessage({ type: "config", config: cfg, ts: Date.now() });
+    } catch {}
+    const statusEl = document.getElementById("status");
+    if (statusEl && statusText) statusEl.textContent = statusText;
+  }
 
-      const escAttr = (v) =>
-        String(v ?? "")
-          .replace(/&/g, "&amp;")
-          .replace(/"/g, "&quot;")
-          .replace(/</g, "&lt;");
+  async function importAllSheetsCsv(collectFn, renderFn) {
+    const bust = (u) => `${u}${u.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+    const [mainRes, inputRes, assetRes, refRes] = await Promise.all([
+      fetch(bust(CSV_SOURCES.data), { cache: "no-store" }),
+      fetch(bust(CSV_SOURCES.input), { cache: "no-store" }).catch(() => null),
+      fetch(bust(CSV_SOURCES.assets), { cache: "no-store" }).catch(() => null),
+      fetch(bust(CSV_SOURCES.ref), { cache: "no-store" }).catch(() => null)
+    ]);
 
-      function normalizeConfig(raw) {
-        const items = Array.isArray(raw?.items)
-          ? raw.items.map((r) => ({
-              slot: String(r?.slot ?? "").trim(),
-              title: String(r?.title ?? "").trim(),
-              content: String(r?.content ?? "").trim()
-            }))
-          : DEFAULT_CONFIG.items.slice();
+    const current = collectFn();
+    const nextItems = [];
 
-        const assetsObj = raw?.assets && typeof raw.assets === "object" ? raw.assets : DEFAULT_CONFIG.assets;
-        const assets = Object.entries(assetsObj).map(([key, url]) => ({
-          key: String(key ?? "").trim(),
-          url: String(url ?? "").trim()
-        }));
-
-        const warningCandidates = Array.isArray(raw?.warningCandidates)
-          ? raw.warningCandidates.map((s) => String(s).trim()).filter(Boolean)
-          : DEFAULT_CONFIG.warningCandidates.slice();
-
-        return { items, assets, warningCandidates };
+    if (mainRes?.ok) {
+      const rows = parseCsv(await mainRes.text()).slice(1);
+      for (const r of rows) {
+        const slot = (r[0] || "").trim();
+        const title = (r[1] || "").trim();
+        const content = (r[2] || "").trim();
+        if (title && content) nextItems.push({ slot, title, content });
       }
+    }
 
-      function loadConfig() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return normalizeConfig(DEFAULT_CONFIG);
-          return normalizeConfig(JSON.parse(raw));
-        } catch {
-          return normalizeConfig(DEFAULT_CONFIG);
-        }
+    const nextAssets = { ...(current.assets || {}) };
+    if (assetRes?.ok) {
+      const rows = parseCsv(await assetRes.text());
+      for (const r of rows) {
+        const key = (r[0] || "").trim();
+        const url = (r[1] || "").trim();
+        if (key && /^https?:\/\//i.test(url)) nextAssets[key] = url;
       }
+    }
 
-      function renderItems(rows) {
-        itemsTbody.innerHTML = rows.map((r) => `
-          <tr>
-            <td><input type="text" class="i-slot" value="${escAttr(r.slot)}" placeholder="(火)12:00～23:59" /></td>
-            <td><input type="text" class="i-title" value="${escAttr(r.title)}" placeholder="例：きょうの時間割" /></td>
-            <td><input type="text" class="i-content" value="${escAttr(r.content)}" placeholder="テロップ本文" /></td>
-            <td class="col-act">
-              <button type="button" class="btn-up">↑</button>
-              <button type="button" class="btn-down">↓</button>
-              <button type="button" class="danger btn-del">削除</button>
-            </td>
-          </tr>
-        `).join("");
+    const warnSet = new Set(current.warningCandidates || []);
+    const extractWarns = (txt) => {
+      const re = /[“"]([^”"]+)[”"]/g;
+      let m;
+      while ((m = re.exec(txt)) !== null) {
+        const cand = m[1].trim();
+        if (/警報|注意報/.test(cand)) warnSet.add(cand);
       }
+    };
+    if (inputRes?.ok) extractWarns(await inputRes.text());
+    if (refRes?.ok) extractWarns(await refRes.text());
 
-      function renderAssets(rows) {
-        assetsTbody.innerHTML = rows.map((r) => `
-          <tr>
-            <td><input type="text" class="a-key" value="${escAttr(r.key)}" placeholder="例：晴れ / 校章・白" /></td>
-            <td><input type="text" class="a-url" value="${escAttr(r.url)}" placeholder="https://..." /></td>
-            <td class="col-act">
-              <button type="button" class="btn-up">↑</button>
-              <button type="button" class="btn-down">↓</button>
-              <button type="button" class="danger btn-del">削除</button>
-            </td>
-          </tr>
-        `).join("");
-      }
+    const merged = {
+      items: nextItems.length ? nextItems : current.items,
+      assets: nextAssets,
+      warningCandidates: [...warnSet]
+    };
 
-      function renderWarnChips() {
-        warnChipsEl.innerHTML = warnList.map((w, idx) => `
-          <span class="chip">
-            <span>${escAttr(w)}</span>
-            <button type="button" data-idx="${idx}" aria-label="削除">×</button>
-          </span>
-        `).join("");
-      }
+    renderFn(merged);
+    pushRealtimeConfig(merged, `CSV一括取込完了（${merged.items.length}件）→ リアルタイム反映済み`);
+  }
 
-      function collectConfig() {
-        const items = [...itemsTbody.querySelectorAll("tr")]
-          .map((tr) => ({
-            slot: (tr.querySelector(".i-slot")?.value || "").trim(),
-            title: (tr.querySelector(".i-title")?.value || "").trim(),
-            content: (tr.querySelector(".i-content")?.value || "").trim()
-          }))
-          .filter((r) => r.title && r.content);
-
-        const assets = {};
-        for (const tr of assetsTbody.querySelectorAll("tr")) {
-          const k = (tr.querySelector(".a-key")?.value || "").trim();
-          const u = (tr.querySelector(".a-url")?.value || "").trim();
-          if (k && /^https?:\/\//i.test(u)) assets[k] = u;
-        }
-
-        return {
-          items,
-          assets,
-          warningCandidates: warnList.slice()
-        };
-      }
-
-      function saveAndBroadcast(cfg, msg) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch {}
-        try {
-          const bc = new BroadcastChannel(BC_NAME);
-          bc.postMessage({ type: "config", config: cfg, ts: Date.now() });
-          bc.close();
-        } catch {}
-        statusEl.textContent = msg;
-      }
-
-      function bindRowActions(tbody) {
-        tbody.addEventListener("click", (e) => {
-          const tr = e.target.closest("tr");
-          if (!tr) return;
-          if (e.target.classList.contains("btn-del")) tr.remove();
-          else if (e.target.classList.contains("btn-up") && tr.previousElementSibling) {
-            tr.parentNode.insertBefore(tr, tr.previousElementSibling);
-          } else if (e.target.classList.contains("btn-down") && tr.nextElementSibling) {
-            tr.parentNode.insertBefore(tr.nextElementSibling, tr);
-          }
-        });
-      }
-
-      bindRowActions(itemsTbody);
-      bindRowActions(assetsTbody);
-
-      document.getElementById("btn-add-item").addEventListener("click", () => {
-        const current = [...itemsTbody.querySelectorAll("tr")].map((tr) => ({
-          slot: tr.querySelector(".i-slot")?.value ?? "",
-          title: tr.querySelector(".i-title")?.value ?? "",
-          content: tr.querySelector(".i-content")?.value ?? ""
-        }));
-        current.push({ slot: "", title: "", content: "" });
-        renderItems(current);
-      });
-
-      document.getElementById("btn-add-asset").addEventListener("click", () => {
-        const current = [...assetsTbody.querySelectorAll("tr")].map((tr) => ({
-          key: tr.querySelector(".a-key")?.value ?? "",
-          url: tr.querySelector(".a-url")?.value ?? ""
-        }));
-        current.push({ key: "", url: "" });
-        renderAssets(current);
-      });
-
-      document.getElementById("btn-add-warn").addEventListener("click", () => {
-        const v = (warnInputEl.value || "").trim();
-        if (!v) return;
-        if (!warnList.includes(v)) warnList.push(v);
-        warnInputEl.value = "";
-        renderWarnChips();
-      });
-
-      warnChipsEl.addEventListener("click", (e) => {
-        const btn = e.target.closest("button[data-idx]");
-        if (!btn) return;
-        const idx = Number(btn.dataset.idx);
-        warnList.splice(idx, 1);
-        renderWarnChips();
-      });
-
-      document.getElementById("btn-save").addEventListener("click", () => {
-        const cfg = collectConfig();
-        saveAndBroadcast(cfg, `${cfg.items.length}件のテロップ・${Object.keys(cfg.assets).length}件のアセットを保存して送信しました。`);
-      });
-
-      document.getElementById("btn-demo").addEventListener("click", () => {
-        const demo = normalizeConfig(DEFAULT_CONFIG);
-        warnList = demo.warningCandidates.slice();
-        renderItems(demo.items);
-        renderAssets(demo.assets);
-        renderWarnChips();
-        saveAndBroadcast(collectConfig(), "デモ設定を保存・送信しました。");
-      });
-
-      document.getElementById("btn-clear-items").addEventListener("click", () => {
-        renderItems([]);
-        saveAndBroadcast(collectConfig(), "テロップ行を空にして送信しました（表示画面はデフォルトへフォールバック）。");
-      });
-
-      document.getElementById("btn-export").addEventListener("click", () => {
-        const cfg = collectConfig();
-        const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "wn-ticker-config.json";
-        a.click();
-        URL.revokeObjectURL(a.href);
-        statusEl.textContent = "JSONを書き出しました。";
-      });
-
-      document.getElementById("file-import").addEventListener("change", async (e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        try {
-          const parsed = normalizeConfig(JSON.parse(await f.text()));
-          warnList = parsed.warningCandidates.slice();
-          renderItems(parsed.items);
-          renderAssets(parsed.assets);
-          renderWarnChips();
-          saveAndBroadcast(collectConfig(), "JSONを読み込んで保存・送信しました。");
-        } catch {
-          statusEl.textContent = "JSONの読み込みに失敗しました。";
-        }
-        e.target.value = "";
-      });
-
-      window.addEventListener("storage", (e) => {
-        if (e.key === STORAGE_KEY) {
-          const cfg = loadConfig();
-          warnList = cfg.warningCandidates.slice();
-          renderItems(cfg.items);
-          renderAssets(cfg.assets);
-          renderWarnChips();
-          statusEl.textContent = "別タブからの変更を反映しました。";
-        }
-      });
-
-      const initial = loadConfig();
-      warnList = initial.warningCandidates.slice();
-      renderItems(initial.items);
-      renderAssets(initial.assets);
-      renderWarnChips();
-    })();
-  </script>
+  window.L36AdminSync = { pushRealtimeConfig, importAllSheetsCsv };
+})();
+</script>
 </body>
 </html>
