@@ -15,69 +15,33 @@
       font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
     }
     .hud-top {
-      position: fixed;
-      top: 16px;
-      left: 16px;
-      right: 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: rgba(15, 23, 42, 0.9);
-      color: #fff;
-      padding: 12px 18px;
-      border-left: 8px solid #ef4444;
-      border-radius: 4px;
-      z-index: 10;
+      position: fixed; top: 16px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(15, 23, 42, 0.92); color: #fff; padding: 12px 18px;
+      border-left: 8px solid #ef4444; border-radius: 4px; z-index: 10;
       box-sizing: border-box;
     }
     .hud-title { font-size: 20px; font-weight: 700; }
     .hud-meta { font-size: 13px; opacity: 0.92; margin-top: 2px; }
     .max-int { font-size: 28px; font-weight: 800; color: #fca5a5; white-space: nowrap; }
     .hud-legend {
-      position: fixed;
-      left: 16px;
-      bottom: 16px;
-      background: rgba(15, 23, 42, 0.9);
-      color: #fff;
-      padding: 10px 14px;
-      border-radius: 4px;
-      font-size: 12px;
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      z-index: 10;
+      position: fixed; left: 16px; bottom: 16px;
+      background: rgba(15, 23, 42, 0.92); color: #fff; padding: 10px 14px;
+      border-radius: 4px; font-size: 12px; display: flex; gap: 6px; z-index: 10;
     }
-    .chip {
-      padding: 2px 7px;
-      border-radius: 3px;
-      color: #111;
-      font-weight: 700;
-    }
+    .chip { padding: 2px 7px; border-radius: 3px; color: #111; font-weight: 700; }
     .controls {
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      z-index: 10;
-      display: flex;
-      gap: 8px;
+      position: fixed; right: 16px; bottom: 16px; z-index: 10; display: flex; gap: 8px;
     }
+    .controls.hidden { display: none; }
     button {
-      padding: 7px 12px;
-      border: 0;
-      border-radius: 4px;
-      background: #1e293b;
-      color: #fff;
-      font-weight: 700;
-      cursor: pointer;
+      padding: 7px 12px; border: 0; border-radius: 4px;
+      background: #1e293b; color: #fff; font-weight: 700; cursor: pointer;
     }
-    button:hover { background: #334155; }
     .epic-marker {
-      color: #ef4444;
-      font-size: 34px;
-      line-height: 1;
+      color: #ef4444; font-size: 34px; line-height: 1;
       text-shadow: 0 0 8px #fff, 0 0 16px #fff;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
+      transform: translate(-50%, -50%); pointer-events: none;
     }
   </style>
 </head>
@@ -104,7 +68,7 @@
     <span class="chip" style="background:#581c87;color:#fff;">7</span>
   </div>
 
-  <div class="controls">
+  <div class="controls" id="controls">
     <button type="button" onclick="loadMock('tohoku')">テスト: 東北震度5強</button>
     <button type="button" onclick="loadMock('reset')">全国俯瞰</button>
     <button type="button" onclick="loadLive()">本番: P2P API取得</button>
@@ -116,6 +80,12 @@
       10: '1', 20: '2', 30: '3', 40: '4',
       45: '5弱', 50: '5強', 55: '6弱', 60: '6強', 70: '7'
     };
+
+    // ?debug=0 でボタンを隠せるようにする
+    const params = new URLSearchParams(location.search);
+    if (params.get('debug') === '0') {
+      document.getElementById('controls').classList.add('hidden');
+    }
 
     const map = new maplibregl.Map({
       container: 'map',
@@ -151,26 +121,14 @@
     function loadMock(mode) {
       if (mode === 'reset') {
         renderQuake({
-          time: '待機中',
-          hypocenter: '---',
-          mag: '--.-',
-          depth: '--km',
-          lat: 37.5,
-          lon: 139.5,
-          maxScale: null,
-          zoom: 4.6
+          time: '待機中', hypocenter: '---', mag: '--.-', depth: '--km',
+          lat: 37.5, lon: 139.5, maxScale: null, zoom: 4.6
         });
         return;
       }
       renderQuake({
-        time: '2026/12/31 23:58',
-        hypocenter: '宮城県沖',
-        mag: '6.4',
-        depth: '50km',
-        lat: 38.3,
-        lon: 141.8,
-        maxScale: 50,
-        zoom: 6.5
+        time: '2026/12/31 23:58', hypocenter: '宮城県沖', mag: '6.4', depth: '50km',
+        lat: 38.3, lon: 141.8, maxScale: 50, zoom: 6.5
       });
     }
 
@@ -193,11 +151,31 @@
         });
       } catch (e) {
         console.error(e);
-        document.getElementById('meta').textContent = 'P2P APIの取得に失敗しました（コンソール確認）';
+        document.getElementById('meta').textContent = 'P2P APIの取得に失敗しました';
       }
     }
 
-    map.on('load', () => {
+    map.on('load', async () => {
+      // 同じフォルダに ./japan.geojson を置くと白地図＋境界線が表示される
+      try {
+        const res = await fetch('./japan.geojson');
+        if (res.ok) {
+          const geojson = await res.json();
+          map.addSource('japan', { type: 'geojson', data: geojson });
+          map.addLayer({
+            id: 'japan-fill',
+            type: 'fill',
+            source: 'japan',
+            paint: { 'fill-color': '#e2e8f0', 'fill-opacity': 0.9 }
+          });
+          map.addLayer({
+            id: 'japan-line',
+            type: 'line',
+            source: 'japan',
+            paint: { 'line-color': '#475569', 'line-width': 1 }
+          });
+        }
+      } catch (_) {}
       loadMock('tohoku');
     });
   </script>
