@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WN風スクロール・旧 - L3-6 INFORMATION</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@600;700;800;900&display=swap');
+
+    :root {
+      --band-blue-top: #2b74e8; --band-blue-mid: #1456c8; --band-blue-bot: #0c3d96;
+      --band-yellow-top: #dce319; --band-yellow-mid: #b4bc00; --band-yellow-bot: #8d9300;
+      --band-red-top: #ea3843; --band-red-mid: #c91e28; --band-red-bot: #961119;
+      --band-bg: linear-gradient(180deg, var(--band-blue-top) 0%, var(--band-blue-mid) 54%, var(--band-blue-bot) 100%);
+      --band-highlight: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -1px 0 rgba(0,0,0,0.22);
+      --band-color: var(--band-blue-mid); --band-fg: #ffffff;
+      --opinion-bg: var(--band-bg); --opinion-fg: var(--band-fg);
+      --canvas-w: 1920px; --canvas-h: 1080px; --ticker-w: 1888px;
+      --right-box-size: 120px; --upper-h: 46px; --lower-h: 74px;
+      --head-title-w: 320px; --left-rail-w: 10px; --l-top-w: var(--head-title-w);
+    }
+    #wni2020-stage[data-band="blue"] { --band-bg: linear-gradient(180deg,var(--band-blue-top) 0%,var(--band-blue-mid) 54%,var(--band-blue-bot) 100%); --band-color:var(--band-blue-mid); --band-fg:#fff; --opinion-bg:var(--band-bg); --opinion-fg:#fff; }
+    #wni2020-stage[data-band="yellow"] { --band-bg: linear-gradient(180deg,var(--band-yellow-top) 0%,var(--band-yellow-mid) 54%,var(--band-yellow-bot) 100%); --band-color:var(--band-yellow-mid); --band-fg:#11161d; --opinion-bg:var(--band-bg); --opinion-fg:#11161d; }
+    #wni2020-stage[data-band="red"] { --band-bg: linear-gradient(180deg,var(--band-red-top) 0%,var(--band-red-mid) 54%,var(--band-red-bot) 100%); --band-color:var(--band-red-mid); --band-fg:#fff; --opinion-bg:var(--band-bg); --opinion-fg:#fff; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#00ff00; font-family:"M PLUS 1","Hiragino Kaku Gothic ProN","Noto Sans JP","Meiryo",sans-serif; }
+    #wni2020-app, #wni2020-chroma { position:fixed; inset:0; background:#00ff00; }
+    #wni2020-chroma { z-index:0; }
+    #wni2020-canvas { position:absolute; left:50%; top:50%; width:var(--canvas-w); height:var(--canvas-h); transform:translate(-50%,-50%) scale(var(--canvas-scale,1)); transform-origin:center center; z-index:10; }
+    #wni2020-app.is-hidden #wni2020-main-clip { opacity:0; pointer-events:none; }
+    #wni2020-stage { position:absolute; left:16px; bottom:24px; width:var(--ticker-w); display:flex; flex-direction:column; gap:10px; }
+    #wni2020-main-clip { display:flex; align-items:stretch; gap:2px; width:100%; height:var(--right-box-size); overflow:visible; transition:opacity 220ms ease; }
+    #wni2020-main { position:relative; width:calc(100% - var(--right-box-size) - 2px); flex:0 0 calc(100% - var(--right-box-size) - 2px); min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; overflow:visible; }
+    #wni2020-main::before { content:""; position:absolute; left:0; top:0; width:100%; height:100%; background:var(--band-bg); box-shadow:var(--band-highlight); z-index:1; pointer-events:none; clip-path:polygon(0% 0%,var(--l-top-w,var(--head-title-w)) 0%,var(--l-top-w,var(--head-title-w)) var(--upper-h),var(--left-rail-w) var(--upper-h),var(--left-rail-w) 100%,0% 100%); transition:clip-path 480ms cubic-bezier(0.22,0.85,0.32,1),background 240ms ease; }
+    #wni2020-upper { position:relative; width:var(--head-title-w); max-width:100%; height:var(--upper-h); flex:0 0 var(--upper-h); color:var(--band-fg,#fff); overflow:hidden; z-index:4; transition:width 480ms cubic-bezier(0.22,0.85,0.32,1),color 240ms ease; }
+    #wni2020-upper.is-expanded { width:100%; }
+    #wni2020-title-stage { position:relative; z-index:2; width:100%; height:100%; overflow:hidden; }
+    #wni2020-title-track { display:flex; align-items:center; height:100%; width:max-content; transform:translate3d(0,0,0); transition:transform 460ms cubic-bezier(0.22,0.85,0.32,1); will-change:transform; }
+    .wni2020-title-cell { width:var(--head-title-w); height:100%; flex:0 0 var(--head-title-w); display:flex; align-items:center; justify-content:center; padding:2px 12px; white-space:nowrap; overflow:hidden; font-size:30px; font-weight:800; color:inherit; }
+    .wni2020-title-cell.is-hidden-fade { opacity:0; }
+    .wni2020-title-label { display:inline-block; white-space:nowrap; }
+    #wni2020-shine-layer { position:absolute; top:-50%; left:-140px; width:110px; height:200%; z-index:6; pointer-events:none; opacity:0; transform:translate3d(0,0,0) rotate(28deg); background:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,0.45) 25%,rgba(255,255,255,0.95) 50%,rgba(255,255,255,0.45) 75%,rgba(255,255,255,0) 100%); }
+    #wni2020-shine-layer.is-shining { opacity:1; animation:wni2020-angle-shine 580ms cubic-bezier(0.2,0.8,0.3,1) forwards; }
+    @keyframes wni2020-angle-shine { 0%{opacity:0.95;transform:translate3d(0,12px,0) rotate(28deg);} 100%{opacity:0;transform:translate3d(560px,-16px,0) rotate(28deg);} }
+    #wni2020-lower { position:relative; z-index:3; width:100%; height:var(--lower-h); flex:0 0 var(--lower-h); display:flex; align-items:stretch; overflow:visible; }
+    #wni2020-left-rail { width:var(--left-rail-w); flex:0 0 var(--left-rail-w); height:100%; }
+    #wni2020-content-viewport { position:relative; width:calc(100% - var(--left-rail-w)); flex:0 0 calc(100% - var(--left-rail-w)); min-width:0; height:100%; overflow:hidden; background:linear-gradient(180deg,#fff 0%,#f8fafc 78%,#eef2f7 100%); }
+    #wni2020-content-track { position:relative; width:100%; height:100%; overflow:hidden; }
+    .wni2020-content-segment { position:absolute; left:0; top:50%; display:inline-flex; align-items:center; gap:8px; white-space:nowrap; color:#11161d; font-size:44px; font-weight:800; transform:translate3d(1920px,-50%,0); will-change:transform; }
+    .scroll-wx-icon { width:52px; height:52px; object-fit:contain; vertical-align:middle; }
+    .temp-hi { color:#d91e2a; font-weight:900; } .temp-lo { color:#1456c8; font-weight:900; }
+    .warn-marker { display:inline-flex; align-items:center; padding:2px 10px; border-radius:6px; font-weight:900; margin:0 2px; }
+    .warn-marker--advisory { background:linear-gradient(180deg,var(--band-yellow-top) 0%,var(--band-yellow-mid) 100%); color:#11161d; }
+    .warn-marker--warning { background:linear-gradient(180deg,var(--band-red-top) 0%,var(--band-red-mid) 100%); color:#fff; }
+    .warn-marker--danger { background:linear-gradient(180deg,#9333ea 0%,#6b21a8 100%); color:#fff; }
+    .warn-marker--special { background:linear-gradient(180deg,#1f2937 0%,#090d16 100%); color:#fff; border:1.5px solid rgba(255,255,255,0.4); }
+    .train-marker { display:inline-flex; align-items:center; padding:2px 10px; border-radius:6px; font-weight:900; margin:0 2px; }
+    .opinion-marker { display:inline-flex; align-items:center; padding:2px 10px; border-radius:6px; font-weight:900; margin-right:6px; background:var(--opinion-bg); color:var(--opinion-fg,#fff); }
+    #wni2020-right-box { width:var(--right-box-size); height:var(--right-box-size); flex:0 0 var(--right-box-size); background:linear-gradient(180deg,#fff 0%,#f1f5f9 100%); color:var(--band-color); display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:3px 2px; overflow:hidden; box-shadow:0 4px 14px rgba(15,23,42,0.18); }
+    .wni2020-emblem-wrap { width:100%; height:70px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+    .wni2020-emblem-wrap img { max-width:100%; max-height:66px; object-fit:contain; display:block; }
+    .wni2020-clock-area, .wni2020-clock-slide-viewport { width:100%; height:42px; overflow:hidden; }
+    .wni2020-clock-slide-track { display:flex; flex-direction:column; width:100%; will-change:transform; }
+    .wni2020-slide-item { display:flex; align-items:center; justify-content:center; width:100%; height:42px; flex:0 0 42px; font-size:32px; font-weight:900; font-variant-numeric:tabular-nums; color:var(--band-color); }
+    .wni2020-slide-item.is-date-mode { font-size:24px; letter-spacing:-0.04em; }
+    #wni2020-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 10px; border-radius:8px; background:rgba(18,22,28,0.92); color:#fff; font-size:12px; width:fit-content; }
+    #wni2020-controls button { background:linear-gradient(180deg,#334155 0%,#0f172a 100%); color:#fff; border:1.5px solid rgba(255,255,255,0.75); border-radius:6px; padding:4px 10px; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer; }
+    #wni2020-controls button[data-band-btn="blue"] { background:linear-gradient(180deg,var(--band-blue-top) 0%,var(--band-blue-mid) 100%); color:#fff; }
+    #wni2020-controls button[data-band-btn="yellow"] { background:linear-gradient(180deg,var(--band-yellow-top) 0%,var(--band-yellow-mid) 100%); color:#11161d; }
+    #wni2020-controls button[data-band-btn="red"] { background:linear-gradient(180deg,var(--band-red-top) 0%,var(--band-red-mid) 100%); color:#fff; }
+    #wni2020-controls button.is-selected, #wni2020-controls button.active { outline:2.5px solid #fff; box-shadow:0 0 0 2px #0f172a; }
+    body.is-ui-hidden #wni2020-controls { display:none; }
+  </style>
+</head>
+<body>
+  <div id="wni2020-app">
+    <div id="wni2020-chroma"></div>
+    <div id="wni2020-canvas">
+      <div id="wni2020-stage" data-band="blue">
+        <div id="wni2020-main-clip">
+          <div id="wni2020-main">
+            <div id="wni2020-upper">
+              <div id="wni2020-title-stage"><div id="wni2020-title-track"></div></div>
+              <div id="wni2020-shine-layer"></div>
+            </div>
+            <div id="wni2020-lower">
+              <div id="wni2020-left-rail"></div>
+              <div id="wni2020-content-viewport"><div id="wni2020-content-track"></div></div>
+            </div>
+          </div>
+          <div id="wni2020-right-box">
+            <div id="wni2020-emblem-slot" class="wni2020-emblem-wrap"></div>
+            <div class="wni2020-clock-area"><div class="wni2020-clock-slide-viewport"><div class="wni2020-clock-slide-track"></div></div></div>
+          </div>
+        </div>
+        <div id="wni2020-controls">
+          <button type="button" id="btn-toggle-visibility">表示切替</button>
+          <button type="button" id="btn-test-expand">展開テスト</button>
+          <button type="button" data-band-btn="auto" class="is-selected">自動</button>
+          <button type="button" data-band-btn="blue">青</button>
+          <button type="button" data-band-btn="yellow">黄</button>
+          <button type="button" data-band-btn="red">赤</button>
+          <a href="../WN-SCROLL-NEW/admin.html" style="color:#93c5fd;font-weight:800;text-decoration:none;margin-left:4px;">新admin</a>
+          <span id="wni2020-status">待機中…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const STORAGE_KEY = 'l36_wn_ticker_config_v1';
+      const BC_NAME = 'l36_wn_ticker_sync_v1';
+      const EQ_BC_NAME = 'sendai_ticker_sync';
+      const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTJUYJS2auF2NFhZt6lXQMGpbPsbyFjxvV5eZqg4UCbrgidith_9G4DpFBmXCcLDTiLrNUnonGmpQJl/pub?gid=0&single=true&output=csv';
+      const INPUT_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTJUYJS2auF2NFhZt6lXQMGpbPsbyFjxvV5eZqg4UCbrgidith_9G4DpFBmXCcLDTiLrNUnonGmpQJl/pub?gid=1506707524&single=true&output=csv';
+      const ASSETS_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTJUYJS2auF2NFhZt6lXQMGpbPsbyFjxvV5eZqg4UCbrgidith_9G4DpFBmXCcLDTiLrNUnonGmpQJl/pub?gid=1764996114&single=true&output=csv';
+      const BAND_COLORS = { blue:'#1456c8', yellow:'#b4bc00', red:'#c91e28' };
+      const EMBLEM_URLS = {
+        blue:'https://i.postimg.cc/3NnGybRN/xiao-zhang-qing.png',
+        yellow:'https://i.postimg.cc/KYt03Myq/xiao-zhang-huang.png',
+        red:'https://i.postimg.cc/wM0Ntbv7/xiao-zhang-chi.png'
+      };
+      const DESIGN_WIDTH = 1920, DESIGN_HEIGHT = 1080, SCROLL_SPEED = 180, EXPAND_TRIGGER_PX = 240;
+
+      const appEl = document.getElementById('wni2020-app');
+      const canvasEl = document.getElementById('wni2020-canvas');
+      const stageEl = document.getElementById('wni2020-stage');
+      const mainEl = document.getElementById('wni2020-main');
+      const upperEl = document.getElementById('wni2020-upper');
+      const shineEl = document.getElementById('wni2020-shine-layer');
+      const titleTrackEl = document.getElementById('wni2020-title-track');
+      const contentViewportEl = document.getElementById('wni2020-content-viewport');
+      const contentTrackEl = document.getElementById('wni2020-content-track');
+      const emblemSlotEl = document.getElementById('wni2020-emblem-slot');
+      const clockViewportEl = document.querySelector('.wni2020-clock-slide-viewport');
+      const clockTrackEl = document.querySelector('.wni2020-clock-slide-track');
+      const statusEl = document.getElementById('wni2020-status');
+
+      let bandMode = 'auto', autoBand = 'blue', emblemMode = 'band';
+      let assetMap = new Map(), weatherNameList = [], trainStatusStyles = new Map();
+      let sheetItems = [], overrideItems = null, currentIndex = 0, clockShowDate = false, isClockSliding = false;
+      let scrollX = 0, lastFrameTime = 0, expandedForCurrentItem = false, titleCycleStartedForCurrentItem = false, isSequenceBusy = false;
+
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const bustUrl = (u) => `${u}${u.includes('?')?'&':'?'}_t=${Date.now()}`;
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g,(m)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+      const normKey = (s) => String(s ?? '').trim().toLowerCase().replace(/\.(png|jpe?g|webp|gif|svg)$/i,'').replace(/[・\s ]+/g,'');
+      const normSlot = (s) => String(s || '').replace(/（/g,'(').replace(/）/g,')').replace(/[~〜]/g,'～').replace(/:/g,'：').replace(/\s+/g,'').trim();
+      const getHeadTitleWidthPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--head-title-w')) || 320;
+      const syncLBandWidth = () => { if (mainEl && upperEl) mainEl.style.setProperty('--l-top-w', `${upperEl.classList.contains('is-expanded')?(mainEl.clientWidth||1766):getHeadTitleWidthPx()}px`); };
+
+      function parseCsv(csv) {
+        const rows=[]; let row=[], cell='', q=false;
+        for (let i=0;i<csv.length;i++){const c=csv[i],n=csv[i+1]; if(q){if(c==='"'&&n==='"'){cell+='"';i++;}else if(c==='"')q=false;else cell+=c;}else if(c==='"')q=true;else if(c===','){row.push(cell);cell='';}else if(c==='\r'&&n==='\n'){row.push(cell);rows.push(row);row=[];cell='';i++;}else if(c==='\n'||c==='\r'){row.push(cell);rows.push(row);row=[];cell='';}else cell+=c;}
+        if(cell!==''||row.length){row.push(cell);rows.push(row);} return rows;
+      }
+
+      function applyBand() {
+        const band = bandMode === 'auto' ? autoBand : bandMode;
+        if (stageEl) stageEl.setAttribute('data-band', band);
+        const tone = emblemMode === 'blue' || emblemMode === 'yellow' || emblemMode === 'red' ? emblemMode : band;
+        const url = assetMap.get(normKey(`校章・${tone==='yellow'?'黄':tone==='red'?'赤':'青'}`)) || EMBLEM_URLS[tone] || EMBLEM_URLS.blue;
+        if (emblemSlotEl) emblemSlotEl.innerHTML = `<img src="${url}" alt="校章" referrerpolicy="no-referrer" />`;
+        document.querySelectorAll('[data-band-btn]').forEach((b) => { const a = b.getAttribute('data-band-btn') === bandMode; b.classList.toggle('is-selected',a); b.classList.toggle('active',a); });
+        syncLBandWidth();
+      }
+
+      function getList() {
+        if (Array.isArray(overrideItems) && overrideItems.length) return overrideItems;
+        return sheetItems.length ? sheetItems : [{ title:'今日の天気', content:'データを待機しています。' }];
+      }
+
+      function buildScrollItemHtml(item) {
+        const title = String(item.title || '');
+        let html = esc(String(item.content || ''));
+        if (/気象警報・注意報/.test(title)) {
+          html = html.replace(/([^\s／/・、,]+特別警報)/g,'<span class="warn-marker warn-marker--special">$1</span>')
+            .replace(/([^\s／/・、,]+危険警報)/g,'<span class="warn-marker warn-marker--danger">$1</span>')
+            .replace(/([^\s／/・、,]+(?<!注意)警報)/g,'<span class="warn-marker warn-marker--warning">$1</span>')
+            .replace(/([^\s／/・、,]+注意報)/g,'<span class="warn-marker warn-marker--advisory">$1</span>');
+        } else if (/見解/.test(title)) {
+          html = html.replace(/【([^】]+)】/g,'<span class="opinion-marker">$1</span>');
+        }
+        return html;
+      }
+
+      function createTitleCell(text) {
+        const cell = document.createElement('div');
+        cell.className = 'wni2020-title-cell';
+        cell.innerHTML = `<span class="wni2020-title-label">${esc(text || '今日の天気')}</span>`;
+        return cell;
+      }
+
+      function setCompactTitle(text) {
+        if (!upperEl || !titleTrackEl) return;
+        upperEl.classList.remove('is-expanded'); syncLBandWidth();
+        titleTrackEl.style.transition = 'none'; titleTrackEl.style.transform = 'translate3d(0,0,0)';
+        titleTrackEl.innerHTML = ''; titleTrackEl.appendChild(createTitleCell(text));
+      }
+
+      function loadContentAtRightEdge(index, resetScroll = true) {
+        if (!contentTrackEl || !contentViewportEl) return;
+        const list = getList();
+        const safeIdx = ((index % list.length) + list.length) % list.length;
+        currentIndex = safeIdx;
+        const item = list[safeIdx];
+        contentTrackEl.innerHTML = '';
+        const seg = document.createElement('span');
+        seg.className = 'wni2020-content-segment';
+        seg.innerHTML = buildScrollItemHtml(item);
+        contentTrackEl.appendChild(seg);
+        if (resetScroll) scrollX = contentViewportEl.clientWidth || 1400;
+        expandedForCurrentItem = false; titleCycleStartedForCurrentItem = false;
+        seg.style.transform = `translate3d(${scrollX}px,-50%,0)`;
+      }
+
+      async function finishTitleShiftAndStartNextContent(curIdx, nextIdx) {
+        if (isSequenceBusy) return;
+        isSequenceBusy = true;
+        try {
+          const list = getList();
+          const safeCur = curIdx % list.length, safeNext = nextIdx % list.length;
+          const curTitle = list[safeCur]?.title || '今日の天気', nextTitle = list[safeNext]?.title || '今日の天気';
+          setCompactTitle(curTitle); await nextFrame();
+          upperEl.classList.add('is-expanded'); syncLBandWidth(); await sleep(480);
+          titleTrackEl.innerHTML = '';
+          [curTitle, nextTitle, nextTitle].forEach((t) => titleTrackEl.appendChild(createTitleCell(t)));
+          titleTrackEl.style.transition = 'transform 460ms cubic-bezier(0.22,0.85,0.32,1)';
+          titleTrackEl.style.transform = `translate3d(${-getHeadTitleWidthPx()}px,0,0)`;
+          await sleep(460);
+          loadContentAtRightEdge(safeNext, true);
+          setCompactTitle(nextTitle); await sleep(480);
+          shineEl.classList.remove('is-shining'); void shineEl.offsetWidth; shineEl.classList.add('is-shining');
+        } finally { isSequenceBusy = false; }
+      }
+
+      function loop(nowMs) {
+        if (!lastFrameTime) lastFrameTime = nowMs;
+        const dt = Math.min(0.25, Math.max(0, (nowMs - lastFrameTime) / 1000)); lastFrameTime = nowMs;
+        const seg = contentTrackEl?.firstElementChild;
+        if (seg && dt > 0 && !isSequenceBusy && !appEl?.classList.contains('is-hidden')) {
+          scrollX -= SCROLL_SPEED * dt;
+          seg.style.transform = `translate3d(${scrollX}px,-50%,0)`;
+          const br = contentViewportEl?.getBoundingClientRect(), sr = seg.getBoundingClientRect();
+          if (br && sr && sr.width > 0) {
+            if (!expandedForCurrentItem && sr.right - br.left <= EXPAND_TRIGGER_PX) { expandedForCurrentItem = true; upperEl?.classList.add('is-expanded'); syncLBandWidth(); }
+            if (!titleCycleStartedForCurrentItem && sr.right <= br.left) { titleCycleStartedForCurrentItem = true; finishTitleShiftAndStartNextContent(currentIndex, currentIndex + 1); }
+          }
+        }
+        requestAnimationFrame(loop);
+      }
+
+      function initClockTrack() {
+        const now = new Date();
+        clockTrackEl.innerHTML = `<span class="wni2020-slide-item">${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}</span>`;
+      }
+      function updateClockAuto(toggle = false) {
+        if (toggle) clockShowDate = !clockShowDate;
+        if (!clockTrackEl || !clockViewportEl || isClockSliding) return;
+        const now = new Date(), w = ['日','月','火','水','木','金','土'];
+        const nextText = clockShowDate ? `${now.getMonth()+1}/${now.getDate()}(${w[now.getDay()]})` : `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        if (clockTrackEl.firstElementChild?.textContent === nextText) return;
+        isClockSliding = true;
+        const h = clockViewportEl.clientHeight || 42;
+        const el = document.createElement('span');
+        el.className = `wni2020-slide-item ${clockShowDate ? 'is-date-mode' : ''}`;
+        el.textContent = nextText;
+        clockTrackEl.appendChild(el);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          clockTrackEl.style.transition = 'transform 460ms cubic-bezier(0.25,0.85,0.35,1)';
+          clockTrackEl.style.transform = `translateY(${-h}px)`;
+          setTimeout(() => { clockTrackEl.style.transition='none'; clockTrackEl.firstElementChild?.remove(); clockTrackEl.style.transform='translateY(0px)'; isClockSliding=false; }, 480);
+        }));
+      }
+
+      function applyNewAdminConfig(cfg, { eqCommit = false } = {}) {
+        if (!cfg) return;
+        let colorChangedOnly = false;
+        if (cfg.bandMode && cfg.bandMode !== bandMode) { bandMode = cfg.bandMode; colorChangedOnly = true; }
+        if (cfg.emblemMode && cfg.emblemMode !== emblemMode) { emblemMode = cfg.emblemMode; colorChangedOnly = true; }
+        if (typeof cfg.docked === 'boolean' && appEl) appEl.classList.toggle('is-hidden', cfg.docked);
+        applyBand();
+
+        if (cfg.mode === 'breaking') {
+          overrideItems = [{ title: cfg.breaking?.title || 'ニュース速報', content: cfg.breaking?.content || '' }];
+          setCompactTitle(overrideItems[0].title); loadContentAtRightEdge(0, true);
+          if (statusEl) statusEl.textContent = '新admin同期：速報モード';
+          return;
+        }
+        if (cfg.mode === 'earthquake' && eqCommit) {
+          const q = cfg.quake || {};
+          const list = [
+            { title: '緊急地震速報', content: `${q.time || ''} ${q.epi || '宮城県沖'} 最大震度${q.scale || '5弱'} M${q.mag || '6.1'}${q.tsunami ? ' ／ ' + q.tsunami : ''}` },
+            { title: '聖和・薬師堂', content: q.seiwa || '聖和では揺れは観測していません。' }
+          ];
+          ['震度7','震度6強','震度6弱','震度5強','震度5弱','震度4','震度3','震度2','震度1'].forEach((k) => {
+            if (q.intensities?.[k]) list.push({ title: k, content: q.intensities[k] });
+          });
+          overrideItems = list;
+          setCompactTitle(list[0].title); loadContentAtRightEdge(0, true);
+          if (statusEl) statusEl.textContent = '新admin同期：地震SCROLL更新反映';
+          return;
+        }
+        if (cfg.mode === 'normal' && overrideItems) {
+          overrideItems = null;
+          const first = getList()[0];
+          setCompactTitle(first.title); loadContentAtRightEdge(0, true);
+        } else if (!colorChangedOnly && statusEl) {
+          statusEl.textContent = `新admin同期（${new Date().toLocaleTimeString('ja-JP')}）`;
+        }
+      }
+
+      async function fetchSheetData() {
+        try {
+          const res = await fetch(bustUrl(SHEET_CSV_URL), { cache:'no-store' });
+          if (!res.ok) return;
+          const rows = parseCsv(await res.text()).slice(1).map((r)=>({timing:(r[0]||'').trim(),title:(r[1]||'').trim(),content:(r[2]||'').trim()})).filter((x)=>x.title||x.content);
+          const warn = rows.find((r)=>r.title==='気象警報・注意報');
+          autoBand = (!warn || /発表されていません/.test(warn.content)) ? 'blue' : /特別警報|警報/.test(warn.content) ? 'red' : 'yellow';
+          applyBand();
+          const now = new Date(), slot = normSlot(`(${['日','月','火','水','木','金','土'][now.getDay()]})${now.getHours()>=12?'12:00～23:59':'00:00～11:59'}`);
+          const matched = rows.filter((r)=>!r.timing||normSlot(r.timing)===slot);
+          sheetItems = (matched.length?matched:rows).filter((x)=>x.title&&x.content);
+          if (!overrideItems && !contentTrackEl.firstElementChild) {
+            setCompactTitle(getList()[0].title); loadContentAtRightEdge(0, true);
+          }
+          if (statusEl && !overrideItems) statusEl.textContent = `CSV同期・${sheetItems.length}件`;
+        } catch {}
+      }
+
+      function broadcastLegacyState() {
+        try {
+          const prev = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          const next = { ...prev, bandMode, emblemMode, docked: Boolean(appEl?.classList.contains('is-hidden')) };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          const bc = new BroadcastChannel(BC_NAME);
+          bc.postMessage({ type:'config', config:next, eqCommit:false, source:'old', ts:Date.now() });
+          bc.close();
+        } catch {}
+      }
+
+      document.getElementById('btn-toggle-visibility')?.addEventListener('click', () => { appEl?.classList.toggle('is-hidden'); broadcastLegacyState(); });
+      document.getElementById('btn-test-expand')?.addEventListener('click', () => finishTitleShiftAndStartNextContent(currentIndex, currentIndex + 1));
+      document.querySelectorAll('[data-band-btn]').forEach((b) => b.addEventListener('click', () => { bandMode = b.getAttribute('data-band-btn') || 'auto'; applyBand(); broadcastLegacyState(); }));
+
+      try {
+        const bc = new BroadcastChannel(BC_NAME);
+        bc.onmessage = (ev) => {
+          if (ev?.data?.source === 'old') return;
+          if (ev?.data?.type === 'config' && ev.data.config) applyNewAdminConfig(ev.data.config, { eqCommit: Boolean(ev.data.eqCommit) });
+        };
+      } catch {}
+      try {
+        const eqBc = new BroadcastChannel(EQ_BC_NAME);
+        eqBc.onmessage = (ev) => { if (ev?.data?.type === 'QUAKE_UPDATE' && ev.data.config) applyNewAdminConfig(ev.data.config, { eqCommit: true }); };
+      } catch {}
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === STORAGE_KEY && ev.newValue) {
+          try { applyNewAdminConfig(JSON.parse(ev.newValue), { eqCommit: true }); } catch {}
+        }
+      });
+      window.addEventListener('resize', () => {
+        const s = Math.min((window.innerWidth||DESIGN_WIDTH)/DESIGN_WIDTH, (window.innerHeight||DESIGN_HEIGHT)/DESIGN_HEIGHT);
+        canvasEl.style.setProperty('--canvas-scale', String(s)); syncLBandWidth();
+      });
+
+      window.dispatchEvent(new Event('resize'));
+      applyBand(); initClockTrack();
+      setCompactTitle('今日の天気'); loadContentAtRightEdge(0, true);
+      requestAnimationFrame(loop);
+      fetchSheetData();
+      try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); if (saved) applyNewAdminConfig(saved, { eqCommit: saved.mode === 'earthquake' }); } catch {}
+      setInterval(fetchSheetData, 60000);
+      setInterval(() => updateClockAuto(true), 5000);
+      setInterval(() => updateClockAuto(false), 15000);
+    })();
+  </script>
+</body>
+</html>
