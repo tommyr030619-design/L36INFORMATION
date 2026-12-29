@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WN風スクロール・新（通常/速報/地震） - L3-6 INFORMATION</title>
+  <title>WN風スクロール・新（通常/速報/地震SCROLL） - L3-6 INFORMATION</title>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@900&family=Zen+Kaku+Gothic+New:wght@900&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@900&family=M+PLUS+1:wght@600;700;800;900&display=swap');
 
     :root {
-      --font-main: "Noto Sans JP", "Hiragino Kaku Gothic StdN", "Yu Gothic UI", "Meiryo UI", sans-serif;
+      --font-main: "Noto Sans JP", "M PLUS 1", "Hiragino Kaku Gothic StdN", "Meiryo UI", sans-serif;
       --chroma-bg: #00b140;
       --pad-x: 20px;
       --pad-bottom: 20px;
@@ -19,24 +19,18 @@
       --overhang-px: 30px;
       --icon-max-h: 48px;
 
-      --title-w: 250px;
+      --title-w: 260px;
       --right-w: 114px;
 
+      --mode-ms: 520ms;
       --title-ms: 650ms;
       --right-ms: 650ms;
       --dock-ms: 850ms;
       --ease: cubic-bezier(0.25, 0.85, 0.25, 1);
 
       --live-size: 13px;
-      --live-x: 0px;
-      --live-y: 0px;
-      --live-opacity: 0.99;
       --clock-size: 24px;
-      --clock-x: 0px;
-      --clock-y: 0px;
       --emblem-size: calc(var(--bar-h) - 12px);
-      --emblem-x: 4px;
-      --emblem-y: 0px;
 
       --band-blue-top: #2b74e8;
       --band-blue-mid: #1456c8;
@@ -54,13 +48,8 @@
       --band-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(0, 0, 0, 0.22);
       --title-fg: #ffffff;
       --right-fg: #ffffff;
-      --opinion-bg: var(--band-bg);
-      --opinion-fg: var(--title-fg);
-
       --body-bg: linear-gradient(180deg, #ffffff 0%, #f8fafc 78%, #eef2f7 100%);
       --body-fg: #11161d;
-      --temp-hi: #d91e2a;
-      --temp-lo: #1456c8;
     }
 
     #one-tier-stage[data-band="yellow"] {
@@ -68,8 +57,6 @@
       --band-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.52), inset 0 -1px 0 rgba(0, 0, 0, 0.18);
       --title-fg: #11161d;
       --right-fg: #11161d;
-      --opinion-bg: var(--band-bg);
-      --opinion-fg: #11161d;
     }
 
     #one-tier-stage[data-band="red"] {
@@ -77,16 +64,6 @@
       --band-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(0, 0, 0, 0.26);
       --title-fg: #ffffff;
       --right-fg: #ffffff;
-      --opinion-bg: var(--band-bg);
-      --opinion-fg: #ffffff;
-    }
-
-    /* 地震発生時SCROLL同系レイアウト強調 */
-    #one-tier-stage[data-mode="earthquake"] .bar-body-clip {
-      background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 75%, #fed7aa 100%);
-    }
-    #one-tier-stage[data-mode="breaking"] .bar-body-clip {
-      background: linear-gradient(180deg, #fefce8 0%, #ffffff 65%, #f1f5f9 100%);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -104,38 +81,73 @@
       display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
       padding: 0 var(--pad-x) var(--pad-bottom); gap: 10px; overflow: hidden;
     }
-    .one-tier-stage { position: relative; width: 100%; overflow: hidden; }
+
+    /* 下方向スライドイン／スライドアウト（通常・速報・地震SCROLL共通） */
+    .stage-stack {
+      position: relative; width: 100%; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+    }
+    .one-tier-stage {
+      position: relative; width: 100%; overflow: hidden;
+      will-change: transform, opacity;
+    }
+    .one-tier-stage.slide-down-in {
+      animation: stageSlideDownIn var(--mode-ms) var(--ease) forwards;
+    }
+    .one-tier-stage.slide-down-out {
+      animation: stageSlideDownOut var(--mode-ms) var(--ease) forwards;
+    }
+    @keyframes stageSlideDownIn {
+      0% { transform: translate3d(0, 110%, 0); opacity: 0.05; }
+      100% { transform: translate3d(0, 0, 0); opacity: 1; }
+    }
+    @keyframes stageSlideDownOut {
+      0% { transform: translate3d(0, 0, 0); opacity: 1; }
+      100% { transform: translate3d(0, 110%, 0); opacity: 0; }
+    }
+
+    /* 地震上段リボン（文言帯＋前面バッジ） */
+    .eq-ribbon {
+      position: relative; width: 100%; height: 52px; border-radius: var(--radius-outer);
+      overflow: hidden; display: none; align-items: stretch;
+    }
+    .one-tier-stage[data-mode="earthquake"] .eq-ribbon.is-visible { display: flex; }
+    .eq-ribbon-badge {
+      width: 320px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+      color: #ffffff; font-size: 28px; letter-spacing: 0.04em; z-index: 2;
+      clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 50%, calc(100% - 26px) 100%, 0 100%);
+    }
+    .eq-ribbon.mode-eew .eq-ribbon-badge { background: linear-gradient(135deg, #9333ea 0%, #6b21a8 100%); }
+    .eq-ribbon.mode-info .eq-ribbon-badge { background: linear-gradient(180deg, #18181b 0%, #090d16 100%); }
+    .eq-ribbon-msg {
+      flex: 1; margin-left: -26px; padding: 0 24px 0 46px;
+      display: flex; align-items: center; justify-content: center; font-size: 27px; white-space: nowrap;
+      background: var(--band-bg); color: var(--title-fg); box-shadow: var(--band-highlight);
+    }
+    .eq-ribbon-msg.tone-red { background: linear-gradient(180deg, var(--band-red-top) 0%, var(--band-red-mid) 100%); color: #ffffff; }
+    .eq-ribbon-msg.tone-yellow { background: linear-gradient(180deg, var(--band-yellow-top) 0%, var(--band-yellow-mid) 100%); color: #11161d; }
+    .eq-ribbon-msg.tone-blue { background: linear-gradient(180deg, var(--band-blue-top) 0%, var(--band-blue-mid) 100%); color: #ffffff; }
+
     .single-bar-outer {
       position: relative; display: flex; align-items: stretch; justify-content: flex-end;
       width: 100%; height: var(--bar-h); border-radius: var(--radius-outer);
       overflow: hidden; transform: translateZ(0);
     }
-
     .bar-left-content-group {
       position: relative; display: flex; align-items: stretch; flex: 1 1 auto; min-width: 0; height: 100%;
-      z-index: 1; transform: translate3d(0, 0, 0);
-      transition: transform var(--dock-ms) var(--ease), opacity calc(var(--dock-ms) * 0.65) var(--ease) calc(var(--dock-ms) * 0.35);
+      z-index: 1; transition: transform var(--dock-ms) var(--ease), opacity calc(var(--dock-ms) * 0.65) var(--ease) calc(var(--dock-ms) * 0.35);
     }
     .one-tier-stage.is-docked .bar-left-content-group {
-      transform: translate3d(calc(100% + var(--right-w)), 0, 0);
-      opacity: 0; pointer-events: none;
+      transform: translate3d(calc(100% + var(--right-w)), 0, 0); opacity: 0; pointer-events: none;
     }
-
-    .bar-title-zone {
-      position: relative; width: var(--title-w); flex-shrink: 0; height: 100%;
-      filter: drop-shadow(3px 0 5px rgba(15, 23, 42, 0.16)); z-index: 4;
-    }
+    .bar-title-zone { position: relative; width: var(--title-w); flex-shrink: 0; height: 100%; z-index: 4; }
     .bar-title-clip {
       position: relative; width: 100%; height: 100%; background: var(--band-bg); color: var(--title-fg);
-      box-shadow: var(--band-highlight);
-      border-radius: var(--radius-outer) 0 0 var(--radius-outer);
-      clip-path: polygon(0% 0%, 100% 0%, calc(100% - var(--slant-px)) 100%, 0% 100%);
-      overflow: hidden; transition: background 0.3s ease, color 0.3s ease;
+      box-shadow: var(--band-highlight); border-radius: var(--radius-outer) 0 0 var(--radius-outer);
+      clip-path: polygon(0% 0%, 100% 0%, calc(100% - var(--slant-px)) 100%, 0% 100%); overflow: hidden;
     }
     .bar-title-slide {
       position: absolute; inset: 0; padding: 0 calc(var(--slant-px) + 10px) 0 14px;
-      display: flex; align-items: center; justify-content: center; font-size: 31px; font-weight: 900;
-      white-space: nowrap; overflow: hidden; will-change: transform;
+      display: flex; align-items: center; justify-content: center; font-size: 30px; white-space: nowrap; overflow: hidden;
     }
     .bar-title-slide.slide-right-out { animation: titleAttachedOut var(--title-ms) var(--ease) forwards; }
     .bar-title-slide.slide-right-in  { animation: titleAttachedIn  var(--title-ms) var(--ease) forwards; }
@@ -150,158 +162,124 @@
     }
     .bar-body-clip {
       position: relative; width: 100%; height: 100%; background: var(--body-bg); border-radius: var(--radius-outer);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 4px rgba(15, 23, 42, 0.08);
-      clip-path: polygon(0% 0%, 100% 0%, calc(100% - var(--slant-px)) 100%, 0% 100%);
-      overflow: hidden;
+      clip-path: polygon(0% 0%, 100% 0%, calc(100% - var(--slant-px)) 100%, 0% 100%); overflow: hidden;
     }
     .bar-body-track {
       position: absolute; left: 0; top: 50%; transform: translate3d(0, -50%, 0);
       display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-      font-size: 32px; font-weight: 900; color: var(--body-fg); line-height: 1; will-change: transform;
+      font-size: 31px; color: var(--body-fg); line-height: 1; will-change: transform;
     }
-    .pill-body-inner, .fit-text {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
-      transform-origin: center center;
+    .fit-text, .pill-body-inner { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transform-origin: center center; }
+
+    /* 地震EEW下段スロット（同バー内） */
+    .eew-slots {
+      display: none; width: 100%; height: 100%; align-items: center; justify-content: space-evenly;
+      padding: 0 38px 0 34px; background: #090d16; color: #ffffff; gap: 10px;
+    }
+    .one-tier-stage[data-mode="earthquake"][data-eq-sub="eew"] .bar-body-track { display: none; }
+    .one-tier-stage[data-mode="earthquake"][data-eq-sub="eew"] .eew-slots { display: flex; }
+    .eew-slot { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .eew-lbl { font-size: 20px; color: #cbd5e1; }
+    .eew-val {
+      background: #ffffff; color: #090d16; padding: 3px 12px; border-radius: 8px; font-size: 28px;
     }
 
-    .bar-right-zone {
-      position: relative; width: var(--right-w); flex-shrink: 0; height: 100%;
-      filter: drop-shadow(-3px 0 5px rgba(15, 23, 42, 0.16)); z-index: 5;
-      transition: width var(--dock-ms) var(--ease), filter var(--dock-ms) var(--ease);
-    }
-    .one-tier-stage.is-docked .bar-right-zone {
-      width: calc(var(--right-w) - var(--slant-px) * 0.5);
-    }
+    .bar-right-zone { position: relative; width: var(--right-w); flex-shrink: 0; height: 100%; z-index: 5; transition: width var(--dock-ms) var(--ease); }
+    .one-tier-stage.is-docked .bar-right-zone { width: calc(var(--right-w) - var(--slant-px) * 0.5); }
     .bar-right-clip {
-      position: relative; width: 100%; height: 100%;
-      background: var(--band-bg); color: var(--right-fg);
-      box-shadow: var(--band-highlight);
-      border-radius: 0 var(--radius-outer) var(--radius-outer) 0;
-      clip-path: polygon(var(--slant-px) 0%, 100% 0%, 100% 100%, 0% 100%);
-      overflow: hidden;
-      transition: background 0.3s ease, color 0.3s ease, border-radius var(--dock-ms) var(--ease);
+      position: relative; width: 100%; height: 100%; background: var(--band-bg); color: var(--right-fg);
+      box-shadow: var(--band-highlight); border-radius: 0 var(--radius-outer) var(--radius-outer) 0;
+      clip-path: polygon(var(--slant-px) 0%, 100% 0%, 100% 100%, 0% 100%); overflow: hidden;
     }
-    .one-tier-stage.is-docked .bar-right-clip {
-      clip-path: none;
-      border-radius: var(--radius-outer);
-    }
-    .bar-right-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; will-change: transform; }
+    .one-tier-stage.is-docked .bar-right-clip { clip-path: none; border-radius: var(--radius-outer); }
+    .bar-right-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
     .bar-right-slide.slide-up-out { animation: rightAttachedUpOut var(--right-ms) var(--ease) forwards; }
     .bar-right-slide.slide-up-in  { animation: rightAttachedUpIn  var(--right-ms) var(--ease) forwards; }
     @keyframes rightAttachedUpOut { 0% { transform: translate3d(0,0,0); } 100% { transform: translate3d(0,-100%,0); } }
     @keyframes rightAttachedUpIn  { 0% { transform: translate3d(0,100%,0); } 100% { transform: translate3d(0,0,0); } }
 
-    .time-live-wrap {
-      position: relative;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 2px; width: 100%; height: 100%;
-      padding-left: calc(var(--slant-px) + 2px);
-      padding-right: 4px;
-    }
-    .live-mini-text {
-      align-self: flex-start;
-      transform: translate3d(var(--live-x), var(--live-y), 0);
-      font-size: var(--live-size); font-style: italic; font-weight: 900; letter-spacing: 0.03em;
-      opacity: var(--live-opacity); pointer-events: none; line-height: 0.95; flex-shrink: 0;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-    }
-    .pill-right-label {
-      width: 100%;
-      text-align: center;
-      display: inline-flex; align-items: center; justify-content: center;
-      transform: translate3d(var(--clock-x), var(--clock-y), 0);
-      font-size: var(--clock-size); font-style: italic; font-weight: 900; letter-spacing: -0.03em;
-      white-space: nowrap; line-height: 0.98; flex-shrink: 0;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-    }
-    .pill-right-emblem {
-      display: block; margin: 0 auto;
-      transform: translate3d(var(--emblem-x), var(--emblem-y), 0);
-      height: var(--emblem-size); max-width: calc(var(--right-w) - var(--slant-px) - 8px);
-      width: auto; object-fit: contain;
-    }
+    .time-live-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; padding-left: calc(var(--slant-px) + 2px); }
+    .live-mini-text { align-self: flex-start; font-size: var(--live-size); font-style: italic; line-height: 0.95; }
+    .pill-right-label { font-size: var(--clock-size); font-style: italic; letter-spacing: -0.03em; white-space: nowrap; }
+    .pill-right-emblem { height: var(--emblem-size); max-width: calc(var(--right-w) - var(--slant-px) - 8px); width: auto; object-fit: contain; }
 
-    .pill-weather-icon, .scroll-wx-icon {
-      height: var(--icon-max-h); max-height: var(--icon-max-h); width: auto; object-fit: contain;
-      vertical-align: middle; display: inline-block; margin: 0 3px; flex-shrink: 0;
-    }
-    .temp-hi { color: var(--temp-hi) !important; font-weight: 900; }
-    .temp-lo { color: var(--temp-lo) !important; font-weight: 900; }
-    .warn-marker { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 6px; font-weight: 900; margin: 0 3px; }
-    .warn-marker--advisory { background: linear-gradient(180deg, var(--band-yellow-top) 0%, var(--band-yellow-mid) 100%); color: #11161d; }
-    .warn-marker--warning { background: linear-gradient(180deg, var(--band-red-top) 0%, var(--band-red-mid) 100%); color: #ffffff; }
-    .warn-marker--danger { background: linear-gradient(180deg, #9333ea 0%, #6b21a8 100%); color: #ffffff; }
-    .warn-marker--special { background: linear-gradient(180deg, #1f2937 0%, #090d16 100%); color: #ffffff; border: 1.5px solid rgba(255,255,255,0.4); }
-    .train-marker { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 6px; font-weight: 900; margin: 0 3px; }
-    .opinion-marker {
-      display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 6px;
-      font-weight: 900; margin-right: 6px;
-      background: var(--opinion-bg); color: var(--opinion-fg); box-shadow: var(--band-highlight);
-      transition: background 0.3s ease, color 0.3s ease;
-    }
-    .eq-badge {
-      display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 6px;
-      margin-right: 8px; background: #991b1b; color: #ffffff; font-weight: 900;
-    }
+    .scroll-wx-icon { height: var(--icon-max-h); width: auto; object-fit: contain; vertical-align: middle; }
+    .warn-marker { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 6px; margin: 0 3px; }
+    .warn-marker--advisory { background: var(--band-yellow-top); color: #11161d; }
+    .warn-marker--warning { background: var(--band-red-top); color: #ffffff; }
+    .warn-marker--danger { background: #7e22ce; color: #ffffff; }
+    .warn-marker--special { background: #090d16; color: #ffffff; }
+    .train-marker { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 6px; margin: 0 3px; }
+    .opinion-marker { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 6px; margin-right: 6px; background: var(--band-bg); color: var(--title-fg); }
 
     .pill-controls { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; z-index: 10; }
     .pill-btn {
       min-width: 68px; height: 36px; padding: 0 12px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.9);
-      font-family: var(--font-main); font-size: 15px; font-weight: 900; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+      font-family: var(--font-main); font-size: 14px; font-weight: 900; cursor: pointer;
     }
-    .pill-btn--auto { background: linear-gradient(180deg, #334155 0%, #0f172a 100%); color: #f8fafc; }
-    .pill-btn--blue { background: linear-gradient(180deg, var(--band-blue-top) 0%, var(--band-blue-mid) 100%); color: #ffffff; }
-    .pill-btn--yellow { background: linear-gradient(180deg, var(--band-yellow-top) 0%, var(--band-yellow-mid) 100%); color: #11161d; }
-    .pill-btn--red { background: linear-gradient(180deg, var(--band-red-top) 0%, var(--band-red-mid) 100%); color: #ffffff; }
-    .pill-btn--dark { background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%); color: #ffffff; min-width: 76px; }
-    .pill-btn.active { outline: 3px solid #0f172a; box-shadow: 0 0 0 2px #ffffff, 0 4px 12px rgba(0,0,0,0.35); }
-    .pill-ctrl-divider { width: 2px; height: 24px; margin: 0 2px; border-radius: 999px; background: rgba(255,255,255,0.85); }
-
+    .pill-btn--auto { background: #1e293b; color: #f8fafc; }
+    .pill-btn--blue { background: var(--band-blue-mid); color: #ffffff; }
+    .pill-btn--yellow { background: var(--band-yellow-mid); color: #11161d; }
+    .pill-btn--red { background: var(--band-red-mid); color: #ffffff; }
+    .pill-btn--dark { background: #0f172a; color: #ffffff; }
+    .pill-btn.active { outline: 3px solid #0f172a; box-shadow: 0 0 0 2px #ffffff; }
+    .pill-ctrl-divider { width: 2px; height: 24px; background: rgba(255,255,255,0.85); }
     body.is-ui-hidden .pill-controls { display: none; }
   </style>
 </head>
 <body>
   <div id="chroma-ticker-root" class="chroma-ticker-root">
     <div id="broadcast-frame" class="broadcast-frame">
-      <div id="one-tier-stage" class="one-tier-stage" data-band="blue" data-mode="normal">
-        <div class="single-bar-outer">
-          <div id="bar-left-content-group" class="bar-left-content-group">
-            <section class="bar-title-zone" aria-label="タイトル">
-              <div class="bar-title-clip">
-                <div id="pill-title-current" class="bar-title-slide">
-                  <span class="fit-text">きょうの時間割</span>
-                </div>
-                <div id="pill-title-next" class="bar-title-slide" style="display:none;"></div>
-              </div>
-            </section>
-
-            <section class="bar-content-zone" aria-label="テロップ内容">
-              <div class="bar-body-clip">
-                <div id="pill-body-track" class="bar-body-track"></div>
-              </div>
-            </section>
+      <div class="stage-stack">
+        <div id="one-tier-stage" class="one-tier-stage" data-band="blue" data-mode="normal" data-eq-sub="eew">
+          <div id="eq-ribbon" class="eq-ribbon mode-eew is-visible">
+            <div class="eq-ribbon-badge"><span id="eq-ribbon-badge-text">緊急地震速報</span></div>
+            <div id="eq-ribbon-msg" class="eq-ribbon-msg tone-red"><span id="eq-ribbon-msg-text">校内放送の指示に従ってください</span></div>
           </div>
 
-          <aside class="bar-right-zone" aria-label="時刻・校章">
-            <div class="bar-right-clip">
-              <div id="pill-right-current" class="bar-right-slide">
-                <div class="time-live-wrap">
-                  <span class="live-mini-text">LIVE</span>
-                  <span id="pill-clock-label" class="pill-right-label">--:--</span>
+          <div class="single-bar-outer">
+            <div id="bar-left-content-group" class="bar-left-content-group">
+              <section class="bar-title-zone" aria-label="タイトル">
+                <div class="bar-title-clip">
+                  <div id="pill-title-current" class="bar-title-slide"><span class="fit-text">きょうの時間割</span></div>
+                  <div id="pill-title-next" class="bar-title-slide" style="display:none;"></div>
                 </div>
-              </div>
-              <div id="pill-right-next" class="bar-right-slide" style="display:none;"></div>
+              </section>
+
+              <section class="bar-content-zone" aria-label="テロップ内容">
+                <div class="bar-body-clip">
+                  <div id="pill-body-track" class="bar-body-track"></div>
+                  <div class="eew-slots">
+                    <span class="eew-slot"><span class="eew-lbl">最大震度</span><span class="eew-val" id="eq-val-scale">5弱</span></span>
+                    <span class="eew-slot"><span class="eew-lbl">M</span><span class="eew-val" id="eq-val-mag">6.1</span></span>
+                    <span class="eew-slot"><span class="eew-lbl">震源</span><span class="eew-val" id="eq-val-epi">宮城県沖</span></span>
+                    <span class="eew-slot"><span class="eew-lbl">発生</span><span class="eew-val" id="eq-val-time">21:44頃</span></span>
+                  </div>
+                </div>
+              </section>
             </div>
-          </aside>
+
+            <aside class="bar-right-zone" aria-label="時刻・校章">
+              <div class="bar-right-clip">
+                <div id="pill-right-current" class="bar-right-slide">
+                  <div class="time-live-wrap">
+                    <span class="live-mini-text">LIVE</span>
+                    <span id="pill-clock-label" class="pill-right-label">--:--</span>
+                  </div>
+                </div>
+                <div id="pill-right-next" class="bar-right-slide" style="display:none;"></div>
+              </div>
+            </aside>
+          </div>
         </div>
       </div>
 
       <div id="pill-controls" class="pill-controls" role="group" aria-label="モード・帯色・校章・表示操作">
         <button type="button" class="pill-btn pill-btn--dark active" data-mode="normal">通常</button>
         <button type="button" class="pill-btn pill-btn--yellow" data-mode="breaking">速報</button>
-        <button type="button" class="pill-btn pill-btn--red" data-mode="earthquake">地震</button>
+        <button type="button" class="pill-btn pill-btn--red" data-mode="earthquake">地震SCROLL</button>
         <span class="pill-ctrl-divider" aria-hidden="true"></span>
-        <button type="button" class="pill-btn pill-btn--auto active" data-band-mode="auto">自動</button>
+        <button type="button" class="pill-btn pill-btn--auto active" data-band-mode="auto">自動(通常基準)</button>
         <button type="button" class="pill-btn pill-btn--blue" data-band-mode="blue">青</button>
         <button type="button" class="pill-btn pill-btn--yellow" data-band-mode="yellow">黄</button>
         <button type="button" class="pill-btn pill-btn--red" data-band-mode="red">赤</button>
@@ -321,24 +299,29 @@
     (() => {
       const STORAGE_KEY = "l36_wn_ticker_config_v1";
       const BC_NAME = "l36_wn_ticker_sync_v1";
-
       const EMBLEM_URLS = {
         white: "https://i.postimg.cc/FHBzcv8X/Yg-Y6FNRVa4Zpgv-S1795942468-1795942528-2.png",
         black: "https://i.postimg.cc/0yBjmvFq/Yg-Y6FNRVa4Zpgv-S1795942468-1795942528.png"
       };
+      const ALL_INTENSITIES = ["震度7","震度6強","震度6弱","震度5強","震度5弱","震度4","震度3","震度2","震度1"];
 
       const DEFAULT_CONFIG = {
         mode: "normal",
         bandMode: "auto",
         emblemMode: "band",
         docked: false,
-        breaking: {
-          title: "ニュース速報",
-          content: "【速報】校内連絡・最新情報が入り次第こちらに表示されます。"
-        },
-        earthquake: {
-          title: "地震情報",
-          content: "【震源・震度情報】最大震度3 仙台市宮城野区・若林区ほか 津波の心配はありません。"
+        breaking: { title: "ニュース速報", content: "【速報】校内連絡・最新情報をお知らせします。" },
+        quake: {
+          subMode: "eew",
+          scale: "5弱",
+          mag: "6.1",
+          epi: "宮城県沖",
+          time: "21:44頃",
+          tsunami: "",
+          seiwa: "聖和では揺れは観測していません。",
+          phrases: ["机の下に身を隠してください", "校内放送の指示に従ってください"],
+          phraseVisible: true,
+          intensities: { "震度5弱": "【宮城県】仙台市若林区" }
         },
         items: [
           { slot: "", title: "きょうの時間割", content: "【最新見解】admin.html からリアルタイム同期中。" },
@@ -349,21 +332,13 @@
         warningCandidates: ["大雨警報", "洪水警報", "暴風警報", "波浪警報", "大雪警報", "雷注意報", "強風注意報"]
       };
 
-      const TRAIN_ORIGINAL_STYLES = [
-        { re: /運転見合わせ|見合わせ|運休|運転取りやめ|不通/, bg: "#991b1b", fg: "#ffffff" },
-        { re: /遅延|遅れ|ダイヤ乱れ|乱れ/, bg: "#d97706", fg: "#11161d" },
+      const TRAIN_STYLES = [
+        { re: /運転見合わせ|見合わせ|運休|不通/, bg: "#991b1b", fg: "#ffffff" },
+        { re: /遅延|遅れ|乱れ/, bg: "#d97706", fg: "#11161d" },
         { re: /平常運転|平常|通常/, bg: "#0f766e", fg: "#ffffff" }
       ];
 
-      const TITLE_BASE_FONT_PX = 31;
-      const TITLE_MIN_SCALE_X = 0.45;
-      const DOW = ["日", "月", "火", "水", "木", "金", "土"];
-      const SCROLL_SPEED = 115;
-      const TITLE_MS = 650;
-      const RIGHT_SWITCH_MS = 8000;
-      const RIGHT_ANIM_MS = 650;
-      const CLOCK_INTERVAL_MS = 500;
-
+      const DOW = ["日","月","火","水","木","金","土"];
       const stageEl = document.getElementById("one-tier-stage");
       const titleCurEl = document.getElementById("pill-title-current");
       const titleNextEl = document.getElementById("pill-title-next");
@@ -371,370 +346,299 @@
       const rightCurEl = document.getElementById("pill-right-current");
       const rightNextEl = document.getElementById("pill-right-next");
       const controlsEl = document.getElementById("pill-controls");
+      const ribbonEl = document.getElementById("eq-ribbon");
 
-      let configData = structuredClone(DEFAULT_CONFIG);
-      let mode = "normal";
-      let bandMode = "auto";
-      let autoBand = "blue";
-      let emblemMode = "band";
+      let cfg = structuredClone(DEFAULT_CONFIG);
+      let autoNormalBand = "blue";
       let assetMap = new Map();
-      let warningCandidates = new Set(DEFAULT_CONFIG.warningCandidates);
-
+      let warnSet = new Set(DEFAULT_CONFIG.warningCandidates);
       let items = DEFAULT_CONFIG.items.slice();
-      let currentIndex = 0;
-      let scrollX = 0;
-      let lastFrameMs = 0;
-      let isTitleAnimating = false;
-      let isRightAnimating = false;
-
-      // 時計・校章の位相はモード変更でリセットしない
+      let idx = 0, scrollX = 0, lastMs = 0, phraseIdx = 0;
+      let isTitleAnim = false, isRightAnim = false, isModeAnim = false;
+      // 右枠の時計/校章位相はモード変更で絶対にリセットしない
       let rightShowEmblem = false;
-      let currentTitleText = "きょうの時間割";
-      let lastSignature = "";
+      let curTitleText = "きょうの時間割";
+      let lastSig = "";
 
-      const esc = (s) =>
-        String(s ?? "").replace(/[&<>"']/g, (m) => ({
-          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-        }[m]));
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+      const normSlot = (s) => String(s || "").replace(/（/g,"(").replace(/）/g,")").replace(/[~〜]/g,"～").replace(/:/g,"：").replace(/\s+/g,"").trim();
+      const normKey = (s) => String(s ?? "").trim().toLowerCase().replace(/\.(png|jpe?g|webp|gif|svg)$/i,"").replace(/[・\s ]+/g,"");
+      const getSlotKey = (now = new Date()) => `(${DOW[now.getDay()]})${now.getHours() >= 12 ? "12:00～23:59" : "00:00～11:59"}`;
 
-      const normSlot = (s) =>
-        String(s || "").replace(/（/g, "(").replace(/）/g, ")").replace(/[~〜]/g, "～").replace(/:/g, "：").replace(/\s+/g, "").trim();
-
-      const normAssetKey = (s) =>
-        String(s ?? "").trim().toLowerCase().replace(/\.(png|jpe?g|webp|gif|svg)$/i, "").replace(/[・\s ]+/g, "");
-
-      const getSlotKey = (now = new Date()) =>
-        `(${DOW[now.getDay()]})${now.getHours() >= 12 ? "12:00～23:59" : "00:00～11:59"}`;
-
-      function getEffectiveBand() {
-        if (mode === "earthquake") return "red";
-        if (bandMode === "auto") {
-          return mode === "breaking" ? "yellow" : autoBand;
-        }
-        return bandMode;
+      // 色は基本「通常モード」基準、色ボタン（blue/yellow/red）が押されたら最優先
+      function effectiveBand() {
+        return cfg.bandMode === "auto" ? autoNormalBand : cfg.bandMode;
       }
 
-      function getEmblemUrl() {
-        const band = getEffectiveBand();
-        const tone =
-          emblemMode === "white" ? "white" :
-          emblemMode === "black" ? "black" :
-          band === "yellow" ? "black" : "white";
-        const keys = tone === "black"
-          ? ["校章・黒", "校章黒", "校章(黒)", "emblem-black", "校章"]
-          : ["校章・白", "校章白", "校章(白)", "emblem-white", "校章"];
+      function emblemUrl() {
+        const band = effectiveBand();
+        const tone = cfg.emblemMode === "white" ? "white" : cfg.emblemMode === "black" ? "black" : (band === "yellow" ? "black" : "white");
+        const keys = tone === "black" ? ["校章・黒","校章黒","校章"] : ["校章・白","校章白","校章"];
         for (const k of keys) {
-          const u = assetMap.get(normAssetKey(k));
+          const u = assetMap.get(normKey(k));
           if (u) return u;
         }
         return EMBLEM_URLS[tone];
       }
 
-      function getClockText() {
-        const now = new Date();
-        return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      function clockText() {
+        const n = new Date();
+        return `${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`;
       }
 
-      function renderRightSlideContent(el, showEmblem) {
+      function renderRight(el, showEmb) {
         if (!el) return;
-        if (showEmblem) {
-          const url = getEmblemUrl();
-          el.innerHTML = `<img src="${esc(url)}" alt="校章" class="pill-right-emblem" referrerpolicy="no-referrer" />`;
-        } else {
-          el.innerHTML = `<div class="time-live-wrap"><span class="live-mini-text">LIVE</span><span id="pill-clock-label" class="pill-right-label">${esc(getClockText())}</span></div>`;
-        }
+        el.innerHTML = showEmb
+          ? `<img src="${esc(emblemUrl())}" alt="校章" class="pill-right-emblem" referrerpolicy="no-referrer" />`
+          : `<div class="time-live-wrap"><span class="live-mini-text">LIVE</span><span id="pill-clock-label" class="pill-right-label">${esc(clockText())}</span></div>`;
       }
 
-      function switchRightSlide() {
-        if (!rightCurEl || !rightNextEl || isRightAnimating) return;
-        isRightAnimating = true;
-        const nextShow = !rightShowEmblem;
-        renderRightSlideContent(rightNextEl, nextShow);
+      function switchRight() {
+        if (!rightCurEl || !rightNextEl || isRightAnim) return;
+        isRightAnim = true;
+        const nextEmb = !rightShowEmblem;
+        renderRight(rightNextEl, nextEmb);
         rightNextEl.style.display = "flex";
-        rightCurEl.classList.remove("slide-up-out", "slide-up-in");
-        rightNextEl.classList.remove("slide-up-out", "slide-up-in");
+        rightCurEl.classList.remove("slide-up-out","slide-up-in");
+        rightNextEl.classList.remove("slide-up-out","slide-up-in");
         void rightCurEl.offsetWidth;
         rightCurEl.classList.add("slide-up-out");
         rightNextEl.classList.add("slide-up-in");
         setTimeout(() => {
-          rightShowEmblem = nextShow;
-          renderRightSlideContent(rightCurEl, rightShowEmblem);
-          rightCurEl.classList.remove("slide-up-out", "slide-up-in");
-          rightNextEl.classList.remove("slide-up-out", "slide-up-in");
+          rightShowEmblem = nextEmb;
+          renderRight(rightCurEl, rightShowEmblem);
+          rightCurEl.classList.remove("slide-up-out","slide-up-in");
+          rightNextEl.classList.remove("slide-up-out","slide-up-in");
           rightNextEl.style.display = "none";
-          isRightAnimating = false;
-        }, RIGHT_ANIM_MS);
+          isRightAnim = false;
+        }, 650);
       }
 
-      function updateClock() {
-        if (rightShowEmblem) return;
-        const lbl = document.getElementById("pill-clock-label");
-        if (!lbl) return;
-        const hm = getClockText();
-        if (lbl.textContent !== hm) lbl.textContent = hm;
+      function fitTitle(el) {
+        const sp = el?.querySelector(".fit-text");
+        if (!sp || !el) return;
+        sp.style.transform = "scaleX(1)";
+        const avail = Math.max(60, el.clientWidth - 40);
+        const w = sp.scrollWidth || 0;
+        if (w > avail && w > 0) sp.style.transform = `scaleX(${Math.max(0.45, avail / w).toFixed(4)})`;
       }
 
-      function fitTitleElement(slideEl) {
-        const span = slideEl?.querySelector(".fit-text");
-        if (!span || !slideEl) return;
-        span.style.fontSize = `${TITLE_BASE_FONT_PX}px`;
-        span.style.transform = "scaleX(1)";
-        const cs = getComputedStyle(slideEl);
-        const avail = Math.max(60, slideEl.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 4);
-        const naturalW = span.scrollWidth || 0;
-        if (naturalW > avail && naturalW > 0) {
-          span.style.transform = `scaleX(${Math.max(TITLE_MIN_SCALE_X, avail / naturalW).toFixed(4)})`;
-        }
-      }
-
-      function animateTitleTo(nextTitle) {
+      function setTitle(nextT) {
         if (!titleCurEl || !titleNextEl) return;
-        if (isTitleAnimating || nextTitle === currentTitleText) {
-          titleCurEl.innerHTML = `<span class="fit-text">${esc(nextTitle)}</span>`;
-          fitTitleElement(titleCurEl);
-          currentTitleText = nextTitle;
+        if (isTitleAnim || nextT === curTitleText) {
+          titleCurEl.innerHTML = `<span class="fit-text">${esc(nextT)}</span>`;
+          fitTitle(titleCurEl);
+          curTitleText = nextT;
           return;
         }
-        isTitleAnimating = true;
-        titleNextEl.innerHTML = `<span class="fit-text">${esc(nextTitle)}</span>`;
+        isTitleAnim = true;
+        titleNextEl.innerHTML = `<span class="fit-text">${esc(nextT)}</span>`;
         titleNextEl.style.display = "flex";
-        fitTitleElement(titleNextEl);
-        titleCurEl.classList.remove("slide-right-out", "slide-right-in");
-        titleNextEl.classList.remove("slide-right-out", "slide-right-in");
-        void titleCurEl.offsetWidth;
+        fitTitle(titleNextEl);
         titleCurEl.classList.add("slide-right-out");
         titleNextEl.classList.add("slide-right-in");
         setTimeout(() => {
-          titleCurEl.innerHTML = `<span class="fit-text">${esc(nextTitle)}</span>`;
-          fitTitleElement(titleCurEl);
-          titleCurEl.classList.remove("slide-right-out", "slide-right-in");
-          titleNextEl.classList.remove("slide-right-out", "slide-right-in");
+          titleCurEl.innerHTML = `<span class="fit-text">${esc(nextT)}</span>`;
+          fitTitle(titleCurEl);
+          titleCurEl.classList.remove("slide-right-out","slide-right-in");
+          titleNextEl.classList.remove("slide-right-out","slide-right-in");
           titleNextEl.style.display = "none";
-          currentTitleText = nextTitle;
-          isTitleAnimating = false;
-        }, TITLE_MS);
+          curTitleText = nextT;
+          isTitleAnim = false;
+        }, 650);
       }
 
-      function getTrainStyle(statusText) {
-        for (const e of TRAIN_ORIGINAL_STYLES) {
-          if (e.re.test(statusText)) return { bg: e.bg, fg: e.fg };
-        }
-        return { bg: "#1d4ed8", fg: "#ffffff" };
-      }
-
-      function formatContentHtml(title, rawText) {
-        const raw = String(rawText ?? "");
+      function formatHtml(title, raw) {
         const tokens = [];
-        const stash = (html) => {
-          const k = `\u0000TOK${tokens.length}\u0000`;
-          tokens.push(html);
-          return k;
-        };
-
-        let work = raw.replace(/[“"]([^”"]*?)[”"]/g, (_full, inner) => {
-          const t = String(inner || "").trim();
+        const stash = (h) => { const k = `\u0000T${tokens.length}\u0000`; tokens.push(h); return k; };
+        let s = String(raw ?? "").replace(/[“"]([^”"]*?)[”"]/g, (_m, inner) => {
+          const t = inner.trim();
           if (!t) return "";
-          const base = t.replace(/\.(png|jpe?g|webp|gif|svg)$/i, "");
-          const iconUrl = assetMap.get(normAssetKey(base)) || assetMap.get(normAssetKey(t));
-          if (iconUrl) return stash(`<img src="${esc(iconUrl)}" alt="${esc(base)}" class="scroll-wx-icon" referrerpolicy="no-referrer" />`);
-          if (/気象警報・注意報/.test(title) && warningCandidates.has(t)) {
+          const icon = assetMap.get(normKey(t.replace(/\.(png|jpe?g|webp|gif|svg)$/i,""))) || assetMap.get(normKey(t));
+          if (icon) return stash(`<img src="${esc(icon)}" alt="${esc(t)}" class="scroll-wx-icon" referrerpolicy="no-referrer" />`);
+          if (/気象警報・注意報/.test(title) && warnSet.has(t)) {
             const cls = /特別警報/.test(t) ? "warn-marker--special" : /危険警報/.test(t) ? "warn-marker--danger" : /警報/.test(t) ? "warn-marker--warning" : "warn-marker--advisory";
             return stash(`<span class="warn-marker ${cls}">${esc(t)}</span>`);
           }
           if (/鉄道運行情報/.test(title)) {
-            const st = getTrainStyle(t);
-            return stash(`<span class="train-marker" style="background:${esc(st.bg)};color:${esc(st.fg)};">${esc(t)}</span>`);
+            const st = TRAIN_STYLES.find((e) => e.re.test(t)) || { bg:"#1d4ed8", fg:"#ffffff" };
+            return stash(`<span class="train-marker" style="background:${st.bg};color:${st.fg};">${esc(t)}</span>`);
           }
           return stash(`<span>${esc(t)}</span>`);
         });
-
-        work = work.replace(/【(最新見解|週間の最新見解)】/g, (_m, label) => stash(`<span class="opinion-marker">${esc(label)}</span>`));
-        work = work.replace(/【(速報|震源・震度情報|津波情報)】/g, (_m, label) => stash(`<span class="eq-badge">${esc(label)}</span>`));
-
-        let html = esc(work);
-        html = html.replace(/\u0000TOK(\d+)\u0000/g, (_m, i) => tokens[Number(i)] ?? "");
-        return html;
+        s = s.replace(/【(最新見解|週間の最新見解)】/g, (_m, l) => stash(`<span class="opinion-marker">${esc(l)}</span>`));
+        return esc(s).replace(/\u0000T(\d+)\u0000/g, (_m, i) => tokens[Number(i)] ?? "");
       }
 
-      function getActiveSourceItems() {
-        if (mode === "breaking") {
-          return [{ title: configData.breaking?.title || "ニュース速報", content: configData.breaking?.content || "" }].filter((x) => x.title && x.content);
+      function buildActiveItems() {
+        if (cfg.mode === "breaking") {
+          return [{ title: cfg.breaking?.title || "ニュース速報", content: cfg.breaking?.content || "" }];
         }
-        if (mode === "earthquake") {
-          return [{ title: configData.earthquake?.title || "地震情報", content: configData.earthquake?.content || "" }].filter((x) => x.title && x.content);
+        if (cfg.mode === "earthquake") {
+          const q = cfg.quake || {};
+          if (q.subMode === "eew") {
+            return [{ title: "緊急地震速報", content: `${q.epi || "宮城県沖"} 最大震度${q.scale || "5弱"} M${q.mag || "6.1"}` }];
+          }
+          const list = [
+            { title: "観測地震情報", content: `${q.time || "先ほど"}、${q.epi || "宮城県沖"}を震源とする最大震度${q.scale || "5弱"}の地震がありました。` },
+            { title: "聖和・薬師堂", content: q.seiwa || "聖和では揺れは観測していません。" }
+          ];
+          for (const k of ALL_INTENSITIES) {
+            const v = (q.intensities?.[k] || "").trim();
+            if (v) list.push({ title: k, content: v });
+          }
+          return list;
         }
-        const slot = normSlot(getSlotKey(new Date()));
-        const slotRows = configData.items.filter((r) => r.slot && normSlot(r.slot) === slot);
-        return slotRows.length ? slotRows : configData.items.slice();
+        const slot = normSlot(getSlotKey());
+        const slotRows = (cfg.items || []).filter((r) => r.slot && normSlot(r.slot) === slot);
+        return (slotRows.length ? slotRows : cfg.items || []).filter((r) => r.title && r.content);
       }
 
-      function syncButtons() {
-        controlsEl?.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
-        controlsEl?.querySelectorAll("[data-band-mode]").forEach((b) => b.classList.toggle("active", b.dataset.bandMode === bandMode));
-        controlsEl?.querySelectorAll("[data-emblem-mode]").forEach((b) => b.classList.toggle("active", b.dataset.emblemMode === emblemMode));
+      function syncEqRibbon() {
+        const isEq = cfg.mode === "earthquake";
+        const q = cfg.quake || {};
+        ribbonEl.classList.toggle("is-visible", isEq && (q.phraseVisible !== false));
+        ribbonEl.classList.toggle("mode-eew", (q.subMode || "eew") === "eew");
+        ribbonEl.classList.toggle("mode-info", q.subMode === "info");
+
+        const badge = document.getElementById("eq-ribbon-badge-text");
+        const msgBox = document.getElementById("eq-ribbon-msg");
+        const msgText = document.getElementById("eq-ribbon-msg-text");
+
+        if (q.subMode === "info") {
+          badge.textContent = "地震情報";
+          const t = (q.tsunami || "").trim();
+          msgText.textContent = t;
+          ribbonEl.classList.toggle("is-visible", isEq && Boolean(t));
+          msgBox.className = "eq-ribbon-msg " + (/大津波警報/.test(t) ? "tone-red" : /津波警報/.test(t) ? "tone-red" : /津波注意報/.test(t) ? "tone-yellow" : "tone-blue");
+        } else {
+          badge.textContent = "緊急地震速報";
+          const phrases = Array.isArray(q.phrases) && q.phrases.length ? q.phrases : ["机の下に身を隠してください"];
+          const p = phrases[phraseIdx % phrases.length];
+          msgText.textContent = p;
+          msgBox.className = "eq-ribbon-msg " + (/机の下|頭部/.test(p) ? "tone-red" : /校内放送/.test(p) ? "tone-yellow" : "tone-blue");
+        }
+
+        document.getElementById("eq-val-scale").textContent = q.scale || "5弱";
+        document.getElementById("eq-val-mag").textContent = q.mag || "6.1";
+        document.getElementById("eq-val-epi").textContent = q.epi || "宮城県沖";
+        document.getElementById("eq-val-time").textContent = q.time || "21:44頃";
       }
 
-      function spawnItem(index, forceResetScroll = true) {
-        if (!bodyTrackEl || !items.length) return;
-        currentIndex = index % items.length;
-        const item = items[currentIndex];
-        animateTitleTo(item.title);
-        bodyTrackEl.innerHTML = `<span class="pill-body-inner">${formatContentHtml(item.title, item.content)}</span>`;
-        if (forceResetScroll) {
-          const parentW = bodyTrackEl.parentElement?.clientWidth || 1400;
-          scrollX = parentW + 24;
+      function spawn(i, reset = true) {
+        items = buildActiveItems();
+        if (!items.length) return;
+        idx = i % items.length;
+        const item = items[idx];
+        setTitle(item.title);
+        bodyTrackEl.innerHTML = `<span class="pill-body-inner">${formatHtml(item.title, item.content)}</span>`;
+        if (reset) {
+          scrollX = (bodyTrackEl.parentElement?.clientWidth || 1400) + 24;
           bodyTrackEl.style.transform = `translate3d(${scrollX}px, -50%, 0)`;
         }
       }
 
-      function applyConfig(rawCfg, { keepScroll = true } = {}) {
-        const cfg = {
-          mode: ["normal", "breaking", "earthquake"].includes(rawCfg?.mode) ? rawCfg.mode : "normal",
-          bandMode: ["auto", "blue", "yellow", "red"].includes(rawCfg?.bandMode) ? rawCfg.bandMode : "auto",
-          emblemMode: ["band", "white", "black"].includes(rawCfg?.emblemMode) ? rawCfg.emblemMode : "band",
-          docked: Boolean(rawCfg?.docked),
-          breaking: {
-            title: String(rawCfg?.breaking?.title ?? DEFAULT_CONFIG.breaking.title).trim() || DEFAULT_CONFIG.breaking.title,
-            content: String(rawCfg?.breaking?.content ?? DEFAULT_CONFIG.breaking.content).trim()
-          },
-          earthquake: {
-            title: String(rawCfg?.earthquake?.title ?? DEFAULT_CONFIG.earthquake.title).trim() || DEFAULT_CONFIG.earthquake.title,
-            content: String(rawCfg?.earthquake?.content ?? DEFAULT_CONFIG.earthquake.content).trim()
-          },
-          items: Array.isArray(rawCfg?.items) && rawCfg.items.length ? rawCfg.items : DEFAULT_CONFIG.items.slice(),
-          assets: rawCfg?.assets && typeof rawCfg.assets === "object" ? rawCfg.assets : DEFAULT_CONFIG.assets,
-          warningCandidates: Array.isArray(rawCfg?.warningCandidates) ? rawCfg.warningCandidates : DEFAULT_CONFIG.warningCandidates.slice()
-        };
-
-        const sig = JSON.stringify(cfg);
-        configData = cfg;
-        mode = cfg.mode;
-        bandMode = cfg.bandMode;
-        emblemMode = cfg.emblemMode;
-
-        const map = new Map();
-        for (const [k, v] of Object.entries(cfg.assets)) {
-          if (/^https?:\/\//i.test(String(v || "").trim())) map.set(normAssetKey(k), String(v).trim());
-        }
-        assetMap = map;
-        warningCandidates = new Set(cfg.warningCandidates);
-
-        items = getActiveSourceItems();
-        const warnItem = configData.items.find((x) => x.title === "気象警報・注意報");
-        autoBand = (!warnItem || /発表されていません/.test(warnItem.content)) ? "blue" : /特別警報|危険警報|警報/.test(warnItem.content) ? "red" : "yellow";
-
-        if (stageEl) {
-          stageEl.setAttribute("data-mode", mode);
-          stageEl.setAttribute("data-band", getEffectiveBand());
-          stageEl.classList.toggle("is-docked", cfg.docked);
-        }
-        syncButtons();
-
-        // 右枠の時計/校章は現在の rightShowEmblem を維持したまま見た目だけ更新
-        renderRightSlideContent(rightCurEl, rightShowEmblem);
-
-        if (sig !== lastSignature) {
-          lastSignature = sig;
-          currentIndex = 0;
-          spawnItem(0, !keepScroll);
-        }
+      function animateModeSlideDown(applyFn) {
+        if (isModeAnim || !stageEl) { applyFn(); return; }
+        isModeAnim = true;
+        stageEl.classList.remove("slide-down-in","slide-down-out");
+        stageEl.classList.add("slide-down-out");
+        setTimeout(() => {
+          applyFn();
+          stageEl.classList.remove("slide-down-out");
+          void stageEl.offsetWidth;
+          stageEl.classList.add("slide-down-in");
+          setTimeout(() => {
+            stageEl.classList.remove("slide-down-in");
+            isModeAnim = false;
+          }, 520);
+        }, 420);
       }
 
-      function saveAndBroadcast(nextCfg) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCfg)); } catch {}
-        try {
-          const bc = new BroadcastChannel(BC_NAME);
-          bc.postMessage({ type: "config", config: nextCfg, ts: Date.now() });
-          bc.close();
-        } catch {}
+      function applyConfig(raw, { animateMode = false } = {}) {
+        const next = { ...DEFAULT_CONFIG, ...(raw || {}), breaking: { ...DEFAULT_CONFIG.breaking, ...(raw?.breaking || {}) }, quake: { ...DEFAULT_CONFIG.quake, ...(raw?.quake || {}) } };
+        const sig = JSON.stringify(next);
+        const modeChanged = next.mode !== cfg.mode;
+        cfg = next;
+
+        const map = new Map();
+        for (const [k, v] of Object.entries(cfg.assets || {})) {
+          if (/^https?:\/\//i.test(String(v || ""))) map.set(normKey(k), String(v).trim());
+        }
+        assetMap = map;
+        warnSet = new Set(cfg.warningCandidates || []);
+
+        const warnItem = (cfg.items || []).find((x) => x.title === "気象警報・注意報");
+        autoNormalBand = (!warnItem || /発表されていません/.test(warnItem.content)) ? "blue" : /特別警報|危険警報|警報/.test(warnItem.content) ? "red" : "yellow";
+
+        const applyDom = () => {
+          stageEl.setAttribute("data-mode", cfg.mode);
+          stageEl.setAttribute("data-eq-sub", cfg.quake?.subMode || "eew");
+          stageEl.setAttribute("data-band", effectiveBand());
+          stageEl.classList.toggle("is-docked", Boolean(cfg.docked));
+          controlsEl?.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === cfg.mode));
+          controlsEl?.querySelectorAll("[data-band-mode]").forEach((b) => b.classList.toggle("active", b.dataset.bandMode === cfg.bandMode));
+          controlsEl?.querySelectorAll("[data-emblem-mode]").forEach((b) => b.classList.toggle("active", b.dataset.emblemMode === cfg.emblemMode));
+          syncEqRibbon();
+          renderRight(rightCurEl, rightShowEmblem);
+          if (sig !== lastSig || modeChanged) {
+            lastSig = sig;
+            spawn(0, true);
+          }
+        };
+
+        if (animateMode && modeChanged) animateModeSlideDown(applyDom);
+        else applyDom();
+      }
+
+      function saveAndBroadcast(next) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+        try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage({ type: "config", config: next, ts: Date.now() }); bc.close(); } catch {}
       }
 
       function loadStorage() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          return raw ? JSON.parse(raw) : DEFAULT_CONFIG;
-        } catch {
-          return DEFAULT_CONFIG;
-        }
+        try { const r = localStorage.getItem(STORAGE_KEY); return r ? JSON.parse(r) : DEFAULT_CONFIG; } catch { return DEFAULT_CONFIG; }
       }
 
-      function step(nowMs) {
-        if (!lastFrameMs) lastFrameMs = nowMs;
-        const dt = Math.min(0.05, (nowMs - lastFrameMs) / 1000);
-        lastFrameMs = nowMs;
-        if (bodyTrackEl && !stageEl?.classList.contains("is-docked")) {
-          scrollX -= SCROLL_SPEED * dt;
+      function step(now) {
+        if (!lastMs) lastMs = now;
+        const dt = Math.min(0.05, (now - lastMs) / 1000);
+        lastMs = now;
+        if (bodyTrackEl && !stageEl.classList.contains("is-docked") && !(cfg.mode === "earthquake" && cfg.quake?.subMode === "eew")) {
+          scrollX -= 115 * dt;
           bodyTrackEl.style.transform = `translate3d(${scrollX}px, -50%, 0)`;
-          const w = bodyTrackEl.scrollWidth || 0;
-          if (scrollX + w <= -16) spawnItem(currentIndex + 1, true);
+          if (scrollX + (bodyTrackEl.scrollWidth || 0) <= -16) spawn(idx + 1, true);
         }
         requestAnimationFrame(step);
       }
 
       controlsEl?.addEventListener("click", (ev) => {
-        const modeBtn = ev.target.closest("[data-mode]");
-        if (modeBtn) {
-          const next = { ...configData, mode: modeBtn.dataset.mode };
-          applyConfig(next, { keepScroll: false });
-          saveAndBroadcast(next);
-          return;
-        }
-        const bandBtn = ev.target.closest("[data-band-mode]");
-        if (bandBtn) {
-          const next = { ...configData, bandMode: bandBtn.dataset.bandMode };
-          applyConfig(next, { keepScroll: true });
-          saveAndBroadcast(next);
-          return;
-        }
-        const embBtn = ev.target.closest("[data-emblem-mode]");
-        if (embBtn) {
-          const next = { ...configData, emblemMode: embBtn.dataset.emblemMode };
-          applyConfig(next, { keepScroll: true });
-          saveAndBroadcast(next);
-          return;
-        }
-        if (ev.target.id === "btn-dock") {
-          const next = { ...configData, docked: true };
-          applyConfig(next, { keepScroll: true });
-          saveAndBroadcast(next);
-        }
-        if (ev.target.id === "btn-undock") {
-          const next = { ...configData, docked: false };
-          applyConfig(next, { keepScroll: true });
-          saveAndBroadcast(next);
-        }
+        const mb = ev.target.closest("[data-mode]");
+        if (mb) { const n = { ...cfg, mode: mb.dataset.mode }; applyConfig(n, { animateMode: true }); saveAndBroadcast(n); return; }
+        const bb = ev.target.closest("[data-band-mode]");
+        if (bb) { const n = { ...cfg, bandMode: bb.dataset.bandMode }; applyConfig(n); saveAndBroadcast(n); return; }
+        const eb = ev.target.closest("[data-emblem-mode]");
+        if (eb) { const n = { ...cfg, emblemMode: eb.dataset.emblemMode }; applyConfig(n); saveAndBroadcast(n); return; }
+        if (ev.target.id === "btn-dock") { const n = { ...cfg, docked: true }; applyConfig(n); saveAndBroadcast(n); }
+        if (ev.target.id === "btn-undock") { const n = { ...cfg, docked: false }; applyConfig(n); saveAndBroadcast(n); }
       });
 
       try {
         const bc = new BroadcastChannel(BC_NAME);
-        bc.onmessage = (ev) => {
-          if (ev?.data?.type === "config" && ev.data.config) {
-            applyConfig(ev.data.config, { keepScroll: ev.data.config.mode === mode });
-          }
-        };
+        bc.onmessage = (ev) => { if (ev?.data?.type === "config" && ev.data.config) applyConfig(ev.data.config, { animateMode: true }); };
       } catch {}
+      window.addEventListener("storage", (ev) => { if (ev.key === STORAGE_KEY) applyConfig(loadStorage(), { animateMode: true }); });
+      window.addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "h") document.body.classList.toggle("is-ui-hidden"); });
 
-      window.addEventListener("storage", (ev) => {
-        if (ev.key === STORAGE_KEY) {
-          const next = loadStorage();
-          applyConfig(next, { keepScroll: next.mode === mode });
-        }
-      });
-
-      window.addEventListener("keydown", (e) => {
-        if (e.key.toLowerCase() === "h") document.body.classList.toggle("is-ui-hidden");
-      });
-      window.addEventListener("resize", () => fitTitleElement(titleCurEl));
-      document.fonts?.ready?.then(() => fitTitleElement(titleCurEl));
-
-      applyConfig(loadStorage(), { keepScroll: false });
-      renderRightSlideContent(rightCurEl, false);
-      fitTitleElement(titleCurEl);
-      spawnItem(0, true);
+      applyConfig(loadStorage());
+      renderRight(rightCurEl, false);
+      fitTitle(titleCurEl);
+      spawn(0, true);
       requestAnimationFrame(step);
 
-      setInterval(updateClock, CLOCK_INTERVAL_MS);
-      setInterval(switchRightSlide, RIGHT_SWITCH_MS);
+      setInterval(() => { if (!rightShowEmblem) { const l = document.getElementById("pill-clock-label"); if (l) l.textContent = clockText(); } }, 500);
+      setInterval(switchRight, 8000);
+      setInterval(() => { phraseIdx++; if (cfg.mode === "earthquake" && cfg.quake?.subMode !== "info") syncEqRibbon(); }, 3500);
     })();
   </script>
 </body>
