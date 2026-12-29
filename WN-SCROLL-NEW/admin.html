@@ -6,283 +6,228 @@
   <title>WN風スクロール・新 管理画面 - L3-6 INFORMATION</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --card: #0f172a;
-      --line: #334155;
-      --ink: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #0284c7;
-      --ok: #16a34a;
-      --danger: #dc2626;
+      --bg: #0b1120; --panel: #111827; --card: #0f172a; --line: #334155;
+      --ink: #f8fafc; --muted: #94a3b8; --accent: #0284c7; --ok: #16a34a; --danger: #dc2626;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--ink);
-      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
-      padding: 24px;
-      line-height: 1.5;
-    }
+    body { background: var(--bg); color: var(--ink); font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; padding: 24px; line-height: 1.5; }
     .wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
-    .panel {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 18px;
-      display: grid;
-      gap: 14px;
-    }
-    .head {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 14px; }
+    .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
     h1 { font-size: 21px; font-weight: 900; }
     h2 { font-size: 16px; font-weight: 800; }
-    .sub { font-size: 13px; color: var(--muted); }
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    button, a.btn, label.btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 36px;
-      padding: 0 13px;
-      border-radius: 8px;
-      border: 1px solid #475569;
-      background: #1e293b;
-      color: var(--ink);
-      font-size: 13px;
-      font-weight: 700;
-      text-decoration: none;
-      cursor: pointer;
+    button, a.btn {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 13px;
+      border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: var(--ink);
+      font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer;
     }
+    button.active { outline: 2px solid #38bdf8; background: #0369a1; }
     button.primary { background: var(--accent); border-color: #38bdf8; }
     button.ok { background: var(--ok); border-color: #4ade80; }
     button.danger { background: var(--danger); border-color: #f87171; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; }
+    .box { background: var(--card); border: 1px solid #1e293b; border-radius: 10px; padding: 12px; display: grid; gap: 8px; }
+    label { font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+    input[type="text"] { width: 100%; padding: 8px 10px; border-radius: 7px; border: 1px solid #475569; background: #020617; color: var(--ink); font-size: 13px; }
     .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
     table { width: 100%; border-collapse: collapse; background: var(--card); }
-    th, td { border-bottom: 1px solid #1e293b; padding: 8px; text-align: left; vertical-align: middle; }
-    th { background: #020617; color: #cbd5e1; font-size: 12px; white-space: nowrap; }
-    input[type="text"] {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 7px;
-      border: 1px solid #475569;
-      background: #020617;
-      color: var(--ink);
-      font-size: 13px;
-    }
-    .col-slot { width: 210px; }
-    .col-title { width: 200px; }
-    .col-key { width: 220px; }
-    .col-act { width: 156px; white-space: nowrap; }
-    .status { font-size: 13px; font-weight: 700; color: #86efac; min-height: 20px; }
-    .hint { font-size: 12px; color: var(--muted); }
-    .chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: #1e293b;
-      border: 1px solid #475569;
-      font-size: 13px;
-      font-weight: 700;
-    }
-    .chip button {
-      min-height: 22px;
-      padding: 0 6px;
-      border-radius: 999px;
-      font-size: 11px;
-      background: #334155;
-    }
-    .warn-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .warn-add input { width: 260px; }
+    th, td { border-bottom: 1px solid #1e293b; padding: 8px; text-align: left; }
+    th { background: #020617; color: #cbd5e1; font-size: 12px; }
+    .status { font-size: 13px; font-weight: 700; color: #86efac; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <section class="panel">
       <div class="head">
-        <div>
-          <h1>WN風スクロール・新 管理画面（スプレッドシート代替）</h1>
-          <div class="sub">保存先：<code>localStorage</code>（<code>l36_wn_ticker_config_v1</code>）／同期：<code>BroadcastChannel</code>（<code>l36_wn_ticker_sync_v1</code>）</div>
-        </div>
+        <h1>WN風スクロール・新 管理画面（リアルタイム同期）</h1>
         <div class="toolbar">
           <a class="btn" href="./index.html" target="_blank" rel="noopener">表示画面を開く</a>
-          <button type="button" class="ok" id="btn-save">保存して反映</button>
+          <button type="button" class="ok" id="btn-sync-now">今すぐ再送信</button>
         </div>
       </div>
       <div class="toolbar">
-        <button type="button" class="primary" id="btn-add-item">＋ テロップ行を追加</button>
-        <button type="button" id="btn-demo">デモ読込</button>
-        <button type="button" id="btn-export">JSON書き出し</button>
-        <label class="btn">JSON読込<input type="file" id="file-import" accept="application/json" hidden /></label>
-        <button type="button" class="danger" id="btn-clear-items">テロップ全消去</button>
+        <button type="button" data-mode="normal" class="active">通常モード</button>
+        <button type="button" data-mode="breaking">速報モード</button>
+        <button type="button" data-mode="earthquake">地震SCROLLモード</button>
+        <button type="button" id="btn-dock-toggle">収納/出現切替</button>
+        <button type="button" class="primary" id="btn-add-item">＋ テロップ行</button>
+        <button type="button" id="btn-import-csv">CSV一括取込</button>
       </div>
-      <div class="status" id="status">準備完了</div>
+      <div class="status" id="status">待機中（入力・切替で即反映）</div>
     </section>
 
     <section class="panel">
-      <div class="head">
-        <h2>1. テロップ・時間帯（<code>items</code>）</h2>
-        <span class="hint">時間帯が空欄なら全時間帯で表示。例：<code>(火)12:00～23:59</code></span>
+      <h2>速報・地震発生時SCROLL（同レイアウト）</h2>
+      <div class="grid2">
+        <div class="box">
+          <strong>速報用</strong>
+          <label>タイトル<input type="text" id="brk-title" /></label>
+          <label>本文（<code>【速報】</code> 対応）<input type="text" id="brk-content" /></label>
+        </div>
+        <div class="box">
+          <strong>地震発生時SCROLL用</strong>
+          <label>タイトル<input type="text" id="eq-title" /></label>
+          <label>本文（<code>【震源・震度情報】</code> 対応）<input type="text" id="eq-content" /></label>
+        </div>
       </div>
+    </section>
+
+    <section class="panel">
+      <h2>通常テロップ一覧（<code>items</code>）</h2>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th class="col-slot">時間帯枠（slot）</th>
-              <th class="col-title">タイトル</th>
-              <th>テロップ内容（<code>"晴れ"</code> / <code>【最新見解】</code> 対応）</th>
-              <th class="col-act">操作</th>
+              <th style="width:200px;">時間帯枠</th>
+              <th style="width:200px;">タイトル</th>
+              <th>テロップ内容</th>
+              <th style="width:90px;">操作</th>
             </tr>
           </thead>
           <tbody id="items-tbody"></tbody>
         </table>
       </div>
     </section>
-
-    <section class="panel">
-      <div class="head">
-        <h2>2. アイコン・校章URL（<code>assets</code>）</h2>
-        <button type="button" class="primary" id="btn-add-asset">＋ アセット行を追加</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th class="col-key">キー名（例：晴れ / 校章・白）</th>
-              <th>画像URL（https://...）</th>
-              <th class="col-act">操作</th>
-            </tr>
-          </thead>
-          <tbody id="assets-tbody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="head">
-        <h2>3. 警報・注意報 強調候補（<code>warningCandidates</code>）</h2>
-        <span class="hint">テロップ内の <code>"大雨警報"</code> などがここに含まれると帯色マーカーで強調</span>
-      </div>
-      <div class="warn-add">
-        <input type="text" id="warn-input" placeholder="例：暴風雪警報、大雨注意報" />
-        <button type="button" class="primary" id="btn-add-warn">候補を追加</button>
-      </div>
-      <div class="chip-list" id="warn-chips"></div>
-    </section>
   </div>
 
   <script>
-(() => {
-  const STORAGE_KEY = "l36_wn_ticker_config_v1";
-  const BC_NAME = "l36_wn_ticker_sync_v1";
-  const SHEET_BASE =
-    "https://docs.google.com/spreadsheets/d/e/2PACX-1vTJUYJS2auF2NFhZt6lXQMGpbPsbyFjxvV5eZqg4UCbrgidith_9G4DpFBmXCcLDTiLrNUnonGmpQJl/pub";
+    (() => {
+      const STORAGE_KEY = "l36_wn_ticker_config_v1";
+      const BC_NAME = "l36_wn_ticker_sync_v1";
+      const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTJUYJS2auF2NFhZt6lXQMGpbPsbyFjxvV5eZqg4UCbrgidith_9G4DpFBmXCcLDTiLrNUnonGmpQJl/pub?output=csv";
 
-  const CSV_SOURCES = {
-    data: `${SHEET_BASE}?output=csv`,
-    gid0: `${SHEET_BASE}?gid=0&single=true&output=csv`,
-    input: `${SHEET_BASE}?gid=1506707524&single=true&output=csv`,
-    assets: `${SHEET_BASE}?gid=1764996114&single=true&output=csv`,
-    ref: `${SHEET_BASE}?gid=1929449407&single=true&output=csv`
-  };
+      const DEFAULT_CONFIG = {
+        mode: "normal",
+        bandMode: "auto",
+        emblemMode: "band",
+        docked: false,
+        breaking: { title: "ニュース速報", content: "【速報】校内連絡・最新情報が入り次第こちらに表示されます。" },
+        earthquake: { title: "地震情報", content: "【震源・震度情報】最大震度3 仙台市宮城野区・若林区ほか 津波の心配はありません。" },
+        items: [
+          { slot: "", title: "きょうの時間割", content: "【最新見解】admin.html からリアルタイム同期中。" },
+          { slot: "", title: "気象警報・注意報", content: "仙台市東部：現在、警報・注意報は発表されていません。" },
+          { slot: "", title: "鉄道運行情報", content: "JR仙石線・東北本線：\"平常運転\" にて運行中です。" }
+        ],
+        assets: {},
+        warningCandidates: ["大雨警報", "洪水警報", "暴風警報", "波浪警報", "大雪警報", "雷注意報", "強風注意報"]
+      };
 
-  let bc = null;
-  try {
-    bc = new BroadcastChannel(BC_NAME);
-  } catch {}
+      const tbody = document.getElementById("items-tbody");
+      const statusEl = document.getElementById("status");
+      const brkTitleEl = document.getElementById("brk-title");
+      const brkContentEl = document.getElementById("brk-content");
+      const eqTitleEl = document.getElementById("eq-title");
+      const eqContentEl = document.getElementById("eq-content");
 
-  function parseCsv(csv) {
-    const rows = [];
-    let row = [], cell = "", q = false;
-    for (let i = 0; i < csv.length; i++) {
-      const c = csv[i], n = csv[i + 1];
-      if (q) {
-        if (c === '"' && n === '"') { cell += '"'; i++; }
-        else if (c === '"') q = false;
-        else cell += c;
-      } else if (c === '"') q = true;
-      else if (c === ",") { row.push(cell); cell = ""; }
-      else if (c === "\r" && n === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; i++; }
-      else if (c === "\n" || c === "\r") { row.push(cell); rows.push(row); row = []; cell = ""; }
-      else cell += c;
-    }
-    if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-    return rows;
-  }
+      let state = loadState();
+      let bc = null;
+      try { bc = new BroadcastChannel(BC_NAME); } catch {}
 
-  function pushRealtimeConfig(cfg, statusText) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch {}
-    try {
-      bc?.postMessage({ type: "config", config: cfg, ts: Date.now() });
-    } catch {}
-    const statusEl = document.getElementById("status");
-    if (statusEl && statusText) statusEl.textContent = statusText;
-  }
+      const escAttr = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-  async function importAllSheetsCsv(collectFn, renderFn) {
-    const bust = (u) => `${u}${u.includes("?") ? "&" : "?"}_t=${Date.now()}`;
-    const [mainRes, inputRes, assetRes, refRes] = await Promise.all([
-      fetch(bust(CSV_SOURCES.data), { cache: "no-store" }),
-      fetch(bust(CSV_SOURCES.input), { cache: "no-store" }).catch(() => null),
-      fetch(bust(CSV_SOURCES.assets), { cache: "no-store" }).catch(() => null),
-      fetch(bust(CSV_SOURCES.ref), { cache: "no-store" }).catch(() => null)
-    ]);
-
-    const current = collectFn();
-    const nextItems = [];
-
-    if (mainRes?.ok) {
-      const rows = parseCsv(await mainRes.text()).slice(1);
-      for (const r of rows) {
-        const slot = (r[0] || "").trim();
-        const title = (r[1] || "").trim();
-        const content = (r[2] || "").trim();
-        if (title && content) nextItems.push({ slot, title, content });
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? { ...DEFAULT_CONFIG, ...JSON.parse(raw) } : structuredClone(DEFAULT_CONFIG);
+        } catch {
+          return structuredClone(DEFAULT_CONFIG);
+        }
       }
-    }
 
-    const nextAssets = { ...(current.assets || {}) };
-    if (assetRes?.ok) {
-      const rows = parseCsv(await assetRes.text());
-      for (const r of rows) {
-        const key = (r[0] || "").trim();
-        const url = (r[1] || "").trim();
-        if (key && /^https?:\/\//i.test(url)) nextAssets[key] = url;
+      function renderRows() {
+        tbody.innerHTML = state.items.map((r, i) => `
+          <tr data-idx="${i}">
+            <td><input type="text" class="f-slot" value="${escAttr(r.slot)}" placeholder="(火)12:00～23:59" /></td>
+            <td><input type="text" class="f-title" value="${escAttr(r.title)}" /></td>
+            <td><input type="text" class="f-content" value="${escAttr(r.content)}" /></td>
+            <td><button type="button" class="danger btn-del">削除</button></td>
+          </tr>
+        `).join("");
       }
-    }
 
-    const warnSet = new Set(current.warningCandidates || []);
-    const extractWarns = (txt) => {
-      const re = /[“"]([^”"]+)[”"]/g;
-      let m;
-      while ((m = re.exec(txt)) !== null) {
-        const cand = m[1].trim();
-        if (/警報|注意報/.test(cand)) warnSet.add(cand);
+      function syncFormFromState() {
+        brkTitleEl.value = state.breaking?.title ?? "";
+        brkContentEl.value = state.breaking?.content ?? "";
+        eqTitleEl.value = state.earthquake?.title ?? "";
+        eqContentEl.value = state.earthquake?.content ?? "";
+        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.mode));
+        renderRows();
       }
-    };
-    if (inputRes?.ok) extractWarns(await inputRes.text());
-    if (refRes?.ok) extractWarns(await refRes.text());
 
-    const merged = {
-      items: nextItems.length ? nextItems : current.items,
-      assets: nextAssets,
-      warningCandidates: [...warnSet]
-    };
+      function collectAndBroadcast(label = "リアルタイム反映済み") {
+        state.breaking = { title: brkTitleEl.value.trim(), content: brkContentEl.value.trim() };
+        state.earthquake = { title: eqTitleEl.value.trim(), content: eqContentEl.value.trim() };
+        state.items = [...tbody.querySelectorAll("tr")].map((tr) => ({
+          slot: tr.querySelector(".f-slot").value.trim(),
+          title: tr.querySelector(".f-title").value.trim(),
+          content: tr.querySelector(".f-content").value.trim()
+        })).filter((r) => r.title && r.content);
 
-    renderFn(merged);
-    pushRealtimeConfig(merged, `CSV一括取込完了（${merged.items.length}件）→ リアルタイム反映済み`);
-  }
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+        try { bc?.postMessage({ type: "config", config: state, ts: Date.now() }); } catch {}
+        statusEl.textContent = `${label}（${new Date().toLocaleTimeString("ja-JP")}）`;
+      }
 
-  window.L36AdminSync = { pushRealtimeConfig, importAllSheetsCsv };
-})();
-</script>
+      document.querySelectorAll("[data-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.mode = btn.dataset.mode;
+          syncFormFromState();
+          collectAndBroadcast(`モード切替：${state.mode}`);
+        });
+      });
+
+      document.getElementById("btn-dock-toggle").addEventListener("click", () => {
+        state.docked = !state.docked;
+        collectAndBroadcast(state.docked ? "収納送信" : "出現送信");
+      });
+
+      document.getElementById("btn-add-item").addEventListener("click", () => {
+        state.items.push({ slot: "", title: "新規項目", content: "" });
+        renderRows();
+        collectAndBroadcast("行追加");
+      });
+
+      tbody.addEventListener("click", (e) => {
+        if (e.target.classList.contains("btn-del")) {
+          const tr = e.target.closest("tr");
+          state.items.splice(Number(tr.dataset.idx), 1);
+          renderRows();
+          collectAndBroadcast("行削除");
+        }
+      });
+
+      document.addEventListener("input", (e) => {
+        if (e.target.matches("input[type='text']")) {
+          collectAndBroadcast("入力を即時同期");
+        }
+      });
+
+      document.getElementById("btn-sync-now").addEventListener("click", () => collectAndBroadcast("手動再送信"));
+
+      document.getElementById("btn-import-csv").addEventListener("click", async () => {
+        try {
+          const res = await fetch(`${CSV_URL}&_t=${Date.now()}`, { cache: "no-store" });
+          const text = await res.text();
+          const lines = text.split(/\r?\n/).slice(1).filter(Boolean);
+          const parsed = lines.map((line) => {
+            const cols = line.split(",").map((c) => c.replace(/^"|"$/g, "").trim());
+            return { slot: cols[0] || "", title: cols[1] || "", content: cols[2] || "" };
+          }).filter((r) => r.title && r.content);
+          if (parsed.length) {
+            state.items = parsed;
+            renderRows();
+            collectAndBroadcast(`CSV取込（${parsed.length}件）`);
+          }
+        } catch {
+          statusEl.textContent = "CSV取込に失敗しました";
+        }
+      });
+
+      syncFormFromState();
+      collectAndBroadcast("初期同期完了");
+    })();
+  </script>
 </body>
 </html>
