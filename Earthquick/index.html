@@ -3,42 +3,51 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>震度分布図 (OBS Overlay - 丸ポチ)</title>
+  <title>震度分布図 (WNI風 丸ポチ)</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map {
       margin: 0; width: 100%; height: 100%;
-      background: #0f172a; overflow: hidden;
+      background: #0b5fa5; overflow: hidden;
       font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
     }
     .hud-top {
-      position: fixed; top: 16px; left: 16px; right: 16px;
+      position: fixed; top: 14px; left: 14px; right: 14px;
       display: flex; justify-content: space-between; align-items: center;
-      background: rgba(15, 23, 42, 0.92); color: #fff; padding: 12px 18px;
-      border-left: 8px solid #ef4444; border-radius: 4px; z-index: 1000;
+      background: rgba(15, 23, 42, 0.88); color: #fff; padding: 10px 16px;
+      border-left: 7px solid #ef4444; border-radius: 4px; z-index: 1000;
       box-sizing: border-box;
     }
-    .hud-title { font-size: 20px; font-weight: 700; }
-    .hud-meta { font-size: 13px; opacity: 0.92; margin-top: 2px; }
-    .max-int { font-size: 28px; font-weight: 800; color: #fca5a5; white-space: nowrap; }
+    .hud-title { font-size: 19px; font-weight: 700; }
+    .hud-meta { font-size: 12px; opacity: 0.92; margin-top: 2px; }
+    .max-int { font-size: 26px; font-weight: 800; color: #fca5a5; white-space: nowrap; }
     .hud-legend {
-      position: fixed; left: 16px; bottom: 16px;
-      background: rgba(15, 23, 42, 0.92); color: #fff; padding: 10px 14px;
-      border-radius: 4px; font-size: 12px; display: flex; gap: 6px; z-index: 1000;
+      position: fixed; left: 14px; bottom: 14px;
+      background: rgba(15, 23, 42, 0.88); color: #fff; padding: 8px 12px;
+      border-radius: 4px; font-size: 12px; display: flex; gap: 5px; z-index: 1000;
     }
-    .chip { padding: 2px 7px; border-radius: 3px; color: #111; font-weight: 700; }
+    .chip { padding: 2px 7px; border-radius: 999px; font-weight: 800; border: 1px solid rgba(255,255,255,.7); }
     .controls {
-      position: fixed; right: 16px; bottom: 16px; z-index: 1000; display: flex; gap: 8px;
+      position: fixed; right: 14px; bottom: 14px; z-index: 1000; display: flex; gap: 6px;
     }
     .controls.hidden { display: none; }
     button {
-      padding: 7px 12px; border: 0; border-radius: 4px;
+      padding: 6px 10px; border: 0; border-radius: 4px;
       background: #1e293b; color: #fff; font-weight: 700; cursor: pointer;
     }
-    .epic-star {
-      color: #ef4444; font-size: 34px; line-height: 1;
-      text-shadow: 0 0 8px #fff, 0 0 16px #fff;
+    .epic-x {
+      color: #ef4444; font-size: 38px; font-weight: 900; line-height: 1;
+      text-shadow: 0 0 6px #fff, 0 0 12px rgba(0,0,0,.6);
       transform: translate(-50%, -50%);
+    }
+    .q-dot {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.92);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.55);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 900;
+      transform: translate(-50%, -50%);
+      box-sizing: border-box;
     }
   </style>
 </head>
@@ -47,52 +56,53 @@
 
   <div class="hud-top">
     <div>
-      <div class="hud-title" id="title">地震情報（テスト表示）</div>
+      <div class="hud-title" id="title">地震情報（WNI風テスト）</div>
       <div class="hud-meta" id="meta">震源：--- / M--.- / 深さ --km</div>
     </div>
     <div class="max-int" id="maxInt">最大震度 -</div>
   </div>
 
   <div class="hud-legend">
-    <span class="chip" style="background:#bae6fd;">1</span>
-    <span class="chip" style="background:#38bdf8;">2</span>
-    <span class="chip" style="background:#4ade80;">3</span>
-    <span class="chip" style="background:#facc15;">4</span>
-    <span class="chip" style="background:#fb923c;">5弱</span>
-    <span class="chip" style="background:#ea580c;color:#fff;">5強</span>
-    <span class="chip" style="background:#dc2626;color:#fff;">6弱</span>
-    <span class="chip" style="background:#991b1b;color:#fff;">6強</span>
-    <span class="chip" style="background:#581c87;color:#fff;">7</span>
+    <span class="chip" style="background:#5c6bc0;color:#fff;">1</span>
+    <span class="chip" style="background:#4dd0e1;color:#0f172a;">2</span>
+    <span class="chip" style="background:#7cb342;color:#fff;">3</span>
+    <span class="chip" style="background:#fdd835;color:#0f172a;">4</span>
+    <span class="chip" style="background:#fb8c00;color:#fff;">5弱</span>
+    <span class="chip" style="background:#e53935;color:#fff;">5強</span>
+    <span class="chip" style="background:#b71c1c;color:#fff;">6弱</span>
+    <span class="chip" style="background:#880e4f;color:#fff;">6強</span>
+    <span class="chip" style="background:#4a148c;color:#fff;">7</span>
   </div>
 
   <div class="controls" id="controls">
-    <button type="button" onclick="loadMock('tohoku')">テスト: 東北丸ポチ</button>
-    <button type="button" onclick="loadMock('reset')">全国俯瞰</button>
+    <button type="button" onclick="loadKantoDemo()">テスト: 関東密集</button>
     <button type="button" onclick="loadLive()">本番: P2P API取得</button>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const SCALE_STYLE = {
-      10: { label: '1',  color: '#bae6fd', text: '#111' },
-      20: { label: '2',  color: '#38bdf8', text: '#111' },
-      30: { label: '3',  color: '#4ade80', text: '#111' },
-      40: { label: '4',  color: '#facc15', text: '#111' },
-      45: { label: '5弱', color: '#fb923c', text: '#111' },
-      50: { label: '5強', color: '#ea580c', text: '#fff' },
-      55: { label: '6弱', color: '#dc2626', text: '#fff' },
-      60: { label: '6強', color: '#991b1b', text: '#fff' },
-      70: { label: '7',  color: '#581c87', text: '#fff' }
+    const SCALE = {
+      10: { label: '1',  bg: '#5c6bc0', fg: '#fff', z: 100 },
+      20: { label: '2',  bg: '#4dd0e1', fg: '#0f172a', z: 200 },
+      30: { label: '3',  bg: '#7cb342', fg: '#fff', z: 300 },
+      40: { label: '4',  bg: '#fdd835', fg: '#0f172a', z: 400 },
+      45: { label: '5弱', bg: '#fb8c00', fg: '#fff', z: 500 },
+      50: { label: '5強', bg: '#e53935', fg: '#fff', z: 600 },
+      55: { label: '6弱', bg: '#b71c1c', fg: '#fff', z: 700 },
+      60: { label: '6強', bg: '#880e4f', fg: '#fff', z: 800 },
+      70: { label: '7',  bg: '#4a148c', fg: '#fff', z: 900 }
     };
 
     if (new URLSearchParams(location.search).get('debug') === '0') {
       document.getElementById('controls').classList.add('hidden');
     }
 
-    const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([37.5, 139.5], 5);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      maxZoom: 12
+    const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([35.65, 139.75], 8);
+
+    // 国土地理院の航空写真/地形系タイル（無料・APIキー不要）
+    L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
+      maxZoom: 14,
+      opacity: 0.95
     }).addTo(map);
 
     const dotsLayer = L.layerGroup().addTo(map);
@@ -100,62 +110,68 @@
 
     function drawPoints(points) {
       dotsLayer.clearLayers();
-      for (const p of points) {
-        const st = SCALE_STYLE[p.scale];
+      // 震度が高い丸ポチが前面に来るようにソート
+      const sorted = [...points].sort((a, b) => (SCALE[a.scale]?.z ?? 0) - (SCALE[b.scale]?.z ?? 0));
+      for (const p of sorted) {
+        const st = SCALE[p.scale];
         if (!st) continue;
         const icon = L.divIcon({
           className: '',
-          html: `<div style="
-            width:22px;height:22px;border-radius:50%;
-            background:${st.color};color:${st.text};
-            border:2px solid #0f172a;font-size:11px;font-weight:800;
-            display:flex;align-items:center;justify-content:center;
-            transform:translate(-50%,-50%);box-shadow:0 0 4px rgba(0,0,0,.45);
-          ">${st.label}</div>`,
+          html: `<div class="q-dot" style="background:${st.bg};color:${st.fg};">${st.label}</div>`,
           iconSize: [0, 0]
         });
-        L.marker([p.lat, p.lon], { icon }).addTo(dotsLayer);
+        L.marker([p.lat, p.lon], { icon, zIndexOffset: st.z }).addTo(dotsLayer);
       }
     }
 
     function renderQuake(data) {
-      const st = SCALE_STYLE[data.maxScale];
+      const maxSt = SCALE[data.maxScale];
       document.getElementById('title').textContent = `地震情報（${data.time}）`;
       document.getElementById('meta').textContent =
         `震源：${data.hypocenter} / M${data.mag} / 深さ ${data.depth}`;
-      document.getElementById('maxInt').textContent = `最大震度 ${st ? st.label : '-'}`;
+      document.getElementById('maxInt').textContent = `最大震度 ${maxSt ? maxSt.label : '-'}`;
 
       if (epicMarker) map.removeLayer(epicMarker);
-      const starIcon = L.divIcon({
+      const xIcon = L.divIcon({
         className: '',
-        html: '<div class="epic-star">★</div>',
+        html: '<div class="epic-x">×</div>',
         iconSize: [0, 0]
       });
-      epicMarker = L.marker([data.lat, data.lon], { icon: starIcon }).addTo(map);
+      epicMarker = L.marker([data.lat, data.lon], { icon: xIcon, zIndexOffset: 2000 }).addTo(map);
 
       drawPoints(data.points || []);
-      map.flyTo([data.lat, data.lon], data.zoom ?? 6, { duration: 0.8 });
+      map.setView([data.lat, data.lon], data.zoom ?? 8);
     }
 
-    function loadMock(mode) {
-      if (mode === 'reset') {
-        renderQuake({
-          time: '待機中', hypocenter: '---', mag: '--.-', depth: '--km',
-          lat: 37.5, lon: 139.5, maxScale: null, zoom: 5, points: []
-        });
-        return;
-      }
+    function loadKantoDemo() {
+      // 画像に近い「東京湾周辺に3、周囲に2と1が密集」するデモ点群
+      const pts = [];
+      const addGrid = (lat0, lon0, rows, cols, stepLat, stepLon, scaleFn) => {
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const lat = lat0 + r * stepLat + (Math.sin(r * 7 + c * 3) * 0.03);
+            const lon = lon0 + c * stepLon + (Math.cos(r * 5 + c * 11) * 0.04);
+            pts.push({ lat, lon, scale: scaleFn(lat, lon) });
+          }
+        }
+      };
+      addGrid(35.15, 139.2, 16, 18, 0.09, 0.11, (lat, lon) => {
+        const d = Math.hypot((lat - 35.58) * 1.2, (lon - 139.78));
+        if (d < 0.16) return 30;
+        if (d < 0.55) return 20;
+        return 10;
+      });
+
       renderQuake({
-        time: '2026/12/31 23:58', hypocenter: '宮城県沖', mag: '6.4', depth: '50km',
-        lat: 38.3, lon: 141.8, maxScale: 50, zoom: 6,
-        points: [
-          { lat: 38.268, lon: 140.872, scale: 50 }, // 仙台
-          { lat: 38.436, lon: 141.302, scale: 45 }, // 石巻
-          { lat: 37.750, lon: 140.467, scale: 40 }, // 福島
-          { lat: 39.703, lon: 141.152, scale: 30 }, // 盛岡
-          { lat: 38.255, lon: 140.339, scale: 40 }, // 山形
-          { lat: 36.341, lon: 140.446, scale: 30 }  // 水戸
-        ]
+        time: '2026/12/25 08:00',
+        hypocenter: '東京湾',
+        mag: '4.8',
+        depth: '70km',
+        lat: 35.42,
+        lon: 139.70,
+        maxScale: 30,
+        zoom: 8,
+        points: pts
       });
     }
 
@@ -166,16 +182,15 @@
         const q = list[0];
         if (!q || !q.earthquake) return;
         const eq = q.earthquake;
-        // P2Pのpointsは緯度経度を持たないため、まずは震源付近の簡易表示（後で市区町村座標辞書と突合）
         renderQuake({
           time: eq.time || '不明',
           hypocenter: eq.hypocenter?.name || '調査中',
           mag: eq.hypocenter?.magnitude ?? '-',
           depth: eq.hypocenter?.depth != null ? `${eq.hypocenter.depth}km` : '調査中',
-          lat: eq.hypocenter?.latitude ?? 36.5,
-          lon: eq.hypocenter?.longitude ?? 138.5,
+          lat: eq.hypocenter?.latitude ?? 35.6,
+          lon: eq.hypocenter?.longitude ?? 139.7,
           maxScale: eq.maxScale,
-          zoom: 6,
+          zoom: 8,
           points: []
         });
       } catch (e) {
@@ -184,7 +199,7 @@
       }
     }
 
-    loadMock('tohoku');
+    loadKantoDemo();
   </script>
 </body>
 </html>
