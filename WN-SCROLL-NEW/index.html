@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WN風スクロール・新 - L3-6 INFORMATION</title>
+  <title>WN風スクロール・新（通常/速報/地震） - L3-6 INFORMATION</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@900&family=Zen+Kaku+Gothic+New:wght@900&display=swap');
 
@@ -79,6 +79,14 @@
       --right-fg: #ffffff;
       --opinion-bg: var(--band-bg);
       --opinion-fg: #ffffff;
+    }
+
+    /* 地震発生時SCROLL同系レイアウト強調 */
+    #one-tier-stage[data-mode="earthquake"] .bar-body-clip {
+      background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 75%, #fed7aa 100%);
+    }
+    #one-tier-stage[data-mode="breaking"] .bar-body-clip {
+      background: linear-gradient(180deg, #fefce8 0%, #ffffff 65%, #f1f5f9 100%);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -231,6 +239,10 @@
       background: var(--opinion-bg); color: var(--opinion-fg); box-shadow: var(--band-highlight);
       transition: background 0.3s ease, color 0.3s ease;
     }
+    .eq-badge {
+      display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 6px;
+      margin-right: 8px; background: #991b1b; color: #ffffff; font-weight: 900;
+    }
 
     .pill-controls { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; z-index: 10; }
     .pill-btn {
@@ -245,37 +257,13 @@
     .pill-btn.active { outline: 3px solid #0f172a; box-shadow: 0 0 0 2px #ffffff, 0 4px 12px rgba(0,0,0,0.35); }
     .pill-ctrl-divider { width: 2px; height: 24px; margin: 0 2px; border-radius: 999px; background: rgba(255,255,255,0.85); }
 
-    body.is-ui-hidden .pill-controls,
-    body.is-ui-hidden .config-modal { display: none; }
-
-    .config-modal {
-      position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 30;
-      width: min(940px, calc(100vw - 32px)); max-height: 76vh;
-      background: rgba(15, 23, 42, 0.97); color: #f8fafc;
-      border: 1px solid #38bdf8; border-radius: 12px; padding: 14px;
-      display: none; flex-direction: column; gap: 10px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65); font-weight: 500;
-    }
-    .config-modal.is-open { display: flex; }
-    .config-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
-    .config-textarea {
-      width: 100%; height: 280px; padding: 10px; border-radius: 8px;
-      border: 1px solid #475569; background: #020617; color: #e2e8f0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; resize: vertical;
-    }
-    .config-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
-    .config-btns { display: flex; flex-wrap: wrap; gap: 8px; }
-    .config-btns button, .config-btns label.btn-file {
-      padding: 6px 12px; border-radius: 7px; border: 1px solid #475569;
-      background: #1e293b; color: #f8fafc; font-size: 13px; cursor: pointer; font-weight: 700;
-    }
-    .config-btns button.primary { background: #0284c7; border-color: #38bdf8; }
+    body.is-ui-hidden .pill-controls { display: none; }
   </style>
 </head>
 <body>
   <div id="chroma-ticker-root" class="chroma-ticker-root">
     <div id="broadcast-frame" class="broadcast-frame">
-      <div id="one-tier-stage" class="one-tier-stage" data-band="blue">
+      <div id="one-tier-stage" class="one-tier-stage" data-band="blue" data-mode="normal">
         <div class="single-bar-outer">
           <div id="bar-left-content-group" class="bar-left-content-group">
             <section class="bar-title-zone" aria-label="タイトル">
@@ -308,7 +296,11 @@
         </div>
       </div>
 
-      <div id="pill-controls" class="pill-controls" role="group" aria-label="帯色・校章・表示操作">
+      <div id="pill-controls" class="pill-controls" role="group" aria-label="モード・帯色・校章・表示操作">
+        <button type="button" class="pill-btn pill-btn--dark active" data-mode="normal">通常</button>
+        <button type="button" class="pill-btn pill-btn--yellow" data-mode="breaking">速報</button>
+        <button type="button" class="pill-btn pill-btn--red" data-mode="earthquake">地震</button>
+        <span class="pill-ctrl-divider" aria-hidden="true"></span>
         <button type="button" class="pill-btn pill-btn--auto active" data-band-mode="auto">自動</button>
         <button type="button" class="pill-btn pill-btn--blue" data-band-mode="blue">青</button>
         <button type="button" class="pill-btn pill-btn--yellow" data-band-mode="yellow">黄</button>
@@ -320,27 +312,8 @@
         <span class="pill-ctrl-divider" aria-hidden="true"></span>
         <button type="button" id="btn-dock" class="pill-btn pill-btn--dark">収納</button>
         <button type="button" id="btn-undock" class="pill-btn pill-btn--dark">出現</button>
-        <button type="button" id="btn-config" class="pill-btn pill-btn--dark">設定</button>
+        <a class="pill-btn pill-btn--dark" href="./admin.html" style="text-decoration:none;display:inline-flex;align-items:center;">管理画面</a>
       </div>
-
-      <section id="config-modal" class="config-modal" aria-label="テロップ設定">
-        <div class="config-head">
-          <span>ローカルテロップ設定（JSON：items / assets / warningCandidates）</span>
-          <span id="config-msg" style="color:#38bdf8;font-size:12px;"></span>
-        </div>
-        <textarea id="config-textarea" class="config-textarea"></textarea>
-        <div class="config-actions">
-          <div class="config-btns">
-            <button type="button" id="btn-config-demo">デモ読込</button>
-            <button type="button" id="btn-config-export">JSON書き出し</button>
-            <label class="btn-file">JSON読込<input type="file" id="file-config-import" accept="application/json" hidden /></label>
-          </div>
-          <div class="config-btns">
-            <button type="button" id="btn-config-close">閉じる</button>
-            <button type="button" class="primary" id="btn-config-save">保存して反映</button>
-          </div>
-        </div>
-      </section>
     </div>
   </div>
 
@@ -350,35 +323,29 @@
       const BC_NAME = "l36_wn_ticker_sync_v1";
 
       const EMBLEM_URLS = {
-        blue: "https://i.postimg.cc/3NnGybRN/xiao-zhang-qing.png",
-        yellow: "https://i.postimg.cc/BbMF8w68/xiao-zhang-huang.png",
-        red: "https://i.postimg.cc/wM0Ntbv7/xiao-zhang-chi.png",
         white: "https://i.postimg.cc/FHBzcv8X/Yg-Y6FNRVa4Zpgv-S1795942468-1795942528-2.png",
         black: "https://i.postimg.cc/0yBjmvFq/Yg-Y6FNRVa4Zpgv-S1795942468-1795942528.png"
       };
 
       const DEFAULT_CONFIG = {
-        items: [
-          {
-            slot: "",
-            title: "きょうの時間割",
-            content: "【最新見解】スプレッドシート非依存モードで稼働中。1〜6校時の連絡は設定ボタンから即時更新できます。"
-          },
-          {
-            slot: "",
-            title: "気象警報・注意報",
-            content: "仙台市東部：現在、警報・注意報は発表されていません。"
-          },
-          {
-            slot: "",
-            title: "鉄道運行情報",
-            content: "JR仙石線・東北本線：\"平常運転\" にて運行中です。"
-          }
-        ],
-        assets: {
-          "校章・白": EMBLEM_URLS.white,
-          "校章・黒": EMBLEM_URLS.black
+        mode: "normal",
+        bandMode: "auto",
+        emblemMode: "band",
+        docked: false,
+        breaking: {
+          title: "ニュース速報",
+          content: "【速報】校内連絡・最新情報が入り次第こちらに表示されます。"
         },
+        earthquake: {
+          title: "地震情報",
+          content: "【震源・震度情報】最大震度3 仙台市宮城野区・若林区ほか 津波の心配はありません。"
+        },
+        items: [
+          { slot: "", title: "きょうの時間割", content: "【最新見解】admin.html からリアルタイム同期中。" },
+          { slot: "", title: "気象警報・注意報", content: "仙台市東部：現在、警報・注意報は発表されていません。" },
+          { slot: "", title: "鉄道運行情報", content: "JR仙石線・東北本線：\"平常運転\" にて運行中です。" }
+        ],
+        assets: { "校章・白": EMBLEM_URLS.white, "校章・黒": EMBLEM_URLS.black },
         warningCandidates: ["大雨警報", "洪水警報", "暴風警報", "波浪警報", "大雪警報", "雷注意報", "強風注意報"]
       };
 
@@ -404,16 +371,14 @@
       const rightCurEl = document.getElementById("pill-right-current");
       const rightNextEl = document.getElementById("pill-right-next");
       const controlsEl = document.getElementById("pill-controls");
-      const modalEl = document.getElementById("config-modal");
-      const textareaEl = document.getElementById("config-textarea");
-      const msgEl = document.getElementById("config-msg");
 
+      let configData = structuredClone(DEFAULT_CONFIG);
+      let mode = "normal";
       let bandMode = "auto";
       let autoBand = "blue";
       let emblemMode = "band";
       let assetMap = new Map();
       let warningCandidates = new Set(DEFAULT_CONFIG.warningCandidates);
-      let configData = structuredClone(DEFAULT_CONFIG);
 
       let items = DEFAULT_CONFIG.items.slice();
       let currentIndex = 0;
@@ -421,8 +386,11 @@
       let lastFrameMs = 0;
       let isTitleAnimating = false;
       let isRightAnimating = false;
+
+      // 時計・校章の位相はモード変更でリセットしない
       let rightShowEmblem = false;
       let currentTitleText = "きょうの時間割";
+      let lastSignature = "";
 
       const esc = (s) =>
         String(s ?? "").replace(/[&<>"']/g, (m) => ({
@@ -430,39 +398,36 @@
         }[m]));
 
       const normSlot = (s) =>
-        String(s || "")
-          .replace(/（/g, "(").replace(/）/g, ")")
-          .replace(/[~〜]/g, "～").replace(/:/g, "：")
-          .replace(/\s+/g, "").trim();
+        String(s || "").replace(/（/g, "(").replace(/）/g, ")").replace(/[~〜]/g, "～").replace(/:/g, "：").replace(/\s+/g, "").trim();
 
       const normAssetKey = (s) =>
-        String(s ?? "").trim().toLowerCase()
-          .replace(/\.(png|jpe?g|webp|gif|svg)$/i, "")
-          .replace(/[・\s ]+/g, "");
+        String(s ?? "").trim().toLowerCase().replace(/\.(png|jpe?g|webp|gif|svg)$/i, "").replace(/[・\s ]+/g, "");
 
       const getSlotKey = (now = new Date()) =>
         `(${DOW[now.getDay()]})${now.getHours() >= 12 ? "12:00～23:59" : "00:00～11:59"}`;
 
       function getEffectiveBand() {
-        return bandMode === "auto" ? autoBand : bandMode;
+        if (mode === "earthquake") return "red";
+        if (bandMode === "auto") {
+          return mode === "breaking" ? "yellow" : autoBand;
+        }
+        return bandMode;
       }
 
       function getEmblemUrl() {
         const band = getEffectiveBand();
-        const targetTone =
+        const tone =
           emblemMode === "white" ? "white" :
           emblemMode === "black" ? "black" :
           band === "yellow" ? "black" : "white";
-
-        const sheetKeys = targetTone === "black"
-          ? ["校章・黒", "校章黒", "校章(黒)", "emblem-black", "emblem_black", "校章"]
-          : ["校章・白", "校章白", "校章(白)", "emblem-white", "emblem_white", "校章"];
-
-        for (const k of sheetKeys) {
+        const keys = tone === "black"
+          ? ["校章・黒", "校章黒", "校章(黒)", "emblem-black", "校章"]
+          : ["校章・白", "校章白", "校章(白)", "emblem-white", "校章"];
+        for (const k of keys) {
           const u = assetMap.get(normAssetKey(k));
           if (u) return u;
         }
-        return EMBLEM_URLS[targetTone] || EMBLEM_URLS.white;
+        return EMBLEM_URLS[tone];
       }
 
       function getClockText() {
@@ -474,9 +439,7 @@
         if (!el) return;
         if (showEmblem) {
           const url = getEmblemUrl();
-          el.innerHTML = url
-            ? `<img src="${esc(url)}" alt="校章" class="pill-right-emblem" referrerpolicy="no-referrer" />`
-            : `<div class="time-live-wrap"><span class="live-mini-text">LIVE</span><span class="pill-right-label">${esc(getClockText())}</span></div>`;
+          el.innerHTML = `<img src="${esc(url)}" alt="校章" class="pill-right-emblem" referrerpolicy="no-referrer" />`;
         } else {
           el.innerHTML = `<div class="time-live-wrap"><span class="live-mini-text">LIVE</span><span id="pill-clock-label" class="pill-right-label">${esc(getClockText())}</span></div>`;
         }
@@ -485,18 +448,16 @@
       function switchRightSlide() {
         if (!rightCurEl || !rightNextEl || isRightAnimating) return;
         isRightAnimating = true;
-        const nextShowEmblem = !rightShowEmblem;
-        renderRightSlideContent(rightNextEl, nextShowEmblem);
+        const nextShow = !rightShowEmblem;
+        renderRightSlideContent(rightNextEl, nextShow);
         rightNextEl.style.display = "flex";
         rightCurEl.classList.remove("slide-up-out", "slide-up-in");
         rightNextEl.classList.remove("slide-up-out", "slide-up-in");
         void rightCurEl.offsetWidth;
-
         rightCurEl.classList.add("slide-up-out");
         rightNextEl.classList.add("slide-up-in");
-
         setTimeout(() => {
-          rightShowEmblem = nextShowEmblem;
+          rightShowEmblem = nextShow;
           renderRightSlideContent(rightCurEl, rightShowEmblem);
           rightCurEl.classList.remove("slide-up-out", "slide-up-in");
           rightNextEl.classList.remove("slide-up-out", "slide-up-in");
@@ -520,10 +481,9 @@
         span.style.transform = "scaleX(1)";
         const cs = getComputedStyle(slideEl);
         const avail = Math.max(60, slideEl.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 4);
-        const naturalW = span.scrollWidth || span.getBoundingClientRect().width || 0;
+        const naturalW = span.scrollWidth || 0;
         if (naturalW > avail && naturalW > 0) {
-          const scaleX = Math.max(TITLE_MIN_SCALE_X, avail / naturalW);
-          span.style.transform = `scaleX(${scaleX.toFixed(4)})`;
+          span.style.transform = `scaleX(${Math.max(TITLE_MIN_SCALE_X, avail / naturalW).toFixed(4)})`;
         }
       }
 
@@ -539,14 +499,11 @@
         titleNextEl.innerHTML = `<span class="fit-text">${esc(nextTitle)}</span>`;
         titleNextEl.style.display = "flex";
         fitTitleElement(titleNextEl);
-
         titleCurEl.classList.remove("slide-right-out", "slide-right-in");
         titleNextEl.classList.remove("slide-right-out", "slide-right-in");
         void titleCurEl.offsetWidth;
-
         titleCurEl.classList.add("slide-right-out");
         titleNextEl.classList.add("slide-right-in");
-
         setTimeout(() => {
           titleCurEl.innerHTML = `<span class="fit-text">${esc(nextTitle)}</span>`;
           fitTitleElement(titleCurEl);
@@ -558,18 +515,9 @@
         }, TITLE_MS);
       }
 
-      function highlightTemperatures(html, title) {
-        if (!/天気|気温|週間/.test(title)) return html;
-        return html
-          .replace(/(最高気温[^0-9\-+±]*?)([+-]?\d+(?:\.\d+)?(?:℃|°C|度)?(?:\s*[（(]?前日比\s*[+-±]?\d+(?:\.\d+)?(?:℃|°C|度)?[）)]?)?)/g,
-            (_m, label, val) => `${label}<span class="temp-hi">${val}</span>`)
-          .replace(/(最低気温[^0-9\-+±]*?)([+-]?\d+(?:\.\d+)?(?:℃|°C|度)?(?:\s*[（(]?前日比\s*[+-±]?\d+(?:\.\d+)?(?:℃|°C|度)?[）)]?)?)/g,
-            (_m, label, val) => `${label}<span class="temp-lo">${val}</span>`);
-      }
-
       function getTrainStyle(statusText) {
-        for (const entry of TRAIN_ORIGINAL_STYLES) {
-          if (entry.re.test(statusText)) return { bg: entry.bg, fg: entry.fg };
+        for (const e of TRAIN_ORIGINAL_STYLES) {
+          if (e.re.test(statusText)) return { bg: e.bg, fg: e.fg };
         }
         return { bg: "#1d4ed8", fg: "#ffffff" };
       }
@@ -578,247 +526,198 @@
         const raw = String(rawText ?? "");
         const tokens = [];
         const stash = (html) => {
-          const key = `\u0000TOK${tokens.length}\u0000`;
+          const k = `\u0000TOK${tokens.length}\u0000`;
           tokens.push(html);
-          return key;
+          return k;
         };
 
         let work = raw.replace(/[“"]([^”"]*?)[”"]/g, (_full, inner) => {
-          const trimmed = String(inner || "").trim();
-          if (!trimmed) return "";
-
-          const base = trimmed.replace(/\.(png|jpe?g|webp|gif|svg)$/i, "");
-          const iconUrl = assetMap.get(normAssetKey(base)) || assetMap.get(normAssetKey(trimmed));
-          if (iconUrl) {
-            return stash(`<img src="${esc(iconUrl)}" alt="${esc(base)}" class="scroll-wx-icon" referrerpolicy="no-referrer" />`);
+          const t = String(inner || "").trim();
+          if (!t) return "";
+          const base = t.replace(/\.(png|jpe?g|webp|gif|svg)$/i, "");
+          const iconUrl = assetMap.get(normAssetKey(base)) || assetMap.get(normAssetKey(t));
+          if (iconUrl) return stash(`<img src="${esc(iconUrl)}" alt="${esc(base)}" class="scroll-wx-icon" referrerpolicy="no-referrer" />`);
+          if (/気象警報・注意報/.test(title) && warningCandidates.has(t)) {
+            const cls = /特別警報/.test(t) ? "warn-marker--special" : /危険警報/.test(t) ? "warn-marker--danger" : /警報/.test(t) ? "warn-marker--warning" : "warn-marker--advisory";
+            return stash(`<span class="warn-marker ${cls}">${esc(t)}</span>`);
           }
-
-          if (/気象警報・注意報/.test(title)) {
-            if (warningCandidates.has(trimmed)) {
-              let cls = "warn-marker--advisory";
-              if (/特別警報/.test(trimmed)) cls = "warn-marker--special";
-              else if (/危険警報/.test(trimmed)) cls = "warn-marker--danger";
-              else if (/警報/.test(trimmed)) cls = "warn-marker--warning";
-              return stash(`<span class="warn-marker ${cls}">${esc(trimmed)}</span>`);
-            }
-            return stash(`<span>${esc(trimmed)}</span>`);
-          }
-
           if (/鉄道運行情報/.test(title)) {
-            const st = getTrainStyle(trimmed);
-            return stash(`<span class="train-marker" style="background:${esc(st.bg)};color:${esc(st.fg)};">${esc(trimmed)}</span>`);
+            const st = getTrainStyle(t);
+            return stash(`<span class="train-marker" style="background:${esc(st.bg)};color:${esc(st.fg)};">${esc(t)}</span>`);
           }
-
-          return stash(`<span>${esc(trimmed)}</span>`);
+          return stash(`<span>${esc(t)}</span>`);
         });
 
-        work = work.replace(/【(最新見解|週間の最新見解)】/g, (_m, label) =>
-          stash(`<span class="opinion-marker">${esc(label)}</span>`)
-        );
+        work = work.replace(/【(最新見解|週間の最新見解)】/g, (_m, label) => stash(`<span class="opinion-marker">${esc(label)}</span>`));
+        work = work.replace(/【(速報|震源・震度情報|津波情報)】/g, (_m, label) => stash(`<span class="eq-badge">${esc(label)}</span>`));
 
         let html = esc(work);
-        html = highlightTemperatures(html, title);
-        html = html.replace(/\u0000TOK(\d+)\u0000/g, (_m, idx) => tokens[Number(idx)] ?? "");
+        html = html.replace(/\u0000TOK(\d+)\u0000/g, (_m, i) => tokens[Number(i)] ?? "");
         return html;
       }
 
-      function syncButtons() {
-        controlsEl?.querySelectorAll("[data-band-mode]").forEach((btn) => {
-          btn.classList.toggle("active", btn.getAttribute("data-band-mode") === bandMode);
-        });
-        controlsEl?.querySelectorAll("[data-emblem-mode]").forEach((btn) => {
-          btn.classList.toggle("active", btn.getAttribute("data-emblem-mode") === emblemMode);
-        });
-      }
-
-      function applyBandMode() {
-        const effective = getEffectiveBand();
-        if (stageEl) stageEl.setAttribute("data-band", effective);
-        syncButtons();
-        renderRightSlideContent(rightCurEl, rightShowEmblem);
-      }
-
-      function judgeWarningBand(text) {
-        const raw = String(text || "").trim();
-        if (!raw || /発表されていません/.test(raw)) return "blue";
-        if (/特別警報|危険警報|警報|避難指示|緊急/.test(raw)) return "red";
-        if (/注意報/.test(raw)) return "yellow";
-        return "blue";
-      }
-
-      function applyConfig(cfg, shouldRestart = true) {
-        const safeItems = Array.isArray(cfg?.items)
-          ? cfg.items
-              .map((r) => ({
-                slot: String(r?.slot ?? "").trim(),
-                title: String(r?.title ?? "").trim(),
-                content: String(r?.content ?? "").trim()
-              }))
-              .filter((r) => r.title && r.content)
-          : [];
-
-        configData = {
-          items: safeItems.length ? safeItems : DEFAULT_CONFIG.items.slice(),
-          assets: cfg?.assets && typeof cfg.assets === "object" ? cfg.assets : DEFAULT_CONFIG.assets,
-          warningCandidates: Array.isArray(cfg?.warningCandidates)
-            ? cfg.warningCandidates.map((s) => String(s).trim()).filter(Boolean)
-            : DEFAULT_CONFIG.warningCandidates.slice()
-        };
-
-        const map = new Map();
-        for (const [k, v] of Object.entries(configData.assets)) {
-          if (/^https?:\/\//i.test(String(v || "").trim())) {
-            const nk = normAssetKey(k);
-            if (nk) map.set(nk, String(v).trim());
-          }
+      function getActiveSourceItems() {
+        if (mode === "breaking") {
+          return [{ title: configData.breaking?.title || "ニュース速報", content: configData.breaking?.content || "" }].filter((x) => x.title && x.content);
         }
-        assetMap = map;
-        warningCandidates = new Set(configData.warningCandidates);
-
+        if (mode === "earthquake") {
+          return [{ title: configData.earthquake?.title || "地震情報", content: configData.earthquake?.content || "" }].filter((x) => x.title && x.content);
+        }
         const slot = normSlot(getSlotKey(new Date()));
         const slotRows = configData.items.filter((r) => r.slot && normSlot(r.slot) === slot);
-        items = slotRows.length ? slotRows : configData.items.slice();
-
-        const warnItem = items.find((x) => x.title === "気象警報・注意報");
-        autoBand = judgeWarningBand(warnItem ? warnItem.content : "");
-        applyBandMode();
-
-        if (shouldRestart) {
-          currentIndex = 0;
-          spawnItem(0);
-        }
+        return slotRows.length ? slotRows : configData.items.slice();
       }
 
-      function loadConfigFromStorage() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return DEFAULT_CONFIG;
-          return JSON.parse(raw);
-        } catch {
-          return DEFAULT_CONFIG;
-        }
+      function syncButtons() {
+        controlsEl?.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+        controlsEl?.querySelectorAll("[data-band-mode]").forEach((b) => b.classList.toggle("active", b.dataset.bandMode === bandMode));
+        controlsEl?.querySelectorAll("[data-emblem-mode]").forEach((b) => b.classList.toggle("active", b.dataset.emblemMode === emblemMode));
       }
 
-      function saveConfigToStorage(cfg, broadcast = true) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch {}
-        if (broadcast) {
-          try {
-            const bc = new BroadcastChannel(BC_NAME);
-            bc.postMessage({ type: "config", config: cfg, ts: Date.now() });
-            bc.close();
-          } catch {}
-        }
-      }
-
-      function spawnItem(index) {
+      function spawnItem(index, forceResetScroll = true) {
         if (!bodyTrackEl || !items.length) return;
         currentIndex = index % items.length;
         const item = items[currentIndex];
         animateTitleTo(item.title);
         bodyTrackEl.innerHTML = `<span class="pill-body-inner">${formatContentHtml(item.title, item.content)}</span>`;
-        const parentW = bodyTrackEl.parentElement?.clientWidth || 1400;
-        scrollX = parentW + 24;
-        bodyTrackEl.style.transform = `translate3d(${scrollX}px, -50%, 0)`;
+        if (forceResetScroll) {
+          const parentW = bodyTrackEl.parentElement?.clientWidth || 1400;
+          scrollX = parentW + 24;
+          bodyTrackEl.style.transform = `translate3d(${scrollX}px, -50%, 0)`;
+        }
+      }
+
+      function applyConfig(rawCfg, { keepScroll = true } = {}) {
+        const cfg = {
+          mode: ["normal", "breaking", "earthquake"].includes(rawCfg?.mode) ? rawCfg.mode : "normal",
+          bandMode: ["auto", "blue", "yellow", "red"].includes(rawCfg?.bandMode) ? rawCfg.bandMode : "auto",
+          emblemMode: ["band", "white", "black"].includes(rawCfg?.emblemMode) ? rawCfg.emblemMode : "band",
+          docked: Boolean(rawCfg?.docked),
+          breaking: {
+            title: String(rawCfg?.breaking?.title ?? DEFAULT_CONFIG.breaking.title).trim() || DEFAULT_CONFIG.breaking.title,
+            content: String(rawCfg?.breaking?.content ?? DEFAULT_CONFIG.breaking.content).trim()
+          },
+          earthquake: {
+            title: String(rawCfg?.earthquake?.title ?? DEFAULT_CONFIG.earthquake.title).trim() || DEFAULT_CONFIG.earthquake.title,
+            content: String(rawCfg?.earthquake?.content ?? DEFAULT_CONFIG.earthquake.content).trim()
+          },
+          items: Array.isArray(rawCfg?.items) && rawCfg.items.length ? rawCfg.items : DEFAULT_CONFIG.items.slice(),
+          assets: rawCfg?.assets && typeof rawCfg.assets === "object" ? rawCfg.assets : DEFAULT_CONFIG.assets,
+          warningCandidates: Array.isArray(rawCfg?.warningCandidates) ? rawCfg.warningCandidates : DEFAULT_CONFIG.warningCandidates.slice()
+        };
+
+        const sig = JSON.stringify(cfg);
+        configData = cfg;
+        mode = cfg.mode;
+        bandMode = cfg.bandMode;
+        emblemMode = cfg.emblemMode;
+
+        const map = new Map();
+        for (const [k, v] of Object.entries(cfg.assets)) {
+          if (/^https?:\/\//i.test(String(v || "").trim())) map.set(normAssetKey(k), String(v).trim());
+        }
+        assetMap = map;
+        warningCandidates = new Set(cfg.warningCandidates);
+
+        items = getActiveSourceItems();
+        const warnItem = configData.items.find((x) => x.title === "気象警報・注意報");
+        autoBand = (!warnItem || /発表されていません/.test(warnItem.content)) ? "blue" : /特別警報|危険警報|警報/.test(warnItem.content) ? "red" : "yellow";
+
+        if (stageEl) {
+          stageEl.setAttribute("data-mode", mode);
+          stageEl.setAttribute("data-band", getEffectiveBand());
+          stageEl.classList.toggle("is-docked", cfg.docked);
+        }
+        syncButtons();
+
+        // 右枠の時計/校章は現在の rightShowEmblem を維持したまま見た目だけ更新
+        renderRightSlideContent(rightCurEl, rightShowEmblem);
+
+        if (sig !== lastSignature) {
+          lastSignature = sig;
+          currentIndex = 0;
+          spawnItem(0, !keepScroll);
+        }
+      }
+
+      function saveAndBroadcast(nextCfg) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(nextCfg)); } catch {}
+        try {
+          const bc = new BroadcastChannel(BC_NAME);
+          bc.postMessage({ type: "config", config: nextCfg, ts: Date.now() });
+          bc.close();
+        } catch {}
+      }
+
+      function loadStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : DEFAULT_CONFIG;
+        } catch {
+          return DEFAULT_CONFIG;
+        }
       }
 
       function step(nowMs) {
         if (!lastFrameMs) lastFrameMs = nowMs;
         const dt = Math.min(0.05, (nowMs - lastFrameMs) / 1000);
         lastFrameMs = nowMs;
-
         if (bodyTrackEl && !stageEl?.classList.contains("is-docked")) {
           scrollX -= SCROLL_SPEED * dt;
           bodyTrackEl.style.transform = `translate3d(${scrollX}px, -50%, 0)`;
           const w = bodyTrackEl.scrollWidth || 0;
-          if (scrollX + w <= -16) spawnItem(currentIndex + 1);
+          if (scrollX + w <= -16) spawnItem(currentIndex + 1, true);
         }
         requestAnimationFrame(step);
       }
 
       controlsEl?.addEventListener("click", (ev) => {
-        const modeBtn = ev.target.closest("[data-band-mode]");
+        const modeBtn = ev.target.closest("[data-mode]");
         if (modeBtn) {
-          bandMode = modeBtn.getAttribute("data-band-mode") || "auto";
-          applyBandMode();
+          const next = { ...configData, mode: modeBtn.dataset.mode };
+          applyConfig(next, { keepScroll: false });
+          saveAndBroadcast(next);
           return;
         }
-        const emblemBtn = ev.target.closest("[data-emblem-mode]");
-        if (emblemBtn) {
-          emblemMode = emblemBtn.getAttribute("data-emblem-mode") || "band";
-          syncButtons();
-          renderRightSlideContent(rightCurEl, rightShowEmblem);
+        const bandBtn = ev.target.closest("[data-band-mode]");
+        if (bandBtn) {
+          const next = { ...configData, bandMode: bandBtn.dataset.bandMode };
+          applyConfig(next, { keepScroll: true });
+          saveAndBroadcast(next);
           return;
         }
-        if (ev.target.id === "btn-dock") stageEl?.classList.add("is-docked");
-        if (ev.target.id === "btn-undock") stageEl?.classList.remove("is-docked");
-        if (ev.target.id === "btn-config") {
-          textareaEl.value = JSON.stringify(configData, null, 2);
-          msgEl.textContent = "";
-          modalEl.classList.toggle("is-open");
+        const embBtn = ev.target.closest("[data-emblem-mode]");
+        if (embBtn) {
+          const next = { ...configData, emblemMode: embBtn.dataset.emblemMode };
+          applyConfig(next, { keepScroll: true });
+          saveAndBroadcast(next);
+          return;
         }
-      });
-
-      document.getElementById("btn-config-close")?.addEventListener("click", () => {
-        modalEl?.classList.remove("is-open");
-      });
-
-      document.getElementById("btn-config-demo")?.addEventListener("click", () => {
-        configData = structuredClone(DEFAULT_CONFIG);
-        saveConfigToStorage(configData, true);
-        applyConfig(configData, true);
-        textareaEl.value = JSON.stringify(configData, null, 2);
-        msgEl.textContent = "デモ設定を反映しました";
-      });
-
-      document.getElementById("btn-config-save")?.addEventListener("click", () => {
-        try {
-          const parsed = JSON.parse(textareaEl.value);
-          saveConfigToStorage(parsed, true);
-          applyConfig(parsed, true);
-          textareaEl.value = JSON.stringify(configData, null, 2);
-          msgEl.textContent = "保存して反映しました";
-        } catch {
-          msgEl.textContent = "JSON形式が正しくありません";
+        if (ev.target.id === "btn-dock") {
+          const next = { ...configData, docked: true };
+          applyConfig(next, { keepScroll: true });
+          saveAndBroadcast(next);
         }
-      });
-
-      document.getElementById("btn-config-export")?.addEventListener("click", () => {
-        const blob = new Blob([JSON.stringify(configData, null, 2)], { type: "application/json" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "wn-ticker-config.json";
-        a.click();
-        URL.revokeObjectURL(a.href);
-        msgEl.textContent = "JSONを書き出しました";
-      });
-
-      document.getElementById("file-config-import")?.addEventListener("change", async (ev) => {
-        const f = ev.target.files?.[0];
-        if (!f) return;
-        try {
-          const parsed = JSON.parse(await f.text());
-          saveConfigToStorage(parsed, true);
-          applyConfig(parsed, true);
-          textareaEl.value = JSON.stringify(configData, null, 2);
-          msgEl.textContent = "JSONを読み込んで反映しました";
-        } catch {
-          msgEl.textContent = "JSONの読み込みに失敗しました";
+        if (ev.target.id === "btn-undock") {
+          const next = { ...configData, docked: false };
+          applyConfig(next, { keepScroll: true });
+          saveAndBroadcast(next);
         }
-        ev.target.value = "";
       });
 
       try {
         const bc = new BroadcastChannel(BC_NAME);
         bc.onmessage = (ev) => {
           if (ev?.data?.type === "config" && ev.data.config) {
-            applyConfig(ev.data.config, true);
+            applyConfig(ev.data.config, { keepScroll: ev.data.config.mode === mode });
           }
         };
       } catch {}
 
       window.addEventListener("storage", (ev) => {
         if (ev.key === STORAGE_KEY) {
-          applyConfig(loadConfigFromStorage(), true);
+          const next = loadStorage();
+          applyConfig(next, { keepScroll: next.mode === mode });
         }
       });
 
@@ -828,10 +727,10 @@
       window.addEventListener("resize", () => fitTitleElement(titleCurEl));
       document.fonts?.ready?.then(() => fitTitleElement(titleCurEl));
 
-      applyConfig(loadConfigFromStorage(), false);
+      applyConfig(loadStorage(), { keepScroll: false });
       renderRightSlideContent(rightCurEl, false);
       fitTitleElement(titleCurEl);
-      spawnItem(0);
+      spawnItem(0, true);
       requestAnimationFrame(step);
 
       setInterval(updateClock, CLOCK_INTERVAL_MS);
