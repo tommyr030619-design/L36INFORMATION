@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>クロマキーモニター（スタンドアロン）</title>
+  <style>
+    :root {
+      --chroma-bg: #00ff00;
+      --stage-w: 1920px;
+      --stage-h: 1080px;
+      --bottom-reserve: 108px;
+      --view-w: 1280px;
+      --view-h: 720px;
+      --arc-r: 170px;
+      --anim-dur: 0.85s;
+      --anim-ease: cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      overflow: hidden;
+    }
+    .app {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 14px;
+    }
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      max-width: min(100vw - 28px, calc((100vh - 150px) * 16 / 9));
+      aspect-ratio: 16 / 9;
+      background: #090d16;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .chroma-stage {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: var(--stage-w);
+      height: var(--stage-h);
+      transform-origin: top left;
+      background: var(--chroma-bg);
+      overflow: hidden;
+    }
+    .chroma-stage[data-bg="blue"] { --chroma-bg: #0044ff; }
+    .chroma-stage[data-bg="magenta"] { --chroma-bg: #ff00ff; }
+    .chroma-stage[data-bg="dark"] { --chroma-bg: #0b1120; }
+    .chroma-stage[data-bg="transparent"] { --chroma-bg: transparent; }
+
+    /* 背面：天吊り弧旋回アーム＋重力追従モニター */
+    .layer-monitor {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .ceiling-mount {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 240px;
+      height: 28px;
+      transform: translateX(-50%);
+      background: #1e293b;
+      border: 3px solid #94a3b8;
+      border-top: 0;
+      border-radius: 0 0 12px 12px;
+    }
+    .arm-pivot {
+      position: absolute;
+      left: 50%;
+      top: 22px;
+      width: 0;
+      height: 0;
+      transform: translateY(-340px);
+      transition: transform var(--anim-dur) var(--anim-ease);
+    }
+    .layer-monitor.is-down .arm-pivot { transform: translateY(0); }
+    .arm-pole {
+      position: absolute;
+      left: -10px;
+      top: 0;
+      width: 20px;
+      height: var(--arc-r);
+      background: linear-gradient(90deg, #475569, #cbd5e1, #334155);
+      border-radius: 8px;
+    }
+    .arm-elbow {
+      position: absolute;
+      left: -22px;
+      top: calc(var(--arc-r) - 22px);
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 4px solid #e2e8f0;
+    }
+    .monitor-body {
+      position: absolute;
+      left: 50%;
+      top: calc(var(--arc-r) + 12px);
+      transform: translateX(-50%);
+      width: calc(var(--view-w) + 64px);
+      background: #0f172a;
+      border: 6px solid #334155;
+      border-radius: 22px;
+      padding: 24px 28px 34px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .monitor-bezel {
+      position: relative;
+      width: var(--view-w);
+      height: var(--view-h);
+      margin: 0 auto;
+      background: #020617;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 3px solid #1e293b;
+    }
+    .monitor-viewport {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .monitor-viewport img,
+    .monitor-viewport video,
+    .monitor-viewport iframe {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border: 0;
+      display: block;
+    }
+    .monitor-viewport.is-off > * { opacity: 0.05; }
+    .monitor-led {
+      position: absolute;
+      right: 16px;
+      bottom: -22px;
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 10px #22c55e;
+    }
+    .monitor-viewport.is-off + .monitor-led {
+      background: #64748b;
+      box-shadow: none;
+    }
+    .monitor-handle {
+      width: 140px;
+      height: 10px;
+      margin: 12px auto 0;
+      border-radius: 999px;
+      background: #475569;
+    }
+
+    /* 前面：収納ボックス付き 体育館ステージ風スクリーン */
+    .layer-screen {
+      position: absolute;
+      left: 50%;
+      top: 56px;
+      width: calc(var(--view-w) + 96px);
+      transform: translateX(-50%);
+      z-index: 10;
+      pointer-events: none;
+    }
+    .screen-box {
+      position: relative;
+      height: 44px;
+      background: linear-gradient(180deg, #e2e8f0, #94a3b8);
+      border: 3px solid #1e293b;
+      border-radius: 10px;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+    }
+    .box-cap { width: 22px; height: 22px; border-radius: 999px; background: #475569; }
+    .box-slot { flex: 1; height: 8px; margin: 0 16px; background: #0f172a; border-radius: 999px; }
+    .screen-cloth {
+      position: relative;
+      margin: -6px auto 0;
+      width: calc(var(--view-w) + 28px);
+      height: calc(var(--view-h) + 32px);
+      background: #f8fafc;
+      border: 4px solid #334155;
+      border-top: 0;
+      border-radius: 0 0 14px 14px;
+      transform-origin: top center;
+      transform: scaleY(0.02);
+      opacity: 0;
+      transition: transform var(--anim-dur) var(--anim-ease), opacity 0.25s ease;
+      overflow: hidden;
+      z-index: 2;
+    }
+    .layer-screen.is-down .screen-cloth {
+      transform: scaleY(1);
+      opacity: 1;
+    }
+    .screen-content {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      color: #0f172a;
+      text-align: center;
+      gap: 16px;
+    }
+    .screen-title { font-size: 42px; font-weight: 900; }
+    .screen-body { font-size: 28px; font-weight: 700; color: #334155; max-width: 1060px; }
+
+    /* 操作バー＋ローカル編集ドロワー */
+    .controls {
+      width: 100%;
+      max-width: 1280px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    button, select, input {
+      padding: 7px 11px;
+      border-radius: 7px;
+      border: 1px solid #64748b;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    button { background: #0284c7; border-color: #0284c7; cursor: pointer; }
+    button:hover { background: #0369a1; }
+    button.ghost { background: transparent; border-color: #64748b; }
+    .status-txt { font-size: 12px; color: #bae6fd; margin-left: 6px; }
+
+    .drawer {
+      position: fixed;
+      right: 16px;
+      bottom: 74px;
+      width: min(520px, calc(100vw - 32px));
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      border-radius: 12px;
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 50;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+    }
+    .drawer.is-open { display: flex; }
+    .drawer textarea {
+      width: 100%;
+      height: 190px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #020617;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+    body.is-controls-hidden .controls,
+    body.is-controls-hidden .drawer { display: none; }
+    body.is-controls-hidden .app { padding: 0; }
+    body.is-controls-hidden .viewport-wrap {
+      max-width: 100vw;
+      width: 100vw;
+      height: 100vh;
+      border: 0;
+      border-radius: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="viewport-wrap" id="viewport-wrap">
+      <div class="chroma-stage" id="stage" data-bg="green">
+        <section class="layer-monitor is-down" id="monitor-rig" aria-label="モニター">
+          <div class="ceiling-mount"></div>
+          <div class="arm-pivot" id="arm-pivot">
+            <div class="arm-pole"></div>
+            <div class="arm-elbow"></div>
+            <div class="monitor-body">
+              <div class="monitor-bezel">
+                <div class="monitor-viewport" id="monitor-screen"></div>
+                <span class="monitor-led"></span>
+              </div>
+              <div class="monitor-handle" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="layer-screen is-down" id="screen-rig" aria-label="スクリーン">
+          <div class="screen-box">
+            <span class="box-cap"></span>
+            <span class="box-slot"></span>
+            <span class="box-cap"></span>
+          </div>
+          <div class="screen-cloth">
+            <div class="screen-content" id="screen-content">
+              <div class="screen-title" id="screen-title">L3-6 クロマキーモニター</div>
+              <div class="screen-body" id="screen-body">スプレッドシート不要・HTML単体で動作中</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="controls" id="controls">
+      <button type="button" id="btn-monitor-lift">モニター：上げる</button>
+      <button type="button" class="ghost" id="btn-power">電源：ON</button>
+      <button type="button" id="btn-screen-lift">スクリーン：上げる</button>
+      <button type="button" class="ghost" id="btn-project">投影：ON</button>
+      <button type="button" id="btn-auto">表示：自動切替</button>
+      <button type="button" class="ghost" id="btn-prev">前へ</button>
+      <button type="button" class="ghost" id="btn-next">次へ</button>
+      <button type="button" class="ghost" id="btn-mute">音声：OFF</button>
+      <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;">
+        秒数 <input id="sec-input" type="number" min="1" max="120" value="5" style="width:62px;" />
+      </label>
+      <select id="bg-select">
+        <option value="green">グリーン</option>
+        <option value="blue">ブルー</option>
+        <option value="magenta">マゼンタ</option>
+        <option value="dark">ダーク</option>
+        <option value="transparent">透過</option>
+      </select>
+      <button type="button" class="ghost" id="btn-editor">リスト編集</button>
+      <span class="status-txt" id="status">READY</span>
+    </div>
+
+    <aside class="drawer" id="drawer" aria-label="ローカルプレイリスト編集">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:13px;">プレイリスト（JSON・ブラウザ保存）</strong>
+        <button type="button" class="ghost" id="btn-close-drawer">閉じる</button>
+      </div>
+      <textarea id="json-editor"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btn-apply-json">反映して保存</button>
+        <button type="button" class="ghost" id="btn-reset-json">初期デモに戻す</button>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "l36_chroma_playlist_v1";
+      const BC_NAME = "l36_chroma_sync_v1";
+      const params = new URLSearchParams(location.search);
+      if (params.get("controls") === "0") document.body.classList.add("is-controls-hidden");
+
+      const DEFAULT_PLAYLIST = [
+        { type: "card", title: "朝学習モニター 案内", body: "チャイム前までに座席へ着席してください。", duration: 5 },
+        { type: "image", title: "聖和 イメージ", url: "https://i.postimg.cc/3xPVPcP7/sheng-he-2.png", duration: 6 },
+        { type: "card", title: "L3-6 INFORMATION", body: "スプレッドシート廃止・HTML単体運用へ移行完了", duration: 5 }
+      ];
+
+      const $ = (id) => document.getElementById(id);
+      const stage = $("stage");
+      const wrap = $("viewport-wrap");
+      const monitorRig = $("monitor-rig");
+      const screenRig = $("screen-rig");
+      const monitorScreen = $("monitor-screen");
+      const screenTitle = $("screen-title");
+      const screenBody = $("screen-body");
+      const statusEl = $("status");
+
+      let playlist = loadPlaylist();
+      let index = 0;
+      let isMonitorDown = true;
+      let isScreenDown = true;
+      let isMonitorPowerOn = true;
+      let isProjectOn = true;
+      let isAuto = true;
+      let isMuted = true;
+      let autoTimer = null;
+
+      function loadPlaylist() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+          if (Array.isArray(raw) && raw.length) return raw;
+        } catch {}
+        return DEFAULT_PLAYLIST.slice();
+      }
+      function savePlaylist(list) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch {}
+      }
+      function fitStage() {
+        const scale = Math.min(wrap.clientWidth / 1920, wrap.clientHeight / 1080);
+        stage.style.transform = `scale(${scale})`;
+      }
+      fitStage();
+      window.addEventListener("resize", fitStage);
+
+      function renderSlide(broadcast = false) {
+        if (!playlist.length) playlist = DEFAULT_PLAYLIST.slice();
+        index = ((index % playlist.length) + playlist.length) % playlist.length;
+        const item = playlist[index];
+
+        monitorScreen.classList.toggle("is-off", !isMonitorPowerOn);
+        monitorScreen.innerHTML = "";
+        if (item.type === "video" && item.url) {
+          const v = document.createElement("video");
+          v.src = item.url;
+          v.autoplay = true;
+          v.loop = true;
+          v.muted = isMuted;
+          v.playsInline = true;
+          monitorScreen.appendChild(v);
+        } else if (item.type === "image" && item.url) {
+          const img = document.createElement("img");
+          img.src = item.url;
+          img.alt = item.title || "";
+          img.referrerPolicy = "no-referrer";
+          monitorScreen.appendChild(img);
+        } else {
+          const box = document.createElement("div");
+          box.style.cssText = "padding:48px;text-align:center;color:#f8fafc;";
+          box.innerHTML = `<div style="font-size:56px;font-weight:900;margin-bottom:18px;">${esc(item.title || "")}</div><div style="font-size:32px;color:#cbd5e1;">${esc(item.body || "")}</div>`;
+          monitorScreen.appendChild(box);
+        }
+
+        screenTitle.textContent = item.title || "L3-6";
+        screenBody.textContent = isProjectOn ? (item.body || item.url || "") : "投影OFF";
+        statusEl.textContent = `${index + 1}/${playlist.length} ${item.title || ""}`;
+
+        scheduleAuto();
+        if (broadcast) {
+          try {
+            const bc = new BroadcastChannel(BC_NAME);
+            bc.postMessage({ index, playlist });
+            bc.close();
+          } catch {}
+        }
+      }
+
+      function esc(s) {
+        return String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      }
+
+      function scheduleAuto() {
+        clearTimeout(autoTimer);
+        if (!isAuto || !playlist.length) return;
+        const sec = Math.max(1, Number($("sec-input").value) || Number(playlist[index]?.duration) || 5);
+        autoTimer = setTimeout(() => {
+          index = (index + 1) % playlist.length;
+          renderSlide(true);
+        }, sec * 1000);
+      }
+
+      $("btn-monitor-lift").addEventListener("click", (e) => {
+        isMonitorDown = !isMonitorDown;
+        monitorRig.classList.toggle("is-down", isMonitorDown);
+        e.currentTarget.textContent = isMonitorDown ? "モニター：上げる" : "モニター：下げる";
+      });
+      $("btn-power").addEventListener("click", (e) => {
+        isMonitorPowerOn = !isMonitorPowerOn;
+        e.currentTarget.textContent = isMonitorPowerOn ? "電源：ON" : "電源：OFF";
+        renderSlide(false);
+      });
+      $("btn-screen-lift").addEventListener("click", (e) => {
+        isScreenDown = !isScreenDown;
+        screenRig.classList.toggle("is-down", isScreenDown);
+        e.currentTarget.textContent = isScreenDown ? "スクリーン：上げる" : "スクリーン：下げる";
+      });
+      $("btn-project").addEventListener("click", (e) => {
+        isProjectOn = !isProjectOn;
+        e.currentTarget.textContent = isProjectOn ? "投影：ON" : "投影：OFF";
+        renderSlide(false);
+      });
+      $("btn-auto").addEventListener("click", (e) => {
+        isAuto = !isAuto;
+        e.currentTarget.textContent = isAuto ? "表示：自動切替" : "表示：手動";
+        scheduleAuto();
+      });
+      $("btn-prev").addEventListener("click", () => { index -= 1; renderSlide(true); });
+      $("btn-next").addEventListener("click", () => { index += 1; renderSlide(true); });
+      $("btn-mute").addEventListener("click", (e) => {
+        isMuted = !isMuted;
+        e.currentTarget.textContent = isMuted ? "音声：OFF" : "音声：ON";
+        const v = monitorScreen.querySelector("video");
+        if (v) v.muted = isMuted;
+      });
+      $("bg-select").addEventListener("change", (e) => { stage.dataset.bg = e.target.value; });
+      $("sec-input").addEventListener("change", scheduleAuto);
+
+      $("btn-editor").addEventListener("click", () => {
+        $("json-editor").value = JSON.stringify(playlist, null, 2);
+        $("drawer").classList.toggle("is-open");
+      });
+      $("btn-close-drawer").addEventListener("click", () => $("drawer").classList.remove("is-open"));
+      $("btn-apply-json").addEventListener("click", () => {
+        try {
+          const parsed = JSON.parse($("json-editor").value);
+          if (!Array.isArray(parsed) || !parsed.length) throw new Error();
+          playlist = parsed;
+          index = 0;
+          savePlaylist(playlist);
+          $("drawer").classList.remove("is-open");
+          renderSlide(true);
+        } catch {
+          statusEl.textContent = "JSON形式エラー";
+        }
+      });
+      $("btn-reset-json").addEventListener("click", () => {
+        playlist = DEFAULT_PLAYLIST.slice();
+        index = 0;
+        savePlaylist(playlist);
+        $("json-editor").value = JSON.stringify(playlist, null, 2);
+        renderSlide(true);
+      });
+
+      try {
+        const bc = new BroadcastChannel(BC_NAME);
+        bc.onmessage = (ev) => {
+          if (Array.isArray(ev?.data?.playlist)) playlist = ev.data.playlist;
+          if (typeof ev?.data?.index === "number") index = ev.data.index;
+          renderSlide(false);
+        };
+      } catch {}
+
+      renderSlide(false);
+    })();
+  </script>
+</body>
+</html>
