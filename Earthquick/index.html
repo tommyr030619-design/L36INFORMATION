@@ -3,22 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>震度分布図 (OBS Overlay)</title>
-  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <title>震度分布図 (OBS Overlay - 丸ポチ)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map {
-      margin: 0;
-      width: 100%;
-      height: 100%;
-      background: transparent;
-      overflow: hidden;
+      margin: 0; width: 100%; height: 100%;
+      background: #0f172a; overflow: hidden;
       font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
     }
     .hud-top {
       position: fixed; top: 16px; left: 16px; right: 16px;
       display: flex; justify-content: space-between; align-items: center;
       background: rgba(15, 23, 42, 0.92); color: #fff; padding: 12px 18px;
-      border-left: 8px solid #ef4444; border-radius: 4px; z-index: 10;
+      border-left: 8px solid #ef4444; border-radius: 4px; z-index: 1000;
       box-sizing: border-box;
     }
     .hud-title { font-size: 20px; font-weight: 700; }
@@ -27,21 +24,21 @@
     .hud-legend {
       position: fixed; left: 16px; bottom: 16px;
       background: rgba(15, 23, 42, 0.92); color: #fff; padding: 10px 14px;
-      border-radius: 4px; font-size: 12px; display: flex; gap: 6px; z-index: 10;
+      border-radius: 4px; font-size: 12px; display: flex; gap: 6px; z-index: 1000;
     }
     .chip { padding: 2px 7px; border-radius: 3px; color: #111; font-weight: 700; }
     .controls {
-      position: fixed; right: 16px; bottom: 16px; z-index: 10; display: flex; gap: 8px;
+      position: fixed; right: 16px; bottom: 16px; z-index: 1000; display: flex; gap: 8px;
     }
     .controls.hidden { display: none; }
     button {
       padding: 7px 12px; border: 0; border-radius: 4px;
       background: #1e293b; color: #fff; font-weight: 700; cursor: pointer;
     }
-    .epic-marker {
+    .epic-star {
       color: #ef4444; font-size: 34px; line-height: 1;
       text-shadow: 0 0 8px #fff, 0 0 16px #fff;
-      transform: translate(-50%, -50%); pointer-events: none;
+      transform: translate(-50%, -50%);
     }
   </style>
 </head>
@@ -69,66 +66,96 @@
   </div>
 
   <div class="controls" id="controls">
-    <button type="button" onclick="loadMock('tohoku')">テスト: 東北震度5強</button>
+    <button type="button" onclick="loadMock('tohoku')">テスト: 東北丸ポチ</button>
     <button type="button" onclick="loadMock('reset')">全国俯瞰</button>
     <button type="button" onclick="loadLive()">本番: P2P API取得</button>
   </div>
 
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const INT_LABELS = {
-      10: '1', 20: '2', 30: '3', 40: '4',
-      45: '5弱', 50: '5強', 55: '6弱', 60: '6強', 70: '7'
+    const SCALE_STYLE = {
+      10: { label: '1',  color: '#bae6fd', text: '#111' },
+      20: { label: '2',  color: '#38bdf8', text: '#111' },
+      30: { label: '3',  color: '#4ade80', text: '#111' },
+      40: { label: '4',  color: '#facc15', text: '#111' },
+      45: { label: '5弱', color: '#fb923c', text: '#111' },
+      50: { label: '5強', color: '#ea580c', text: '#fff' },
+      55: { label: '6弱', color: '#dc2626', text: '#fff' },
+      60: { label: '6強', color: '#991b1b', text: '#fff' },
+      70: { label: '7',  color: '#581c87', text: '#fff' }
     };
 
-    // ?debug=0 でボタンを隠せるようにする
-    const params = new URLSearchParams(location.search);
-    if (params.get('debug') === '0') {
+    if (new URLSearchParams(location.search).get('debug') === '0') {
       document.getElementById('controls').classList.add('hidden');
     }
 
-    const map = new maplibregl.Map({
-      container: 'map',
-      style: { version: 8, sources: {}, layers: [] },
-      center: [139.5, 37.5],
-      zoom: 4.6
-    });
+    const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([37.5, 139.5], 5);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 12
+    }).addTo(map);
 
+    const dotsLayer = L.layerGroup().addTo(map);
     let epicMarker = null;
 
+    function drawPoints(points) {
+      dotsLayer.clearLayers();
+      for (const p of points) {
+        const st = SCALE_STYLE[p.scale];
+        if (!st) continue;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div style="
+            width:22px;height:22px;border-radius:50%;
+            background:${st.color};color:${st.text};
+            border:2px solid #0f172a;font-size:11px;font-weight:800;
+            display:flex;align-items:center;justify-content:center;
+            transform:translate(-50%,-50%);box-shadow:0 0 4px rgba(0,0,0,.45);
+          ">${st.label}</div>`,
+          iconSize: [0, 0]
+        });
+        L.marker([p.lat, p.lon], { icon }).addTo(dotsLayer);
+      }
+    }
+
     function renderQuake(data) {
+      const st = SCALE_STYLE[data.maxScale];
       document.getElementById('title').textContent = `地震情報（${data.time}）`;
       document.getElementById('meta').textContent =
         `震源：${data.hypocenter} / M${data.mag} / 深さ ${data.depth}`;
-      document.getElementById('maxInt').textContent =
-        `最大震度 ${INT_LABELS[data.maxScale] ?? '-'}`;
+      document.getElementById('maxInt').textContent = `最大震度 ${st ? st.label : '-'}`;
 
-      if (epicMarker) epicMarker.remove();
-      const el = document.createElement('div');
-      el.className = 'epic-marker';
-      el.textContent = '★';
-      epicMarker = new maplibregl.Marker({ element: el })
-        .setLngLat([data.lon, data.lat])
-        .addTo(map);
-
-      map.flyTo({
-        center: [data.lon, data.lat],
-        zoom: data.zoom ?? 6.5,
-        duration: 900
+      if (epicMarker) map.removeLayer(epicMarker);
+      const starIcon = L.divIcon({
+        className: '',
+        html: '<div class="epic-star">★</div>',
+        iconSize: [0, 0]
       });
+      epicMarker = L.marker([data.lat, data.lon], { icon: starIcon }).addTo(map);
+
+      drawPoints(data.points || []);
+      map.flyTo([data.lat, data.lon], data.zoom ?? 6, { duration: 0.8 });
     }
 
     function loadMock(mode) {
       if (mode === 'reset') {
         renderQuake({
           time: '待機中', hypocenter: '---', mag: '--.-', depth: '--km',
-          lat: 37.5, lon: 139.5, maxScale: null, zoom: 4.6
+          lat: 37.5, lon: 139.5, maxScale: null, zoom: 5, points: []
         });
         return;
       }
       renderQuake({
         time: '2026/12/31 23:58', hypocenter: '宮城県沖', mag: '6.4', depth: '50km',
-        lat: 38.3, lon: 141.8, maxScale: 50, zoom: 6.5
+        lat: 38.3, lon: 141.8, maxScale: 50, zoom: 6,
+        points: [
+          { lat: 38.268, lon: 140.872, scale: 50 }, // 仙台
+          { lat: 38.436, lon: 141.302, scale: 45 }, // 石巻
+          { lat: 37.750, lon: 140.467, scale: 40 }, // 福島
+          { lat: 39.703, lon: 141.152, scale: 30 }, // 盛岡
+          { lat: 38.255, lon: 140.339, scale: 40 }, // 山形
+          { lat: 36.341, lon: 140.446, scale: 30 }  // 水戸
+        ]
       });
     }
 
@@ -139,6 +166,7 @@
         const q = list[0];
         if (!q || !q.earthquake) return;
         const eq = q.earthquake;
+        // P2Pのpointsは緯度経度を持たないため、まずは震源付近の簡易表示（後で市区町村座標辞書と突合）
         renderQuake({
           time: eq.time || '不明',
           hypocenter: eq.hypocenter?.name || '調査中',
@@ -147,7 +175,8 @@
           lat: eq.hypocenter?.latitude ?? 36.5,
           lon: eq.hypocenter?.longitude ?? 138.5,
           maxScale: eq.maxScale,
-          zoom: 6.5
+          zoom: 6,
+          points: []
         });
       } catch (e) {
         console.error(e);
@@ -155,29 +184,7 @@
       }
     }
 
-    map.on('load', async () => {
-      // 同じフォルダに ./japan.geojson を置くと白地図＋境界線が表示される
-      try {
-        const res = await fetch('./japan.geojson');
-        if (res.ok) {
-          const geojson = await res.json();
-          map.addSource('japan', { type: 'geojson', data: geojson });
-          map.addLayer({
-            id: 'japan-fill',
-            type: 'fill',
-            source: 'japan',
-            paint: { 'fill-color': '#e2e8f0', 'fill-opacity': 0.9 }
-          });
-          map.addLayer({
-            id: 'japan-line',
-            type: 'line',
-            source: 'japan',
-            paint: { 'line-color': '#475569', 'line-width': 1 }
-          });
-        }
-      } catch (_) {}
-      loadMock('tohoku');
-    });
+    loadMock('tohoku');
   </script>
 </body>
 </html>
