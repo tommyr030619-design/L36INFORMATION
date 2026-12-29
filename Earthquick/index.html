@@ -3,117 +3,148 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>リアルタイム地震・震度モニター（強震モニタ＋P2P）</title>
+  <title>地震・強震リアルタイムモニター（WNI風）</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
-      --bg: #0b1120;
-      --panel: rgba(15, 23, 42, 0.88);
-      --border: rgba(148, 163, 184, 0.25);
-      --text: #f8fafc;
-      --muted: #94a3b8;
+      --wni-navy: #0b1f3a;
+      --wni-navy-2: #12315c;
+      --wni-panel: rgba(10, 24, 46, 0.92);
+      --wni-line: rgba(255, 255, 255, 0.16);
+      --text: #ffffff;
+      --muted: #cbd5e1;
     }
     * { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      background: var(--bg); color: var(--text);
-      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+      background: #dbe6f0; color: var(--text);
+      font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
       overflow: hidden;
     }
-    #map { width: 100%; height: 100%; background: #0f172a; }
+    #map { width: 100%; height: 100%; background: #dce7f1; }
 
-    /* 左上コントロールパネル */
+    /* 地図の色味を放送CG寄りに少し落ち着かせる */
+    .leaflet-tile-pane {
+      filter: saturate(0.72) contrast(1.06) brightness(0.97);
+    }
+
+    /* 左上パネル（WNI風テロップカード） */
     .hud-panel {
       position: fixed; top: 14px; left: 14px; z-index: 1000;
-      width: 320px; max-width: calc(100vw - 28px);
-      background: var(--panel);
-      backdrop-filter: blur(8px);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      width: 344px; max-width: calc(100vw - 28px);
+      background: var(--wni-panel);
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(7, 18, 36, 0.42);
     }
-    .hud-title {
+    .hud-header {
       display: flex; align-items: center; justify-content: space-between;
-      font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
-      color: #e2e8f0; margin-bottom: 8px;
+      padding: 7px 12px;
+      background: linear-gradient(90deg, #07162c 0%, var(--wni-navy-2) 100%);
+      border-bottom: 2px solid #38bdf8;
+      font-size: 12px; font-weight: 800; letter-spacing: 0.06em;
     }
-    .live-dot {
+    .live-pill {
       display: inline-flex; align-items: center; gap: 5px;
-      font-size: 11px; color: #4ade80; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(239, 68, 68, 0.22); border: 1px solid rgba(248, 113, 113, 0.7);
+      color: #fecaca; font-size: 10px; font-weight: 900; letter-spacing: 0.08em;
     }
-    .live-dot::before {
-      content: ""; width: 8px; height: 8px; border-radius: 50%;
-      background: #22c55e; box-shadow: 0 0 8px #22c55e;
-      animation: pulse 1.6s infinite;
+    .live-pill::before {
+      content: ""; width: 7px; height: 7px; border-radius: 50%;
+      background: #ef4444; box-shadow: 0 0 8px #ef4444;
+      animation: blink 1.4s infinite;
     }
-    @keyframes pulse {
+    @keyframes blink {
       0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
+      50% { opacity: 0.3; }
     }
 
-    .eq-card {
-      background: rgba(30, 41, 59, 0.85);
-      border-radius: 8px; padding: 10px;
-      border-left: 5px solid #64748b;
-      margin-bottom: 10px;
-    }
-    .eq-top {
-      display: flex; align-items: center; gap: 10px;
+    .hud-body { padding: 10px 12px 12px; }
+
+    .eq-main {
+      display: flex; align-items: center; gap: 11px;
+      margin-bottom: 8px;
     }
     .eq-max-badge {
-      min-width: 48px; height: 48px; border-radius: 10px;
+      min-width: 58px; height: 58px; border-radius: 12px;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      font-weight: 900; line-height: 1; border: 2px solid #fff;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+      font-weight: 900; line-height: 1;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+      flex-shrink: 0;
     }
-    .eq-max-badge span.lbl { font-size: 9px; font-weight: 700; opacity: 0.9; margin-bottom: 2px; }
-    .eq-max-badge span.val { font-size: 20px; }
-    .eq-meta { flex: 1; min-width: 0; }
-    .eq-place { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .eq-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .eq-time { font-size: 11px; color: #cbd5e1; margin-top: 6px; border-top: 1px solid var(--border); padding-top: 5px; }
+    .eq-max-badge .lbl { font-size: 10px; letter-spacing: 0.08em; margin-bottom: 2px; opacity: 0.95; }
+    .eq-max-badge .val { font-size: 26px; letter-spacing: -0.04em; }
 
-    .controls { display: grid; gap: 6px; font-size: 12px; }
-    .ctrl-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    .eq-info { flex: 1; min-width: 0; }
+    .eq-place {
+      font-size: 16px; font-weight: 900; letter-spacing: 0.02em;
+      line-height: 1.25; text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .eq-chips {
+      display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px;
+    }
+    .chip {
+      font-size: 11px; font-weight: 700; color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 5px; padding: 2px 7px;
+    }
+    .eq-time {
+      font-size: 11px; color: var(--muted); font-weight: 700;
+      padding: 6px 0 8px;
+      border-top: 1px solid var(--wni-line);
+      border-bottom: 1px solid var(--wni-line);
+      margin-bottom: 8px;
+    }
+
+    .controls { display: grid; gap: 6px; font-size: 11.5px; font-weight: 700; }
+    .ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .ctrl-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
     .btn {
-      background: #2563eb; color: #fff; border: none; border-radius: 6px;
-      padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+      background: #0284c7; color: #fff; border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
     }
-    .btn:hover { background: #1d4ed8; }
+    .btn:hover { background: #0369a1; }
+
     .status-line {
-      margin-top: 8px; font-size: 11px; color: var(--muted);
+      margin-top: 8px; font-size: 10.5px; color: #94a3b8; font-weight: 700;
       display: flex; justify-content: space-between;
     }
 
-    /* ウェザーニュース風 震度バッジ */
+    /* WNI風 震度バッジ（白二重縁＋階層サイズ） */
     .shindo-badge {
       display: flex; align-items: center; justify-content: center;
-      min-width: 30px; height: 30px; padding: 0 5px;
       border-radius: 999px;
-      font-weight: 900; font-size: 14px; line-height: 1;
-      border: 2px solid #ffffff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      font-weight: 900; line-height: 1; letter-spacing: -0.04em;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 0 1.5px rgba(15, 23, 42, 0.65), 0 3px 9px rgba(0, 0, 0, 0.42);
       transform: translate(-50%, -50%);
       white-space: nowrap;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
     }
-    .scale-10 { background: #475569; color: #f8fafc; }
-    .scale-20 { background: #0284c7; color: #ffffff; }
-    .scale-30 { background: #16a34a; color: #ffffff; }
-    .scale-40 { background: #eab308; color: #111827; }
-    .scale-45 { background: #f97316; color: #ffffff; }
-    .scale-50 { background: #ea580c; color: #ffffff; }
+    .sz-sm { width: 24px; height: 24px; font-size: 12px; }
+    .sz-md { width: 30px; height: 30px; font-size: 15px; }
+    .sz-lg { width: 36px; height: 36px; font-size: 18px; border-width: 3px; }
+
+    .scale-10 { background: #64748b; color: #ffffff; }
+    .scale-20 { background: #0ea5e9; color: #ffffff; }
+    .scale-30 { background: #22c55e; color: #052e16; text-shadow: none; }
+    .scale-40 { background: #facc15; color: #1e293b; text-shadow: none; }
+    .scale-45 { background: #fb923c; color: #1e293b; text-shadow: none; }
+    .scale-50 { background: #f97316; color: #ffffff; }
     .scale-55 { background: #ef4444; color: #ffffff; }
-    .scale-60 { background: #991b1b; color: #ffffff; }
+    .scale-60 { background: #b91c1c; color: #ffffff; }
     .scale-70 { background: #7e22ce; color: #ffffff; }
 
-    /* 震央マーカー */
+    /* 震央×マーク */
     .hypo-mark {
-      font-size: 26px; font-weight: 900; color: #ff2e2e;
-      text-shadow: 0 0 4px #fff, 0 0 10px #000;
+      font-size: 30px; font-weight: 900; color: #ff1e1e;
+      -webkit-text-stroke: 1.5px #ffffff;
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.95), 0 2px 6px rgba(0, 0, 0, 0.65);
       transform: translate(-50%, -50%);
       line-height: 1;
     }
@@ -123,83 +154,69 @@
   <div id="map"></div>
 
   <div class="hud-panel">
-    <div class="hud-title">
-      <span>地震・強震リアルタイムモニター</span>
-      <span class="live-dot" id="liveIndicator">LIVE</span>
+    <div class="hud-header">
+      <span>EARTHQUAKE MONITOR</span>
+      <span class="live-pill">LIVE</span>
     </div>
-
-    <div class="eq-card" id="eqCard">
-      <div class="eq-top">
+    <div class="hud-body">
+      <div class="eq-main">
         <div class="eq-max-badge scale-10" id="eqMaxBadge">
-          <span class="lbl">最大</span>
+          <span class="lbl">最大震度</span>
           <span class="val">-</span>
         </div>
-        <div class="eq-meta">
+        <div class="eq-info">
           <div class="eq-place" id="eqPlace">P2P地震情報 取得中...</div>
-          <div class="eq-sub" id="eqSub">M - / 深さ -</div>
+          <div class="eq-chips">
+            <span class="chip" id="eqMag">M -</span>
+            <span class="chip" id="eqDepth">深さ -</span>
+          </div>
         </div>
       </div>
+
       <div class="eq-time" id="eqTime">発生時刻: --/-- --:--:--</div>
-    </div>
 
-    <div class="controls">
-      <div class="ctrl-row">
-        <label><input type="checkbox" id="toggleKmoni" checked /> 強震モニタ（リアルタイム震度）</label>
-        <input type="range" id="kmoniOpacity" min="0.1" max="1" step="0.1" value="0.8" style="width:70px;" />
+      <div class="controls">
+        <div class="ctrl-row">
+          <label><input type="checkbox" id="toggleKmoni" checked /> 強震モニタ重ね合わせ</label>
+          <input type="range" id="kmoniOpacity" min="0.1" max="1" step="0.1" value="0.8" style="width:72px;" />
+        </div>
+        <div class="ctrl-row">
+          <label><input type="checkbox" id="toggleP2p" checked /> P2P 震度バッジ</label>
+          <button class="btn" id="refreshBtn">今すぐ更新</button>
+        </div>
       </div>
-      <div class="ctrl-row">
-        <label><input type="checkbox" id="toggleP2p" checked /> P2P 震度バッジ表示</label>
-        <button class="btn" id="refreshBtn">今すぐ更新</button>
-      </div>
-    </div>
 
-    <div class="status-line">
-      <span id="kmoniTime">強震: 同期中</span>
-      <span id="p2pCount">観測点: 0</span>
+      <div class="status-line">
+        <span id="kmoniTime">強震: 同期中</span>
+        <span id="p2pCount">観測点: 0</span>
+      </div>
     </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    // =========================================================================
-    // 1. 地図初期化（暗めのベースマップ）
-    // =========================================================================
-    const map = L.map("map", {
-      center: [37.5, 139.0],
-      zoom: 6,
-      zoomControl: false
-    });
-
+    const map = L.map("map", { center: [37.5, 139.0], zoom: 6, zoomControl: false });
     L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {
       attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>',
       maxZoom: 14
     }).addTo(map);
 
-    // 強震モニタ日本全国画像の表示範囲（緯度経度バウンディングボックス）
     const KMONI_BOUNDS = [[20.0, 122.0], [47.0, 150.0]];
-    const kmoniLayer = L.imageOverlay("", KMONI_BOUNDS, {
-      opacity: 0.8,
-      interactive: false
-    }).addTo(map);
-
+    const kmoniLayer = L.imageOverlay("", KMONI_BOUNDS, { opacity: 0.8, interactive: false }).addTo(map);
     const p2pLayer = L.layerGroup().addTo(map);
 
-    // =========================================================================
-    // 2. 震度コード変換テーブル（P2P地震情報 API v2 準拠）
-    // =========================================================================
     const SCALE_MAP = {
-      10: { label: "1",   cls: "scale-10", color: "#475569", rank: 10 },
-      20: { label: "2",   cls: "scale-20", color: "#0284c7", rank: 20 },
-      30: { label: "3",   cls: "scale-30", color: "#16a34a", rank: 30 },
-      40: { label: "4",   cls: "scale-40", color: "#eab308", rank: 40 },
-      45: { label: "5-",  cls: "scale-45", color: "#f97316", rank: 45 },
-      50: { label: "5+",  cls: "scale-50", color: "#ea580c", rank: 50 },
-      55: { label: "6-",  cls: "scale-55", color: "#ef4444", rank: 55 },
-      60: { label: "6+",  cls: "scale-60", color: "#991b1b", rank: 60 },
-      70: { label: "7",   cls: "scale-70", color: "#7e22ce", rank: 70 }
+      10: { label: "1",  cls: "scale-10", sz: "sz-sm", color: "#64748b", rank: 10 },
+      20: { label: "2",  cls: "scale-20", sz: "sz-sm", color: "#0ea5e9", rank: 20 },
+      30: { label: "3",  cls: "scale-30", sz: "sz-md", color: "#22c55e", rank: 30 },
+      40: { label: "4",  cls: "scale-40", sz: "sz-md", color: "#facc15", rank: 40 },
+      45: { label: "5-", cls: "scale-45", sz: "sz-lg", color: "#fb923c", rank: 45 },
+      50: { label: "5+", cls: "scale-50", sz: "sz-lg", color: "#f97316", rank: 50 },
+      55: { label: "6-", cls: "scale-55", sz: "sz-lg", color: "#ef4444", rank: 55 },
+      60: { label: "6+", cls: "scale-60", sz: "sz-lg", color: "#b91c1c", rank: 60 },
+      70: { label: "7",  cls: "scale-70", sz: "sz-lg", color: "#7e22ce", rank: 70 }
     };
 
-    // 簡易代表座標マスタ（必要に応じて r0812puboffice_sjis.csv 変換JSONに差し替え可能）
     const AREA_COORDS = {
       "北海道": [43.064, 141.347], "青森県": [40.824, 140.740], "岩手県": [39.704, 141.153],
       "宮城県": [38.269, 140.872], "秋田県": [39.719, 140.102], "山形県": [38.240, 140.363],
@@ -219,26 +236,12 @@
       "鹿児島県": [31.560, 130.558], "沖縄県": [26.212, 127.681]
     };
 
-    // =========================================================================
-    // 3. 強震モニタ リアルタイム更新（1秒〜2秒周期）
-    //    ※ブラウザのCORS制約で取得できない環境ではプロキシ経由またはローカルで実行
-    // =========================================================================
     const pad2 = (n) => String(n).padStart(2, "0");
-
     function formatKmoniTime(date) {
-      // 強震モニタは実時刻より数秒遅れて配信されるため 2秒前を参照
       const d = new Date(date.getTime() - 2000);
-      const y = d.getFullYear();
-      const m = pad2(d.getMonth() + 1);
-      const day = pad2(d.getDate());
-      const h = pad2(d.getHours());
-      const min = pad2(d.getMinutes());
-      const s = pad2(d.getSeconds());
-      return {
-        dir: `${y}${m}${day}`,
-        file: `${y}${m}${day}${h}${min}${s}`,
-        label: `${h}:${min}:${s}`
-      };
+      const y = d.getFullYear(), m = pad2(d.getMonth() + 1), day = pad2(d.getDate());
+      const h = pad2(d.getHours()), min = pad2(d.getMinutes()), s = pad2(d.getSeconds());
+      return { dir: `${y}${m}${day}`, file: `${y}${m}${day}${h}${min}${s}`, label: `${h}:${min}:${s}` };
     }
 
     function updateKmoni() {
@@ -248,25 +251,17 @@
         return;
       }
       const t = formatKmoniTime(new Date());
-      // 防災科研 強震モニタ リアルタイム震度画像（jma_s）
-      const url = `http://www.kmoni.bosai.go.jp/data/map_img/RealTimeImg/jma_s/${t.dir}/${t.file}.jma_s.gif`;
-      kmoniLayer.setUrl(url);
+      kmoniLayer.setUrl(`http://www.kmoni.bosai.go.jp/data/map_img/RealTimeImg/jma_s/${t.dir}/${t.file}.jma_s.gif`);
       document.getElementById("kmoniTime").textContent = `強震: ${t.label}`;
     }
 
-    // =========================================================================
-    // 4. P2P地震情報 最新確定情報（codes=551）の取得・反映
-    // =========================================================================
     async function fetchP2P() {
       try {
         const res = await fetch("https://api.p2pquake.net/v2/history?codes=551&limit=1");
         if (!res.ok) throw new Error("HTTP " + res.status);
         const list = await res.json();
-        if (!Array.isArray(list) || list.length === 0) return;
-
-        renderP2P(list[0]);
+        if (Array.isArray(list) && list.length) renderP2P(list[0]);
       } catch (e) {
-        console.warn("P2P取得エラー:", e);
         document.getElementById("eqPlace").textContent = "P2P取得エラー";
       }
     }
@@ -274,27 +269,24 @@
     function renderP2P(data) {
       const eq = data.earthquake || {};
       const hypo = eq.hypocenter || {};
-      const maxInfo = SCALE_MAP[eq.maxScale] || { label: "-", cls: "scale-10", color: "#64748b", rank: 0 };
+      const maxInfo = SCALE_MAP[eq.maxScale] || { label: "-", cls: "scale-10", rank: 0 };
 
-      // 左上パネル更新
       const badge = document.getElementById("eqMaxBadge");
       badge.className = `eq-max-badge ${maxInfo.cls}`;
-      badge.innerHTML = `<span class="lbl">最大</span><span class="val">${maxInfo.label}</span>`;
-      document.getElementById("eqCard").style.borderLeftColor = maxInfo.color;
+      badge.innerHTML = `<span class="lbl">最大震度</span><span class="val">${maxInfo.label}</span>`;
       document.getElementById("eqPlace").textContent = hypo.name || "情報なし";
-      const mag = hypo.magnitude != null && hypo.magnitude >= 0 ? `M${hypo.magnitude.toFixed(1)}` : "M-";
-      const dep = hypo.depth != null && hypo.depth >= 0 ? `深さ${hypo.depth}km` : "深さ-";
-      document.getElementById("eqSub").textContent = `${mag} / ${dep}`;
+      document.getElementById("eqMag").textContent =
+        hypo.magnitude != null && hypo.magnitude >= 0 ? `M ${hypo.magnitude.toFixed(1)}` : "M -";
+      document.getElementById("eqDepth").textContent =
+        hypo.depth != null && hypo.depth >= 0 ? `深さ ${hypo.depth}km` : "深さ -";
       document.getElementById("eqTime").textContent = `発生時刻: ${eq.time || "--"}`;
 
-      // 地図上のマーカー再描画
       p2pLayer.clearLayers();
       if (!document.getElementById("toggleP2p").checked) {
         document.getElementById("p2pCount").textContent = "観測点: OFF";
         return;
       }
 
-      // 震央（×マーク）
       if (hypo.latitude > 0 && hypo.longitude > 0) {
         L.marker([hypo.latitude, hypo.longitude], {
           icon: L.divIcon({ className: "", html: `<div class="hypo-mark">×</div>`, iconSize: [0, 0] }),
@@ -302,18 +294,12 @@
         }).addTo(p2pLayer);
       }
 
-      // 各地の震度（都道府県ごとに最大震度を集約して重なり防止）
       const points = Array.isArray(data.points) ? data.points : [];
       const prefMax = new Map();
-
       for (const p of points) {
-        const pref = p.pref;
-        const scale = p.scale;
-        if (!pref || !SCALE_MAP[scale]) continue;
-        const prev = prefMax.get(pref);
-        if (!prev || scale > prev) {
-          prefMax.set(pref, scale);
-        }
+        if (!p.pref || !SCALE_MAP[p.scale]) continue;
+        const prev = prefMax.get(p.pref);
+        if (!prev || p.scale > prev) prefMax.set(p.pref, p.scale);
       }
 
       for (const [pref, scale] of prefMax.entries()) {
@@ -323,34 +309,24 @@
         L.marker(coord, {
           icon: L.divIcon({
             className: "",
-            html: `<div class="shindo-badge ${info.cls}" title="${pref} 震度${info.label}">${info.label}</div>`,
+            html: `<div class="shindo-badge ${info.cls} ${info.sz}" title="${pref} 震度${info.label}">${info.label}</div>`,
             iconSize: [0, 0]
           }),
           zIndexOffset: info.rank * 10
         }).addTo(p2pLayer);
       }
-
       document.getElementById("p2pCount").textContent = `観測点: ${points.length}件（${prefMax.size}都道府県）`;
     }
 
-    // =========================================================================
-    // 5. イベント＆タイマー
-    // =========================================================================
     document.getElementById("toggleKmoni").addEventListener("change", updateKmoni);
-    document.getElementById("kmoniOpacity").addEventListener("input", (e) => {
-      kmoniLayer.setOpacity(parseFloat(e.target.value));
-    });
+    document.getElementById("kmoniOpacity").addEventListener("input", (e) => kmoniLayer.setOpacity(parseFloat(e.target.value)));
     document.getElementById("toggleP2p").addEventListener("change", fetchP2P);
-    document.getElementById("refreshBtn").addEventListener("click", () => {
-      updateKmoni();
-      fetchP2P();
-    });
+    document.getElementById("refreshBtn").addEventListener("click", () => { updateKmoni(); fetchP2P(); });
 
-    // 初回実行＋定期更新
     updateKmoni();
     fetchP2P();
-    setInterval(updateKmoni, 1000);   // 強震モニタ: 1秒ごと
-    setInterval(fetchP2P, 15000);     // P2P最新確定情報: 15秒ごと
+    setInterval(updateKmoni, 1000);
+    setInterval(fetchP2P, 15000);
   </script>
 </body>
 </html>
