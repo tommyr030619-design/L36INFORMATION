@@ -3,31 +3,27 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WN風スクロール・新 管理画面（全シート統合） - L3-6 INFORMATION</title>
+  <title>WN風スクロール・新 管理画面 - L3-6 INFORMATION</title>
   <style>
     :root { --bg:#0b1120; --panel:#111827; --card:#0f172a; --line:#334155; --ink:#f8fafc; --muted:#94a3b8; --accent:#0284c7; --ok:#16a34a; --danger:#dc2626; }
     * { box-sizing:border-box; margin:0; padding:0; }
-    body { background:var(--bg); color:var(--ink); font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif; padding:24px; line-height:1.5; }
-    .wrap { max-width:1200px; margin:0 auto; display:grid; gap:16px; }
-    .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px; display:grid; gap:12px; }
+    body { background:var(--bg); color:var(--ink); font-family:"M PLUS 1","Hiragino Kaku Gothic ProN","Meiryo",sans-serif; padding:20px; line-height:1.5; }
+    .wrap { max-width:1240px; margin:0 auto; display:grid; gap:14px; }
+    .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; display:grid; gap:12px; }
     .head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
-    h1 { font-size:21px; font-weight:900; }
+    h1 { font-size:20px; font-weight:900; }
     h2 { font-size:16px; font-weight:800; }
     .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
     button, a.btn { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:0 13px; border-radius:8px; border:1px solid #475569; background:#1e293b; color:var(--ink); font-size:13px; font-weight:700; text-decoration:none; cursor:pointer; }
     button.active { outline:2px solid #38bdf8; background:#0369a1; }
     button.primary { background:var(--accent); border-color:#38bdf8; }
     button.ok { background:var(--ok); border-color:#4ade80; }
-    button.danger { background:var(--danger); border-color:#f87171; }
-    .grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:12px; }
-    .grid4 { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; }
+    button.eq-update { background:#b91c1c; border-color:#fca5a5; font-size:14px; padding:0 18px; }
+    .grid4 { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; }
+    .grid-eq { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px; }
     .box { background:var(--card); border:1px solid #1e293b; border-radius:10px; padding:12px; display:grid; gap:8px; }
     label { font-size:12px; color:var(--muted); display:grid; gap:4px; }
     input, select { width:100%; padding:8px 10px; border-radius:7px; border:1px solid #475569; background:#020617; color:var(--ink); font-size:13px; }
-    .table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
-    table { width:100%; border-collapse:collapse; background:var(--card); }
-    th, td { border-bottom:1px solid #1e293b; padding:8px; text-align:left; }
-    th { background:#020617; color:#cbd5e1; font-size:12px; }
     .status { font-size:13px; font-weight:700; color:#86efac; }
   </style>
 </head>
@@ -35,60 +31,64 @@
   <div class="wrap">
     <section class="panel">
       <div class="head">
-        <h1>WN風スクロール・新 管理画面（全シート統合・リアルタイム同期）</h1>
+        <h1>WN風スクロール・新 管理画面</h1>
         <div class="toolbar">
           <a class="btn" href="./index.html" target="_blank" rel="noopener">表示画面を開く</a>
-          <button type="button" class="ok" id="btn-sync">再送信</button>
+          <button type="button" class="eq-update" id="btn-eq-update">地震SCROLL更新（反映・送信）</button>
         </div>
       </div>
       <div class="toolbar">
         <button type="button" data-mode="normal" class="active">通常モード</button>
         <button type="button" data-mode="breaking">速報モード</button>
         <button type="button" data-mode="earthquake">地震SCROLLモード</button>
-        <button type="button" class="primary" id="btn-import-all">全シートCSV一括取込</button>
-        <button type="button" id="btn-jma">気象庁自動取得</button>
-        <button type="button" id="btn-export">JSON書出</button>
+        <button type="button" class="primary" id="btn-sheet">quakeシート読込</button>
+        <button type="button" class="ok" id="btn-jma">気象庁自動取得</button>
       </div>
-      <div class="status" id="status">準備完了</div>
+      <div class="status" id="status">待機中（地震SCROLLは「地震SCROLL更新」押下で反映）</div>
     </section>
 
     <section class="panel">
-      <h2>速報・地震発生時SCROLL（同レイアウト）</h2>
-      <div class="grid2">
-        <div class="box">
-          <strong>速報</strong>
-          <label>タイトル<input type="text" id="brk-title" /></label>
-          <label>本文<input type="text" id="brk-content" /></label>
-        </div>
-        <div class="box">
-          <strong>地震SCROLL（EEW / 地震情報）</strong>
-          <div class="toolbar">
-            <button type="button" data-eq-sub="eew" class="active">緊急地震速報</button>
-            <button type="button" data-eq-sub="info">地震情報</button>
-          </div>
-          <div class="grid4">
-            <label>最大震度<input type="text" id="eq-scale" /></label>
-            <label>M<input type="text" id="eq-mag" /></label>
-            <label>震源<input type="text" id="eq-epi" /></label>
-            <label>発生日時<input type="text" id="eq-time" /></label>
-          </div>
-          <label>聖和・薬師堂<input type="text" id="eq-seiwa" /></label>
-          <label>津波文言<input type="text" id="eq-tsunami" placeholder="空欄なら非表示" /></label>
+      <div class="head">
+        <h2>地震発生時SCROLL 設定（EEW / 地震情報・震度別地域）</h2>
+        <div class="toolbar">
+          <button type="button" data-eq-sub="eew" class="active">緊急地震速報</button>
+          <button type="button" data-eq-sub="info">地震情報</button>
         </div>
       </div>
-    </section>
 
-    <section class="panel">
-      <div class="head"><h2>通常テロップ（<code>data / gid=0</code>）</h2><button type="button" class="primary" id="btn-add-item">＋ 行追加</button></div>
-      <div class="table-wrap">
-        <table><thead><tr><th style="width:200px;">時間帯枠</th><th style="width:200px;">タイトル</th><th>内容</th><th style="width:80px;">削除</th></tr></thead><tbody id="items-tbody"></tbody></table>
+      <div class="grid4">
+        <label>最大震度<input type="text" id="eq-scale" value="5弱" /></label>
+        <label>M<input type="text" id="eq-mag" value="6.1" /></label>
+        <label>震源<input type="text" id="eq-epi" value="宮城県沖" /></label>
+        <label>発生日時<input type="text" id="eq-time" value="21:44頃" /></label>
+      </div>
+
+      <div class="grid4">
+        <label>津波文言
+          <select id="eq-tsunami">
+            <option value="">表示なし</option>
+            <option value="この地震による津波の心配はありません。">この地震による津波の心配はありません。</option>
+            <option value="若干の海面変動があるかもしれませんが、被害の心配はありません。">若干の海面変動があるかもしれませんが、被害の心配はありません。</option>
+            <option value="津波注意報が発表されています。海岸から離れてください。">津波注意報が発表されています。海岸から離れてください。</option>
+            <option value="津波警報が発表されています。高台へ避難してください。">津波警報が発表されています。高台へ避難してください。</option>
+            <option value="大津波警報が発表されています。直ちに高台へ避難してください。">大津波警報が発表されています。直ちに高台へ避難してください。</option>
+          </select>
+        </label>
+        <label>聖和・薬師堂<input type="text" id="eq-seiwa" value="聖和では揺れは観測していません。" /></label>
+        <label style="grid-column:span 2;">GAS WebアプリURL（任意・空欄時はgviz使用）<input type="text" id="gas-url" placeholder="https://script.google.com/macros/s/.../exec" /></label>
+      </div>
+
+      <div class="box">
+        <strong>震度別 観測地域入力欄（【都道府県】市区町村）</strong>
+        <div class="grid-eq" id="eq-intensity-grid"></div>
       </div>
     </section>
 
     <section class="panel">
-      <div class="head"><h2>アイコン・校章URL（<code>ファイル名一覧 / gid=1764996114</code>）</h2><button type="button" class="primary" id="btn-add-asset">＋ 行追加</button></div>
-      <div class="table-wrap">
-        <table><thead><tr><th style="width:240px;">キー名</th><th>URL</th><th style="width:80px;">削除</th></tr></thead><tbody id="assets-tbody"></tbody></table>
+      <h2>速報モード</h2>
+      <div class="grid4">
+        <label>タイトル<input type="text" id="brk-title" value="ニュース速報" /></label>
+        <label style="grid-column:span 3;">本文<input type="text" id="brk-content" value="【速報】校内連絡・最新情報をお知らせします。" /></label>
       </div>
     </section>
   </div>
@@ -97,113 +97,117 @@
     (() => {
       const STORAGE_KEY = "l36_wn_ticker_config_v1";
       const BC_NAME = "l36_wn_ticker_sync_v1";
-      const BASE = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTJUYJS2auF2NFhZt6lXQMGpbPsbyFjxvV5eZqg4UCbrgidith_9G4DpFBmXCcLDTiLrNUnonGmpQJl/pub";
-      const CSVS = {
-        data: `${BASE}?gid=0&single=true&output=csv`,
-        input: `${BASE}?gid=1506707524&single=true&output=csv`,
-        assets: `${BASE}?gid=1764996114&single=true&output=csv`,
-        ref: `${BASE}?gid=1929449407&single=true&output=csv`
-      };
+      const EQ_BC_NAME = "sendai_ticker_sync";
+      const DEFAULT_QUAKE_GVIZ = "https://docs.google.com/spreadsheets/d/1GeTu-jeOs3bSGG4A-dwesjWowj10Yk2qKg_1CoFX3WM/gviz/tq?sheet=quake&tqx=out:json";
+      const INTENSITIES = ["震度7","震度6強","震度6弱","震度5強","震度5弱","震度4","震度3","震度2","震度1"];
 
-      const DEFAULT_CONFIG = {
-        mode: "normal", bandMode: "auto", emblemMode: "band", docked: false,
-        breaking: { title: "ニュース速報", content: "【速報】校内連絡・最新情報をお知らせします。" },
-        quake: { subMode: "eew", scale: "5弱", mag: "6.1", epi: "宮城県沖", time: "21:44頃", tsunami: "", seiwa: "聖和では揺れは観測していません。", phrases: ["机の下に身を隠してください","校内放送の指示に従ってください"], phraseVisible: true, intensities: {} },
-        items: [{ slot: "", title: "きょうの時間割", content: "【最新見解】admin.html からリアルタイム同期中。" }],
-        assets: {},
-        warningCandidates: ["大雨警報","洪水警報","暴風警報","波浪警報","大雪警報","雷注意報","強風注意報"]
-      };
+      const grid = document.getElementById("eq-intensity-grid");
+      grid.innerHTML = INTENSITIES.map(k => `<label>${k}<input type="text" data-int="${k}" placeholder="例：【宮城県】仙台市若林区" /></label>`).join("");
 
-      let state = (() => { try { return { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") }; } catch { return structuredClone(DEFAULT_CONFIG); } })();
-      let bc = null; try { bc = new BroadcastChannel(BC_NAME); } catch {}
+      const saved = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { return {}; } })();
+      let mode = saved.mode || "normal";
+      let eqSub = saved.quake?.subMode || "eew";
 
-      const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
-      const statusEl = document.getElementById("status");
-      const itemsTbody = document.getElementById("items-tbody");
-      const assetsTbody = document.getElementById("assets-tbody");
+      document.getElementById("eq-scale").value = saved.quake?.scale ?? "5弱";
+      document.getElementById("eq-mag").value = saved.quake?.mag ?? "6.1";
+      document.getElementById("eq-epi").value = saved.quake?.epi ?? "宮城県沖";
+      document.getElementById("eq-time").value = saved.quake?.time ?? "21:44頃";
+      document.getElementById("eq-tsunami").value = saved.quake?.tsunami ?? "";
+      document.getElementById("eq-seiwa").value = saved.quake?.seiwa ?? "聖和では揺れは観測していません。";
+      document.getElementById("gas-url").value = saved.gasUrl ?? "";
+      document.getElementById("brk-title").value = saved.breaking?.title ?? "ニュース速報";
+      document.getElementById("brk-content").value = saved.breaking?.content ?? "【速報】校内連絡・最新情報をお知らせします。";
+      INTENSITIES.forEach(k => {
+        const el = grid.querySelector(`[data-int="${k}"]`);
+        if (el) el.value = saved.quake?.intensities?.[k] ?? "";
+      });
 
-      function parseCsv(csv) {
-        const rows = []; let r = [], c = "", q = false;
-        for (let i = 0; i < csv.length; i++) {
-          const ch = csv[i], nx = csv[i+1];
-          if (q) { if (ch === '"' && nx === '"') { c += '"'; i++; } else if (ch === '"') q = false; else c += ch; }
-          else if (ch === '"') q = true;
-          else if (ch === ",") { r.push(c); c = ""; }
-          else if (ch === "\n" || (ch === "\r" && nx === "\n")) { r.push(c); rows.push(r); r = []; c = ""; if (ch === "\r") i++; }
-          else c += ch;
-        }
-        if (c || r.length) { r.push(c); rows.push(r); }
-        return rows;
+      function paintButtons() {
+        document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+        document.querySelectorAll("[data-eq-sub]").forEach(b => b.classList.toggle("active", b.dataset.eqSub === eqSub));
       }
 
-      function renderAll() {
-        document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === state.mode));
-        document.querySelectorAll("[data-eq-sub]").forEach((b) => b.classList.toggle("active", b.dataset.eqSub === (state.quake?.subMode || "eew")));
-        document.getElementById("brk-title").value = state.breaking?.title ?? "";
-        document.getElementById("brk-content").value = state.breaking?.content ?? "";
-        document.getElementById("eq-scale").value = state.quake?.scale ?? "";
-        document.getElementById("eq-mag").value = state.quake?.mag ?? "";
-        document.getElementById("eq-epi").value = state.quake?.epi ?? "";
-        document.getElementById("eq-time").value = state.quake?.time ?? "";
-        document.getElementById("eq-seiwa").value = state.quake?.seiwa ?? "";
-        document.getElementById("eq-tsunami").value = state.quake?.tsunami ?? "";
-        itemsTbody.innerHTML = (state.items || []).map((r) => `<tr><td><input class="i-slot" value="${esc(r.slot)}" /></td><td><input class="i-title" value="${esc(r.title)}" /></td><td><input class="i-content" value="${esc(r.content)}" /></td><td><button type="button" class="danger del">×</button></td></tr>`).join("");
-        assetsTbody.innerHTML = Object.entries(state.assets || {}).map(([k,v]) => `<tr><td><input class="a-key" value="${esc(k)}" /></td><td><input class="a-url" value="${esc(v)}" /></td><td><button type="button" class="danger del">×</button></td></tr>`).join("");
-      }
-
-      function syncNow(label = "リアルタイム反映済み") {
-        state.breaking = { title: document.getElementById("brk-title").value.trim(), content: document.getElementById("brk-content").value.trim() };
-        state.quake = {
-          ...(state.quake || {}),
-          scale: document.getElementById("eq-scale").value.trim(),
-          mag: document.getElementById("eq-mag").value.trim(),
-          epi: document.getElementById("eq-epi").value.trim(),
-          time: document.getElementById("eq-time").value.trim(),
-          seiwa: document.getElementById("eq-seiwa").value.trim(),
-          tsunami: document.getElementById("eq-tsunami").value.trim()
+      function collectConfig() {
+        const intensities = {};
+        INTENSITIES.forEach(k => { intensities[k] = (grid.querySelector(`[data-int="${k}"]`)?.value || "").trim(); });
+        return {
+          ...(saved || {}),
+          mode,
+          gasUrl: document.getElementById("gas-url").value.trim(),
+          breaking: {
+            title: document.getElementById("brk-title").value.trim(),
+            content: document.getElementById("brk-content").value.trim()
+          },
+          quake: {
+            ...(saved.quake || {}),
+            subMode: eqSub,
+            scale: document.getElementById("eq-scale").value.trim(),
+            mag: document.getElementById("eq-mag").value.trim(),
+            epi: document.getElementById("eq-epi").value.trim(),
+            time: document.getElementById("eq-time").value.trim(),
+            tsunami: document.getElementById("eq-tsunami").value,
+            seiwa: document.getElementById("eq-seiwa").value.trim(),
+            phrases: saved.quake?.phrases || ["机の下に身を隠してください","校内放送の指示に従ってください","教職員の指示に従ってください"],
+            phraseVisible: saved.quake?.phraseVisible ?? true,
+            intensities
+          }
         };
-        state.items = [...itemsTbody.querySelectorAll("tr")].map((tr) => ({ slot: tr.querySelector(".i-slot").value.trim(), title: tr.querySelector(".i-title").value.trim(), content: tr.querySelector(".i-content").value.trim() })).filter((r) => r.title && r.content);
-        const assets = {};
-        for (const tr of assetsTbody.querySelectorAll("tr")) {
-          const k = tr.querySelector(".a-key").value.trim(), u = tr.querySelector(".a-url").value.trim();
-          if (k && /^https?:\/\//i.test(u)) assets[k] = u;
-        }
-        state.assets = assets;
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
-        try { bc?.postMessage({ type: "config", config: state, ts: Date.now() }); } catch {}
-        statusEl.textContent = `${label}（${new Date().toLocaleTimeString("ja-JP")}）`;
       }
 
-      document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { state.mode = b.dataset.mode; renderAll(); syncNow(`モード：${state.mode}`); }));
-      document.querySelectorAll("[data-eq-sub]").forEach((b) => b.addEventListener("click", () => { state.quake.subMode = b.dataset.eqSub; renderAll(); syncNow(`地震表示：${state.quake.subMode}`); }));
-      document.getElementById("btn-sync").addEventListener("click", () => syncNow("手動再送信"));
-      document.getElementById("btn-add-item").addEventListener("click", () => { state.items.push({ slot:"", title:"新規", content:"" }); renderAll(); syncNow("行追加"); });
-      document.getElementById("btn-add-asset").addEventListener("click", () => { state.assets[`新規_${Date.now().toString().slice(-3)}`] = "https://"; renderAll(); });
-      document.addEventListener("click", (e) => { if (e.target.classList.contains("del")) { e.target.closest("tr").remove(); syncNow("行削除"); } });
-      document.addEventListener("input", (e) => { if (e.target.matches("input")) syncNow("入力同期"); });
-
-      document.getElementById("btn-import-all").addEventListener("click", async () => {
-        const bust = (u) => `${u}&_t=${Date.now()}`;
-        const [dRes, aRes, iRes, rRes] = await Promise.all([fetch(bust(CSVS.data)), fetch(bust(CSVS.assets)), fetch(bust(CSVS.input)), fetch(bust(CSVS.ref))]);
-        if (dRes.ok) {
-          const rows = parseCsv(await dRes.text()).slice(1).map((r) => ({ slot:(r[0]||"").trim(), title:(r[1]||"").trim(), content:(r[2]||"").trim() })).filter((x) => x.title && x.content);
-          if (rows.length) state.items = rows;
+      function pushConfig(eqCommit = false, reason = "反映完了") {
+        const cfg = collectConfig();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+        try { const bc = new BroadcastChannel(BC_NAME); bc.postMessage({ type: "config", config: cfg, eqCommit, ts: Date.now() }); bc.close(); } catch {}
+        if (eqCommit) {
+          try { const eqBc = new BroadcastChannel(EQ_BC_NAME); eqBc.postMessage({ type: "QUAKE_UPDATE", config: cfg, ts: Date.now() }); eqBc.close(); } catch {}
         }
-        if (aRes.ok) {
-          for (const r of parseCsv(await aRes.text())) {
-            const k = (r[0]||"").trim(), u = (r[1]||"").trim();
-            if (k && /^https?:\/\//i.test(u)) state.assets[k] = u;
+        document.getElementById("status").textContent = `${reason}（${new Date().toLocaleTimeString("ja-JP")}）`;
+      }
+
+      document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {
+        mode = b.dataset.mode;
+        paintButtons();
+        if (mode !== "earthquake") pushConfig(false, `モード：${mode}`);
+      }));
+      document.querySelectorAll("[data-eq-sub]").forEach(b => b.addEventListener("click", () => { eqSub = b.dataset.eqSub; paintButtons(); }));
+
+      // 地震SCROLLは「更新ボタン」を押したときだけ反映・送信
+      document.getElementById("btn-eq-update").addEventListener("click", () => {
+        mode = "earthquake";
+        paintButtons();
+        pushConfig(true, "地震SCROLL更新");
+      });
+
+      document.getElementById("btn-sheet").addEventListener("click", async () => {
+        const gasUrl = document.getElementById("gas-url").value.trim();
+        let rows = [];
+        if (gasUrl) {
+          const sep = gasUrl.includes("?") ? "&" : "?";
+          const data = await (await fetch(`${gasUrl}${sep}sheet=quake&_t=${Date.now()}`)).json();
+          rows = (data.rows || []).slice(1).map(r => ({ c: [{ v: r[0] }, { v: r[1] }, { v: r[2] }] }));
+        } else {
+          const txt = await (await fetch(`${DEFAULT_QUAKE_GVIZ}&_t=${Date.now()}`, { cache: "no-store" })).text();
+          const json = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1));
+          rows = json.table?.rows || [];
+        }
+        for (const r of rows) {
+          const k = String(r.c?.[1]?.f ?? r.c?.[1]?.v ?? "").trim();
+          const v = String(r.c?.[2]?.f ?? r.c?.[2]?.v ?? "").trim();
+          if (k.includes("最大震度")) document.getElementById("eq-scale").value = v;
+          else if (k === "M" || k.includes("マグニチュード")) document.getElementById("eq-mag").value = v;
+          else if (k.includes("震源")) document.getElementById("eq-epi").value = v;
+          else if (k.includes("発生")) document.getElementById("eq-time").value = v;
+          else if (k.includes("津波")) document.getElementById("eq-tsunami").value = v;
+          else if (k.includes("聖和")) document.getElementById("eq-seiwa").value = v;
+          else {
+            const norm = k.replace(/[１-７]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+            if (INTENSITIES.includes(norm)) {
+              const inp = grid.querySelector(`[data-int="${norm}"]`);
+              if (inp) inp.value = v;
+            }
           }
         }
-        const warns = new Set(state.warningCandidates || []);
-        for (const res of [iRes, rRes]) {
-          if (!res?.ok) continue;
-          const txt = await res.text();
-          for (const m of txt.matchAll(/[“"]([^”"]+)[”"]/g)) if (/警報|注意報/.test(m[1])) warns.add(m[1].trim());
-        }
-        state.warningCandidates = [...warns];
-        renderAll();
-        syncNow("全シートCSV取込完了");
+        document.getElementById("status").textContent = "quake読込完了（反映するには「地震SCROLL更新」を押してください）";
       });
 
       document.getElementById("btn-jma").addEventListener("click", async () => {
@@ -213,18 +217,13 @@
         const body = detail.body || detail;
         const eq = body.earthquake?.hypocenter || {};
         const d = new Date(latest.at || Date.now());
-        state.quake = { ...state.quake, epi: eq.name || "震源不明", mag: String(body.earthquake?.magnitude || "--"), time: `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}頃` };
-        renderAll();
-        syncNow("気象庁取得反映");
+        document.getElementById("eq-epi").value = eq.name || "震源不明";
+        document.getElementById("eq-mag").value = String(body.earthquake?.magnitude || "--");
+        document.getElementById("eq-time").value = `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}頃`;
+        document.getElementById("status").textContent = "気象庁取得完了（反映するには「地震SCROLL更新」を押してください）";
       });
 
-      document.getElementById("btn-export").addEventListener("click", () => {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "wn-ticker-all.json"; a.click(); URL.revokeObjectURL(a.href);
-      });
-
-      renderAll();
-      syncNow("初期同期完了");
+      paintButtons();
     })();
   </script>
 </body>
