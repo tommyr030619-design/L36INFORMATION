@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>クロマキーモニター 設定画面</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #0f172a;
+      --line: #334155;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #0284c7;
+      --ok: #16a34a;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+    .head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    h1 { font-size: 21px; font-weight: 900; }
+    .sub { font-size: 13px; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, a.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); border-color: #38bdf8; }
+    button.ok { background: var(--ok); border-color: #4ade80; }
+    button.danger { background: var(--danger); border-color: #f87171; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); }
+    th, td { border-bottom: 1px solid #1e293b; padding: 8px; text-align: left; }
+    th { background: #020617; color: #cbd5e1; font-size: 12px; }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid #475569;
+      background: #020617;
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .col-no { width: 76px; }
+    .col-act { width: 150px; white-space: nowrap; }
+    .status { font-size: 13px; font-weight: 700; color: #86efac; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="panel">
+      <div class="head">
+        <div>
+          <h1>クロマキーモニター 放映設定（スプレッドシート代替）</h1>
+          <div class="sub">保存先はブラウザの <code>localStorage</code>。開いているモニター画面へ即送信します。</div>
+        </div>
+        <div class="toolbar">
+          <a class="btn" href="./monitor.html" target="_blank" rel="noopener">モニターを開く</a>
+          <button type="button" class="ok" id="btn-save">保存して反映</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button type="button" class="primary" id="btn-add">＋ 行を追加</button>
+        <button type="button" id="btn-demo">デモ読込</button>
+        <button type="button" id="btn-export">JSON書き出し</button>
+        <button type="button" id="btn-import-trigger">JSON読み込み</button>
+        <input type="file" id="file-import" accept="application/json" hidden />
+        <button type="button" class="danger" id="btn-clear">全消去（壁紙表示）</button>
+      </div>
+      <div class="status" id="status"></div>
+    </section>
+
+    <section class="panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-no">番号</th>
+              <th>映像内容（タイトル）</th>
+              <th>映像リンク（YouTube / Drive / MP4 / 画像）</th>
+              <th class="col-act">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "l36_chroma_monitor_playlist_v1";
+      const BC_NAME = "l36_chroma_sync_v1";
+      const FALLBACK_WALLPAPER_URL = "https://i.postimg.cc/3xPVPcP7/sheng-he-2.png";
+
+      const DEMO_LIST = [
+        { no: "1", title: "YouTube 埋め込みテスト", url: "https://www.youtube.com/watch?v=LtjLB8qJpE4" },
+        { no: "2", title: "リンクなし（壁紙テスト）", url: "" },
+        { no: "3", title: "聖和 イメージ", url: FALLBACK_WALLPAPER_URL }
+      ];
+
+      const tbody = document.getElementById("tbody");
+      const statusEl = document.getElementById("status");
+
+      function escAttr(v) {
+        return String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+      }
+
+      function loadRows() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw === null) return DEMO_LIST.slice();
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            return parsed.map((r, i) => ({
+              no: String(r?.no ?? i + 1),
+              title: String(r?.title ?? ""),
+              url: String(r?.url ?? "")
+            }));
+          }
+        } catch {}
+        return DEMO_LIST.slice();
+      }
+
+      function renderRows(rows) {
+        tbody.innerHTML = rows.map((r, idx) => `
+          <tr data-idx="${idx}">
+            <td><input type="text" class="f-no" value="${escAttr(r.no)}" /></td>
+            <td><input type="text" class="f-title" value="${escAttr(r.title)}" placeholder="例：朝学習の連絡" /></td>
+            <td><input type="text" class="f-url" value="${escAttr(r.url)}" placeholder="https://..." /></td>
+            <td class="col-act">
+              <button type="button" class="btn-up">↑</button>
+              <button type="button" class="btn-down">↓</button>
+              <button type="button" class="danger btn-del">削除</button>
+            </td>
+          </tr>
+        `).join("");
+      }
+
+      function collectRows() {
+        return [...tbody.querySelectorAll("tr")].map((tr, i) => ({
+          no: (tr.querySelector(".f-no")?.value || String(i + 1)).trim(),
+          title: (tr.querySelector(".f-title")?.value || "").trim(),
+          url: (tr.querySelector(".f-url")?.value || "").trim()
+        })).filter((r) => r.title || /^https?:\/\//i.test(r.url));
+      }
+
+      function saveAndBroadcast(rows, msg) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rows)); } catch {}
+        try {
+          const bc = new BroadcastChannel(BC_NAME);
+          bc.postMessage({ type: "playlist", playlist: rows, ts: Date.now() });
+          bc.close();
+        } catch {}
+        statusEl.textContent = msg;
+      }
+
+      document.getElementById("btn-add").addEventListener("click", () => {
+        const current = [...tbody.querySelectorAll("tr")].map((tr, i) => ({
+          no: tr.querySelector(".f-no")?.value ?? String(i + 1),
+          title: tr.querySelector(".f-title")?.value ?? "",
+          url: tr.querySelector(".f-url")?.value ?? ""
+        }));
+        current.push({ no: String(current.length + 1), title: "", url: "" });
+        renderRows(current);
+      });
+
+      tbody.addEventListener("click", (e) => {
+        const tr = e.target.closest("tr");
+        if (!tr) return;
+        if (e.target.classList.contains("btn-del")) {
+          tr.remove();
+        } else if (e.target.classList.contains("btn-up") && tr.previousElementSibling) {
+          tr.parentNode.insertBefore(tr, tr.previousElementSibling);
+        } else if (e.target.classList.contains("btn-down") && tr.nextElementSibling) {
+          tr.parentNode.insertBefore(tr.nextElementSibling, tr);
+        }
+      });
+
+      document.getElementById("btn-save").addEventListener("click", () => {
+        const rows = collectRows();
+        saveAndBroadcast(rows, `${rows.length}件を保存し、モニターへ送信しました。`);
+      });
+
+      document.getElementById("btn-demo").addEventListener("click", () => {
+        renderRows(DEMO_LIST);
+        saveAndBroadcast(DEMO_LIST, "デモリストを保存・送信しました。");
+      });
+
+      document.getElementById("btn-clear").addEventListener("click", () => {
+        renderRows([]);
+        saveAndBroadcast([], "空で保存しました（モニターは壁紙表示になります）。");
+      });
+
+      document.getElementById("btn-export").addEventListener("click", () => {
+        const rows = collectRows();
+        const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "chroma-playlist.json";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        statusEl.textContent = "JSONを書き出しました。";
+      });
+
+      const fileInput = document.getElementById("file-import");
+      document.getElementById("btn-import-trigger").addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", async () => {
+        const f = fileInput.files?.[0];
+        if (!f) return;
+        try {
+          const parsed = JSON.parse(await f.text());
+          if (!Array.isArray(parsed)) throw new Error();
+          const rows = parsed.map((r, i) => ({
+            no: String(r?.no ?? i + 1),
+            title: String(r?.title ?? ""),
+            url: String(r?.url ?? "")
+          }));
+          renderRows(rows);
+          saveAndBroadcast(rows, `${rows.length}件を読み込んで保存しました。`);
+        } catch {
+          statusEl.textContent = "JSONの読み込みに失敗しました。";
+        }
+        fileInput.value = "";
+      });
+
+      renderRows(loadRows());
+      statusEl.textContent = "準備完了";
+    })();
+  </script>
+</body>
+</html>
