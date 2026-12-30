@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>L3-6 INFORMATION（最小構成）</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --accent: #38bdf8; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); color: var(--text); font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; display: grid; grid-template-columns: 360px 1fr; gap: 20px; padding: 24px; }
+    aside, main { display: grid; gap: 20px; }
+    aside { grid-template-rows: auto 1fr; }
+    main { grid-template-columns: 1.2fr 1fr; grid-template-rows: 1fr 1fr; }
+    .card { background: var(--card); border-radius: 16px; padding: 24px; border: 1px solid rgba(255,255,255,.08); }
+    .clock { font-size: 76px; font-weight: 800; letter-spacing: .04em; }
+    .sub { color: #cbd5e1; font-size: 24px; margin-top: 6px; }
+    h2 { font-size: 24px; color: var(--accent); margin-bottom: 14px; }
+    ul { list-style: none; display: grid; gap: 10px; font-size: 28px; }
+    .notice { grid-column: 1 / -1; }
+    .notice p { font-size: 34px; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <aside>
+    <section class="card">
+      <div id="clock" class="clock">--:--</div>
+      <div id="date" class="sub">聖和学園・薬師堂キャンパス</div>
+    </section>
+    <section class="card">
+      <h2>今日の時間割</h2>
+      <ul id="timetable"></ul>
+    </section>
+  </aside>
+  <main>
+    <section class="card">
+      <h2>予定</h2>
+      <ul id="schedule"></ul>
+    </section>
+    <section class="card">
+      <h2>天気・交通（薬師堂周辺）</h2>
+      <ul id="env"></ul>
+    </section>
+    <section class="card notice">
+      <h2>連絡事項</h2>
+      <p id="notice">読み込み中...</p>
+    </section>
+  </main>
+  <script>
+    const DATA_URL = "./info.json"; // 1ファイルに集約
+    const fallback = {
+      timetable: ["1限: --", "2限: --", "3限: --", "4限: --", "5限: --", "6限: --"],
+      schedule: ["本日の予定は未入力です"],
+      weather: "仙台・薬師堂: --℃",
+      transit: "東西線・仙石線: 手動確認",
+      notice: "連絡事項はありません。"
+    };
+    const tick = () => {
+      const now = new Date();
+      document.getElementById("clock").textContent = now.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("date").textContent = now.toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" }) + " ・ 薬師堂";
+    };
+    tick(); setInterval(tick, 1000);
+
+    fetch(DATA_URL, { cache: "no-store" })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .catch(() => fallback)
+      .then(d => {
+        document.getElementById("timetable").innerHTML = (d.timetable || fallback.timetable).map(x => `<li>${x}</li>`).join("");
+        document.getElementById("schedule").innerHTML = (d.schedule || fallback.schedule).map(x => `<li>${x}</li>`).join("");
+        document.getElementById("env").innerHTML = `<li>天気: ${d.weather || fallback.weather}</li><li>交通: ${d.transit || fallback.transit}</li>`;
+        document.getElementById("notice").textContent = d.notice || fallback.notice;
+      });
+  </script>
+</body>
+</html>
