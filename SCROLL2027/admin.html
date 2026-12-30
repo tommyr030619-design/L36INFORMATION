@@ -3,118 +3,693 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SCROLL 送信卓（シートなし）</title>
+  <title>入力パネル（HTML間同期） - L3-6 INFORMATION</title>
   <style>
-    :root { --bg: #0b1220; --panel: #162238; --line: #334155; --text: #f8fafc; --accent: #38bdf8; }
+    :root {
+      --bg: #0b1220;
+      --panel: #131e33;
+      --panel-2: #192844;
+      --line: #2e4268;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 24px; font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background: var(--bg); color: var(--text); }
-    .wrap { max-width: 900px; margin: 0 auto; display: grid; gap: 16px; }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; }
-    .row { display: grid; grid-template-columns: 150px 220px 1fr auto; gap: 10px; align-items: start; }
-    select, input, textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0b1220; color: var(--text); font-size: 14px; }
-    textarea { min-height: 64px; resize: vertical; }
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    button { padding: 10px 16px; border: 0; border-radius: 8px; font-weight: 700; cursor: pointer; }
-    .primary { background: var(--accent); color: #061322; }
-    .secondary { background: #334155; color: var(--text); }
-    .danger { background: #7f1d1d; color: #fecaca; }
+    body {
+      margin: 0;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: rgba(11, 18, 32, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .badge {
+      background: var(--accent);
+      color: #061322;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
     .status { font-size: 13px; color: #cbd5e1; }
-    @media (max-width: 760px) { .row { grid-template-columns: 1fr; } }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #061322; }
+    .btn-sec { background: #263654; color: var(--text); }
+    .btn-danger { background: #5c1d24; color: #fecaca; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      min-height: calc(100vh - 58px);
+    }
+    .nav {
+      border-right: 1px solid var(--line);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: #0e1729;
+    }
+    .nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+    .nav a:hover { background: var(--panel); color: var(--text); }
+
+    .main {
+      padding: 18px;
+      display: grid;
+      gap: 18px;
+      max-width: 1400px;
+    }
+    section.block {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: grid;
+      gap: 10px;
+      scroll-margin-top: 72px;
+    }
+    .block-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 8px;
+    }
+    .block-title { font-size: 15px; font-weight: 800; color: #7dd3fc; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      padding: 5px 6px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { background: var(--panel-2); color: #cbd5e1; font-weight: 700; }
+    input, select, textarea {
+      width: 100%;
+      min-width: 72px;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    textarea { min-height: 76px; resize: vertical; white-space: pre-wrap; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .tt-day {
+      background: #0e182b;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 10px;
+      display: grid;
+      gap: 8px;
+    }
+    .tt-day-head { display: flex; gap: 8px; align-items: center; }
+    .tt-day-head input { max-width: 240px; font-weight: 700; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>L3-6 スクロール送信卓（ローカル／HTML間）</h1>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="badge">ADMIN PANEL</span>
+      <strong>入力パネル（シート不要・HTML間同期）</strong>
+      <span id="status" class="status">待機中</span>
+    </div>
+    <div class="actions">
+      <button id="btnSend" class="btn-primary" type="button">index.html へ送信・保存</button>
+      <button id="btnExport" class="btn-sec" type="button">JSON書き出し</button>
+      <button id="btnImport" class="btn-sec" type="button">JSON読み込み</button>
+      <button id="btnReset" class="btn-danger" type="button">初期値に戻す</button>
+      <input id="fileInput" type="file" accept="application/json" hidden />
+    </div>
+  </header>
 
-    <section class="card">
-      <div id="items" style="display:grid; gap:10px;"></div>
-      <div class="actions">
-        <button id="btnAdd" class="secondary" type="button">＋ 行を追加</button>
-        <button id="btnSend" class="primary" type="button">index.html へ送信・保存</button>
-        <button id="btnClear" class="danger" type="button">全消去して送信</button>
-      </div>
-      <div id="status" class="status">待機中（同一オリジンの index.html と同期します）</div>
-    </section>
+  <div class="layout">
+    <nav class="nav" aria-label="セクション移動">
+      <a href="#sec-1">① きょう・あすの天気</a>
+      <a href="#sec-2">② 放課後の天気</a>
+      <a href="#sec-3">③ 気象警報・注意報</a>
+      <a href="#sec-4">④ 鉄道路線運行情報</a>
+      <a href="#sec-5">⑤ 週間天気</a>
+      <a href="#sec-6">⑥ ウェザーニュース見解</a>
+      <a href="#sec-7">⑦ 授業変更</a>
+      <a href="#sec-8">⑧ 予定・連絡事項</a>
+      <a href="#sec-9">⑨ 基本時間割</a>
+      <a href="#sec-10">⑩ 緊急・臨時情報</a>
+    </nav>
+
+    <main class="main">
+      <!-- ① -->
+      <section id="sec-1" class="block">
+        <div class="block-head"><span class="block-title">① きょう・あすの天気</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>対象</th><th>天気</th><th>最高気温(℃)</th><th>最高前日比</th><th>最低気温(℃)</th><th>最低前日比</th><th>午前降水(%)</th><th>午後降水(%)</th></tr>
+            </thead>
+            <tbody id="body-today-tomorrow"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ② -->
+      <section id="sec-2" class="block">
+        <div class="block-head">
+          <span class="block-title">② 放課後の天気</span>
+          <button id="btn-add-afterschool" class="btn-sec btn-sm" type="button">＋ 行追加</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>対象</th><th>時刻</th><th>天気</th><th>気温(℃)</th><th>降水(mm)</th><th>風速(m/s)</th><th>操作</th></tr>
+            </thead>
+            <tbody id="body-afterschool"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ③ -->
+      <section id="sec-3" class="block">
+        <div class="block-head"><span class="block-title">③ 気象警報・注意報（最大10件）</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>地域</th><th>警報・注意報種別</th><th>状態</th></tr>
+            </thead>
+            <tbody id="body-warnings"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ④ -->
+      <section id="sec-4" class="block">
+        <div class="block-head"><span class="block-title">④ 鉄道路線運行情報</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>路線名</th><th>運行状況</th><th>補足</th></tr>
+            </thead>
+            <tbody id="body-rail"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ⑤ -->
+      <section id="sec-5" class="block">
+        <div class="block-head">
+          <span class="block-title">⑤ 週間天気</span>
+          <button id="btn-add-weekly" class="btn-sec btn-sm" type="button">＋ 日追加</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>日付</th><th>天気</th><th>最高気温(℃)</th><th>最低気温(℃)</th><th>降水確率(%)</th><th>操作</th></tr>
+            </thead>
+            <tbody id="body-weekly"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ⑥ -->
+      <section id="sec-6" class="block">
+        <div class="block-head"><span class="block-title">⑥ ウェザーニュース見解</span></div>
+        <div class="grid-2">
+          <div>
+            <label for="wn-latest">最新見解</label>
+            <textarea id="wn-latest"></textarea>
+          </div>
+          <div>
+            <label for="wn-weekly">週間天気見解</label>
+            <textarea id="wn-weekly"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- ⑦ -->
+      <section id="sec-7" class="block">
+        <div class="block-head">
+          <span class="block-title">⑦ 授業変更</span>
+          <button id="btn-add-change" class="btn-sec btn-sm" type="button">＋ 行追加</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>対象日</th><th>校時</th><th>変更前</th><th>変更後</th><th>担当</th><th>操作</th></tr>
+            </thead>
+            <tbody id="body-changes"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ⑧ -->
+      <section id="sec-8" class="block">
+        <div class="block-head">
+          <span class="block-title">⑧ 予定・連絡事項</span>
+          <button id="btn-add-notice" class="btn-sec btn-sm" type="button">＋ 行追加</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>区分</th><th>内容</th><th>操作</th></tr>
+            </thead>
+            <tbody id="body-notices"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ⑨ -->
+      <section id="sec-9" class="block">
+        <div class="block-head">
+          <span class="block-title">⑨ 基本時間割（1限単位の日付自動更新）</span>
+          <button id="btn-add-tt-day" class="btn-sec btn-sm" type="button">＋ 日付ブロック追加</button>
+        </div>
+        <div id="timetable-days" style="display:grid; gap:12px;"></div>
+      </section>
+
+      <!-- ⑩ -->
+      <section id="sec-10" class="block">
+        <div class="block-head">
+          <span class="block-title">⑩ 緊急・臨時情報（title・content 自由入力）</span>
+          <button id="btn-add-urgent" class="btn-sec btn-sm" type="button">＋ 行追加</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>title</th><th>content</th><th>操作</th></tr>
+            </thead>
+            <tbody id="body-urgent"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
   </div>
 
   <script>
-    const CHANNEL_NAME = "L36_SCROLL_SYNC_V1";
-    const STORAGE_KEY = "L36_SCROLL_DATA_V1";
+    const CHANNEL_NAME = "L36_PANEL_SYNC_V1";
+    const STORAGE_KEY = "L36_PANEL_DATA_V1";
     const channel = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
 
-    const $items = document.getElementById("items");
-    const $status = document.getElementById("status");
+    const WEATHER_OPTS = ["晴れ", "晴れ時々曇", "曇り時々晴れ", "くもり", "雨", "曇り時々雪", "雪", "雷雨"];
+    const WARN_STATUS_OPTS = ["解除", "発表中", "警戒"];
+    const RAIL_STATUS_OPTS = ["平常運転", "遅延あり", "一部運休", "運転見合わせ", "確認中"];
 
-    function createRow(item = { severity: "normal", title: "", content: "" }) {
-      const row = document.createElement("div");
-      row.className = "row";
-      row.innerHTML = `
-        <select class="f-sev">
-          <option value="normal" ${item.severity === "normal" ? "selected" : ""}>通常（青）</option>
-          <option value="advisory" ${item.severity === "advisory" ? "selected" : ""}>注意（黄）</option>
-          <option value="emergency" ${item.severity === "emergency" ? "selected" : ""}>緊急（赤）</option>
-        </select>
-        <input class="f-title" type="text" placeholder="title（見出し・タブ）" value="${escapeAttr(item.title || "")}" />
-        <textarea class="f-content" placeholder="content（スクロール本文）">${escapeHtml(item.content || "")}</textarea>
-        <button class="danger f-del" type="button">削除</button>
-      `;
-      row.querySelector(".f-del").addEventListener("click", () => {
-        row.remove();
-        if (!$items.children.length) createRow();
-      });
-      $items.appendChild(row);
+    const DEFAULT_DATA = {
+      todayTomorrow: [
+        { target: "きょう", weather: "晴れ時々曇", high: "10", highDiff: "+7", low: "-2", lowDiff: "+3", popAm: "40", popPm: "80" },
+        { target: "あす", weather: "くもり", high: "5", highDiff: "-5", low: "0", lowDiff: "+2", popAm: "40", popPm: "40" }
+      ],
+      afterSchool: [
+        { target: "きょう", time: "15:00", weather: "くもり", temp: "9", rain: "0", wind: "4" },
+        { target: "きょう", time: "16:00", weather: "くもり", temp: "8", rain: "0", wind: "3" },
+        { target: "きょう", time: "17:00", weather: "くもり", temp: "7", rain: "0", wind: "2" },
+        { target: "きょう", time: "18:00", weather: "くもり", temp: "5", rain: "0", wind: "1" },
+        { target: "きょう", time: "19:00", weather: "雨", temp: "4", rain: "1", wind: "1" },
+        { target: "あす", time: "15:00", weather: "くもり", temp: "4", rain: "0", wind: "3" },
+        { target: "あす", time: "16:00", weather: "くもり", temp: "3", rain: "0", wind: "3" },
+        { target: "あす", time: "17:00", weather: "くもり", temp: "2", rain: "0", wind: "2" },
+        { target: "あす", time: "18:00", weather: "くもり", temp: "2", rain: "0", wind: "2" },
+        { target: "あす", time: "19:00", weather: "くもり", temp: "1", rain: "0", wind: "2" }
+      ],
+      warnings: Array.from({ length: 10 }, (_, i) => ({
+        area: "聖和の所在する仙台市若林区",
+        kind: i === 0 ? "乾燥注意報" : "",
+        status: "解除"
+      })),
+      rail: [
+        { line: "JR東北本線", status: "平常運転", note: "" },
+        { line: "JR仙山線", status: "平常運転", note: "" },
+        { line: "JR仙石線", status: "平常運転", note: "" },
+        { line: "JR常磐線", status: "平常運転", note: "" },
+        { line: "仙台空港アクセス線", status: "平常運転", note: "" },
+        { line: "仙台市地下鉄南北線", status: "平常運転", note: "" },
+        { line: "仙台市地下鉄東西線", status: "平常運転", note: "" }
+      ],
+      weekly: [
+        { date: "12/28(月)", weather: "晴れ時々雨", high: "10", low: "-2", pop: "60" },
+        { date: "12/29(火)", weather: "くもり", high: "5", low: "0", pop: "40" },
+        { date: "12/30(水)", weather: "曇り時々晴れ", high: "6", low: "-1", pop: "30" },
+        { date: "12/31(木)", weather: "くもり", high: "7", low: "-1", pop: "40" },
+        { date: "01/01(金)", weather: "曇り時々雪", high: "11", low: "2", pop: "60" },
+        { date: "01/02(土)", weather: "曇り時々雪", high: "4", low: "-2", pop: "60" },
+        { date: "01/03(日)", weather: "曇り時々雪", high: "3", low: "-2", pop: "60" }
+      ],
+      wnComment: {
+        latest: "【にわか雨や雷に注意】きょうは晴れたり曇ったりで、午後にはにわか雨の可能性があります。夜は降りやすく、雨に雷が混じることもあります。折りたたみ傘があると安心です。気温は前日より上がり、昼間の寒さは緩みそうです。",
+        weekly: "【年始は荒天・強風や暴風に注意】あすは低気圧が急速に発達しながら日本付近を通過。2日は強い冬型の気圧配置となります。局地的に猛吹雪や荒天に警戒が必要です。Uターン時の交通機関への影響にも注意して下さい。"
+      },
+      changes: [],
+      notices: [
+        { kind: "予定", text: "" },
+        { kind: "連絡事項", text: "" }
+      ],
+      timetableDays: [
+        {
+          dateLabel: "12/24(木) 校時",
+          periods: [
+            { period: "1校時", time: "08:55〜09:45", c1: "全校集会", t1: "白石", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" },
+            { period: "2校時", time: "09:55〜10:45", c1: "アンケート各種", t1: "白石", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" },
+            { period: "3校時", time: "10:55〜11:45", c1: "生活支援技術", t1: "堀・下解野", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" },
+            { period: "4校時", time: "11:55〜12:45", c1: "生活支援技術", t1: "堀・下解野", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" },
+            { period: "5校時", time: "13:30〜14:20", c1: "論理表現", t1: "川上", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" },
+            { period: "6校時", time: "14:30〜15:20", c1: "英語コミュニケーションⅡ", t1: "白石", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" }
+          ]
+        }
+      ],
+      urgent: [{ title: "", content: "" }]
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    const optsHtml = (arr, cur) => arr.map((o) => `<option value="${esc(o)}" ${o === cur ? "selected" : ""}>${esc(o)}</option>`).join("");
+
+    function renderAll(data) {
+      const d = structuredClone(DEFAULT_DATA);
+      if (data && typeof data === "object") {
+        Object.assign(d, data);
+        if (data.wnComment) d.wnComment = { ...DEFAULT_DATA.wnComment, ...data.wnComment };
+      }
+
+      // ①
+      $("body-today-tomorrow").innerHTML = (d.todayTomorrow || []).map((r) => `
+        <tr>
+          <td><input class="tt-target" value="${esc(r.target)}"></td>
+          <td><select class="tt-weather">${optsHtml(WEATHER_OPTS, r.weather)}</select></td>
+          <td><input class="tt-high" value="${esc(r.high)}"></td>
+          <td><input class="tt-highDiff" value="${esc(r.highDiff)}"></td>
+          <td><input class="tt-low" value="${esc(r.low)}"></td>
+          <td><input class="tt-lowDiff" value="${esc(r.lowDiff)}"></td>
+          <td><input class="tt-popAm" value="${esc(r.popAm)}"></td>
+          <td><input class="tt-popPm" value="${esc(r.popPm)}"></td>
+        </tr>
+      `).join("");
+
+      // ②
+      const addAfterRow = (r = { target: "きょう", time: "", weather: "くもり", temp: "", rain: "0", wind: "0" }) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input class="as-target" value="${esc(r.target)}"></td>
+          <td><input class="as-time" value="${esc(r.time)}"></td>
+          <td><select class="as-weather">${optsHtml(WEATHER_OPTS, r.weather)}</select></td>
+          <td><input class="as-temp" value="${esc(r.temp)}"></td>
+          <td><input class="as-rain" value="${esc(r.rain)}"></td>
+          <td><input class="as-wind" value="${esc(r.wind)}"></td>
+          <td><button type="button" class="btn-danger btn-sm del">削除</button></td>
+        `;
+        tr.querySelector(".del").onclick = () => tr.remove();
+        $("body-afterschool").appendChild(tr);
+      };
+      $("body-afterschool").innerHTML = "";
+      (d.afterSchool || []).forEach(addAfterRow);
+      $("btn-add-afterschool").onclick = () => addAfterRow();
+
+      // ③
+      $("body-warnings").innerHTML = Array.from({ length: 10 }, (_, i) => {
+        const r = (d.warnings || [])[i] || { area: "聖和の所在する仙台市若林区", kind: "", status: "解除" };
+        return `
+          <tr>
+            <td>${i + 1}</td>
+            <td><input class="w-area" value="${esc(r.area)}"></td>
+            <td><input class="w-kind" value="${esc(r.kind)}" placeholder="例：暴風警報・乾燥注意報"></td>
+            <td><select class="w-status">${optsHtml(WARN_STATUS_OPTS, r.status)}</select></td>
+          </tr>
+        `;
+      }).join("");
+
+      // ④
+      $("body-rail").innerHTML = (d.rail || []).map((r) => `
+        <tr>
+          <td><input class="r-line" value="${esc(r.line)}"></td>
+          <td><select class="r-status">${optsHtml(RAIL_STATUS_OPTS, r.status)}</select></td>
+          <td><input class="r-note" value="${esc(r.note)}" placeholder="遅延理由・補足"></td>
+        </tr>
+      `).join("");
+
+      // ⑤
+      const addWeeklyRow = (r = { date: "", weather: "くもり", high: "", low: "", pop: "" }) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input class="wk-date" value="${esc(r.date)}"></td>
+          <td><select class="wk-weather">${optsHtml(WEATHER_OPTS, r.weather)}</select></td>
+          <td><input class="wk-high" value="${esc(r.high)}"></td>
+          <td><input class="wk-low" value="${esc(r.low)}"></td>
+          <td><input class="wk-pop" value="${esc(r.pop)}"></td>
+          <td><button type="button" class="btn-danger btn-sm del">削除</button></td>
+        `;
+        tr.querySelector(".del").onclick = () => tr.remove();
+        $("body-weekly").appendChild(tr);
+      };
+      $("body-weekly").innerHTML = "";
+      (d.weekly || []).forEach(addWeeklyRow);
+      $("btn-add-weekly").onclick = () => addWeeklyRow();
+
+      // ⑥
+      $("wn-latest").value = d.wnComment.latest || "";
+      $("wn-weekly").value = d.wnComment.weekly || "";
+
+      // ⑦
+      const addChangeRow = (r = { date: "", period: "", before: "", after: "", teacher: "" }) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input class="c-date" value="${esc(r.date)}"></td>
+          <td><input class="c-period" value="${esc(r.period)}"></td>
+          <td><input class="c-before" value="${esc(r.before)}"></td>
+          <td><input class="c-after" value="${esc(r.after)}"></td>
+          <td><input class="c-teacher" value="${esc(r.teacher)}"></td>
+          <td><button type="button" class="btn-danger btn-sm del">削除</button></td>
+        `;
+        tr.querySelector(".del").onclick = () => tr.remove();
+        $("body-changes").appendChild(tr);
+      };
+      $("body-changes").innerHTML = "";
+      (d.changes || []).forEach(addChangeRow);
+      $("btn-add-change").onclick = () => addChangeRow();
+
+      // ⑧
+      const addNoticeRow = (r = { kind: "連絡事項", text: "" }) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><select class="n-kind">${optsHtml(["予定", "連絡事項"], r.kind)}</select></td>
+          <td><input class="n-text" value="${esc(r.text)}"></td>
+          <td><button type="button" class="btn-danger btn-sm del">削除</button></td>
+        `;
+        tr.querySelector(".del").onclick = () => tr.remove();
+        $("body-notices").appendChild(tr);
+      };
+      $("body-notices").innerHTML = "";
+      (d.notices || []).forEach(addNoticeRow);
+      $("btn-add-notice").onclick = () => addNoticeRow();
+
+      // ⑨
+      const addTtDay = (day = { dateLabel: "日付 校時", periods: Array.from({ length: 6 }, (_, i) => ({ period: `${i + 1}校時`, time: "", c1: "", t1: "", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" })) }) => {
+        const box = document.createElement("div");
+        box.className = "tt-day";
+        const rowsHtml = (day.periods || []).map((p) => `
+          <tr>
+            <td><input class="p-period" value="${esc(p.period)}"></td>
+            <td><input class="p-time" value="${esc(p.time)}"></td>
+            <td><input class="p-c1" value="${esc(p.c1)}"></td>
+            <td><input class="p-t1" value="${esc(p.t1)}"></td>
+            <td><input class="p-n1" value="${esc(p.n1)}"></td>
+            <td><input class="p-c2" value="${esc(p.c2)}"></td>
+            <td><input class="p-t2" value="${esc(p.t2)}"></td>
+            <td><input class="p-n2" value="${esc(p.n2)}"></td>
+            <td><input class="p-c3" value="${esc(p.c3)}"></td>
+            <td><input class="p-t3" value="${esc(p.t3)}"></td>
+            <td><input class="p-n3" value="${esc(p.n3)}"></td>
+          </tr>
+        `).join("");
+        box.innerHTML = `
+          <div class="tt-day-head">
+            <input class="tt-date-label" value="${esc(day.dateLabel)}">
+            <button type="button" class="btn-danger btn-sm del-day">日削除</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>校時</th><th>時程</th><th>教科1</th><th>担当1</th><th>備考1</th><th>教科2</th><th>担当2</th><th>備考2</th><th>教科3</th><th>担当3</th><th>備考3</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+        box.querySelector(".del-day").onclick = () => box.remove();
+        $("timetable-days").appendChild(box);
+      };
+      $("timetable-days").innerHTML = "";
+      (d.timetableDays || []).forEach(addTtDay);
+      $("btn-add-tt-day").onclick = () => addTtDay();
+
+      // ⑩
+      const addUrgentRow = (r = { title: "", content: "" }) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input class="u-title" value="${esc(r.title)}"></td>
+          <td><input class="u-content" value="${esc(r.content)}"></td>
+          <td><button type="button" class="btn-danger btn-sm del">削除</button></td>
+        `;
+        tr.querySelector(".del").onclick = () => tr.remove();
+        $("body-urgent").appendChild(tr);
+      };
+      $("body-urgent").innerHTML = "";
+      (d.urgent || []).forEach(addUrgentRow);
+      $("btn-add-urgent").onclick = () => addUrgentRow();
     }
 
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    }
-    function escapeAttr(s) { return escapeHtml(s); }
-
-    function collectPayload() {
-      const items = [...$items.querySelectorAll(".row")].map(r => ({
-        severity: r.querySelector(".f-sev").value,
-        title: r.querySelector(".f-title").value.trim(),
-        content: r.querySelector(".f-content").value.trim()
-      })).filter(x => x.title || x.content);
-
+    function collectData() {
       return {
         updatedAt: Date.now(),
-        items
+        todayTomorrow: [...$("body-today-tomorrow").querySelectorAll("tr")].map((tr) => ({
+          target: tr.querySelector(".tt-target").value.trim(),
+          weather: tr.querySelector(".tt-weather").value,
+          high: tr.querySelector(".tt-high").value.trim(),
+          highDiff: tr.querySelector(".tt-highDiff").value.trim(),
+          low: tr.querySelector(".tt-low").value.trim(),
+          lowDiff: tr.querySelector(".tt-lowDiff").value.trim(),
+          popAm: tr.querySelector(".tt-popAm").value.trim(),
+          popPm: tr.querySelector(".tt-popPm").value.trim()
+        })),
+        afterSchool: [...$("body-afterschool").querySelectorAll("tr")].map((tr) => ({
+          target: tr.querySelector(".as-target").value.trim(),
+          time: tr.querySelector(".as-time").value.trim(),
+          weather: tr.querySelector(".as-weather").value,
+          temp: tr.querySelector(".as-temp").value.trim(),
+          rain: tr.querySelector(".as-rain").value.trim(),
+          wind: tr.querySelector(".as-wind").value.trim()
+        })),
+        warnings: [...$("body-warnings").querySelectorAll("tr")].map((tr) => ({
+          area: tr.querySelector(".w-area").value.trim(),
+          kind: tr.querySelector(".w-kind").value.trim(),
+          status: tr.querySelector(".w-status").value
+        })),
+        rail: [...$("body-rail").querySelectorAll("tr")].map((tr) => ({
+          line: tr.querySelector(".r-line").value.trim(),
+          status: tr.querySelector(".r-status").value,
+          note: tr.querySelector(".r-note").value.trim()
+        })),
+        weekly: [...$("body-weekly").querySelectorAll("tr")].map((tr) => ({
+          date: tr.querySelector(".wk-date").value.trim(),
+          weather: tr.querySelector(".wk-weather").value,
+          high: tr.querySelector(".wk-high").value.trim(),
+          low: tr.querySelector(".wk-low").value.trim(),
+          pop: tr.querySelector(".wk-pop").value.trim()
+        })),
+        wnComment: {
+          latest: $("wn-latest").value.trim(),
+          weekly: $("wn-weekly").value.trim()
+        },
+        changes: [...$("body-changes").querySelectorAll("tr")].map((tr) => ({
+          date: tr.querySelector(".c-date").value.trim(),
+          period: tr.querySelector(".c-period").value.trim(),
+          before: tr.querySelector(".c-before").value.trim(),
+          after: tr.querySelector(".c-after").value.trim(),
+          teacher: tr.querySelector(".c-teacher").value.trim()
+        })),
+        notices: [...$("body-notices").querySelectorAll("tr")].map((tr) => ({
+          kind: tr.querySelector(".n-kind").value,
+          text: tr.querySelector(".n-text").value.trim()
+        })),
+        timetableDays: [...$("timetable-days").querySelectorAll(".tt-day")].map((box) => ({
+          dateLabel: box.querySelector(".tt-date-label").value.trim(),
+          periods: [...box.querySelectorAll("tbody tr")].map((tr) => ({
+            period: tr.querySelector(".p-period").value.trim(),
+            time: tr.querySelector(".p-time").value.trim(),
+            c1: tr.querySelector(".p-c1").value.trim(),
+            t1: tr.querySelector(".p-t1").value.trim(),
+            n1: tr.querySelector(".p-n1").value.trim(),
+            c2: tr.querySelector(".p-c2").value.trim(),
+            t2: tr.querySelector(".p-t2").value.trim(),
+            n2: tr.querySelector(".p-n2").value.trim(),
+            c3: tr.querySelector(".p-c3").value.trim(),
+            t3: tr.querySelector(".p-t3").value.trim(),
+            n3: tr.querySelector(".p-n3").value.trim()
+          }))
+        })),
+        urgent: [...$("body-urgent").querySelectorAll("tr")].map((tr) => ({
+          title: tr.querySelector(".u-title").value.trim(),
+          content: tr.querySelector(".u-content").value.trim()
+        }))
       };
     }
 
-    function broadcast(payload) {
+    function sendAndSave() {
+      const payload = collectData();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+      if (channel) channel.postMessage(payload);
+      $("status").textContent = `送信・保存完了（${new Date().toLocaleTimeString("ja-JP")}）`;
+    }
+
+    $("btnSend").onclick = sendAndSave;
+    $("btnExport").onclick = () => {
+      const blob = new Blob([JSON.stringify(collectData(), null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "l36-input-panel.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+    $("btnImport").onclick = () => $("fileInput").click();
+    $("fileInput").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-      } catch (_) {}
-      if (channel) {
-        channel.postMessage(payload);
+        const parsed = JSON.parse(await file.text());
+        renderAll(parsed);
+        sendAndSave();
+        $("status").textContent = `JSON読み込み完了: ${file.name}`;
+      } catch (err) {
+        $("status").textContent = `JSON読み込み失敗: ${err.message}`;
       }
-      $status.textContent = `送信しました（${itemsCountText(payload.items.length)} / ${new Date().toLocaleTimeString("ja-JP")}）`;
-    }
+      e.target.value = "";
+    };
+    $("btnReset").onclick = () => {
+      renderAll(DEFAULT_DATA);
+      sendAndSave();
+      $("status").textContent = "初期値へリセットしました";
+    };
 
-    function itemsCountText(n) {
-      return n ? `${n}件反映` : "空でクリア";
-    }
-
-    document.getElementById("btnAdd").addEventListener("click", () => createRow());
-    document.getElementById("btnSend").addEventListener("click", () => broadcast(collectPayload()));
-    document.getElementById("btnClear").addEventListener("click", () => {
-      $items.innerHTML = "";
-      createRow();
-      broadcast({ updatedAt: Date.now(), items: [] });
-    });
-
-    // 起動時に保存済みデータを復元
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (saved && Array.isArray(saved.items) && saved.items.length) {
-        saved.items.forEach(createRow);
-      } else {
-        createRow({ severity: "normal", title: "連絡", content: "テスト表示です" });
-      }
+      const raw = localStorage.getItem(STORAGE_KEY);
+      renderAll(raw ? JSON.parse(raw) : DEFAULT_DATA);
     } catch (_) {
-      createRow();
+      renderAll(DEFAULT_DATA);
     }
   </script>
 </body>
