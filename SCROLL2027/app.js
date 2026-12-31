@@ -8,7 +8,9 @@
   const FORTUNE_JSON_URL = "./fortune.json";
 
   const SCROLL_CACHE_KEY = "l36_scroll2027_normal_v1";
+  const PANEL_DATA_KEY = "L36_PANEL_DATA_V1";
   const SCROLL_BC_NAME = "l36_scroll2027_sync_v1";
+  const PANEL_OVERRIDE_MS = 60000;
 
   const BAND_COLORS = {
     blue: "#1456c8",
@@ -101,6 +103,7 @@
   let lastNormalSig = "";
   let inEmergencyMode = false;
   let isFetching = false;
+  let panelOverrideUntil = 0;
 
   let tabSlots = Array(TAB_COUNT).fill("");
   let activeSlot = 0;
@@ -821,6 +824,25 @@
     return sev;
   }
 
+  function judgePanelSeverity(panelData) {
+    if (!panelData || typeof panelData !== "object") return "normal";
+    let sev = "normal";
+    for (const w of panelData.warnings || []) {
+      if (!w?.kind || w.status === "解除") continue;
+      const s = judgeSingleWarningName(w.kind);
+      if (s === "emergency") return "emergency";
+      if (s === "advisory") sev = "advisory";
+    }
+    for (const r of panelData.rail || []) {
+      const st = String(r?.status || "");
+      if (/運休|見合|不通/.test(st)) return "emergency";
+      if (/遅延|遅れ|乱れ|一部運休|確認/.test(st) && sev === "normal") {
+        sev = "advisory";
+      }
+    }
+    return sev;
+  }
+
   function buildPageSlots(index, items = cycleItems) {
     const pageStart = Math.floor(index / TAB_COUNT) * TAB_COUNT;
     return Array.from({ length: TAB_COUNT }, (_, i) =>
@@ -879,8 +901,37 @@
     spawnContent(0, 0);
   }
 
+  function applyLiveScrollItems(list, panelData = null, overrideMs = PANEL_OVERRIDE_MS) {
+    if (!Array.isArray(list) || !list.length) return false;
+    const normalized = list
+      .map((it) => ({
+        title: String(it?.title || it?.tag || "INFO").trim(),
+        content: String(it?.content || it?.text || "").trim()
+      }))
+      .filter((x) => x.title && !isEmptyNotice(x.content));
+    if (!normalized.length) return false;
+
+    panelOverrideUntil = Date.now() + overrideMs;
+    inEmergencyMode = false;
+    lastEmergencySig = "";
+    lastNormalSig = `panel::${JSON.stringify(normalized)}`;
+
+    if (panelData) {
+      autoSeverity = judgePanelSeverity(panelData);
+      applySeverityColor();
+    }
+
+    try {
+      localStorage.setItem(SCROLL_CACHE_KEY, JSON.stringify(normalized));
+    } catch {}
+
+    startImmediateCycle(normalized);
+    return true;
+  }
+
   async function monitorSheet() {
     if (isFetching) return;
+    if (Date.now() < panelOverrideUntil) return;
     isFetching = true;
     try {
       const [sheetRes, inputRes] = await Promise.all([
@@ -1038,22 +1089,30 @@
   try {
     const bc = new BroadcastChannel(SCROLL_BC_NAME);
     bc.onmessage = (ev) => {
-      const list = ev?.data?.items;
-      if (Array.isArray(list) && list.length) {
-        const normalized = list
-          .map((it) => ({
-            title: String(it?.title || it?.tag || "INFO").trim(),
-            content: String(it?.content || it?.text || "").trim()
-          }))
-          .filter((x) => x.title && x.content);
-        if (normalized.length) {
-          inEmergencyMode = false;
-          lastNormalSig = `bc::${JSON.stringify(normalized)}`;
-          startImmediateCycle(normalized);
-        }
+      const d = ev?.data;
+      if (!d) return;
+      if (d.type === "panelData" && Array.isArray(d.items)) {
+        applyLiveScrollItems(d.items, d.data || null);
+        return;
+      }
+      if (Array.isArray(d.items)) {
+        applyLiveScrollItems(d.items, d.data || null);
       }
     };
   } catch {}
+
+  window.addEventListener("storage", (ev) => {
+    if (ev.key === SCROLL_CACHE_KEY && ev.newValue) {
+      try {
+        const list = JSON.parse(ev.newValue);
+        let panelData = null;
+        try {
+          panelData = JSON.parse(localStorage.getItem(PANEL_DATA_KEY) || "null");
+        } catch {}
+        applyLiveScrollItems(list, panelData);
+      } catch {}
+    }
+  });
 
   syncDebugMode();
   syncUrlOptions();
