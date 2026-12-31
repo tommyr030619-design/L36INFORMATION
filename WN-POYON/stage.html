@@ -65,6 +65,57 @@
       font-weight: 900;
       letter-spacing: 0.08em;
     }
+
+    /* アンケートQRとは独立した「ぽよんアクセスQR」パネル */
+    .poyon-qr-panel {
+      position: absolute;
+      top: 108px;
+      right: 48px;
+      z-index: 24;
+      width: 184px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+      background: #ffffff;
+      border: 3px solid #0f4c81;
+      border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .poyon-qr-panel.is-hidden {
+      display: none;
+    }
+    .poyon-qr-title {
+      width: 100%;
+      text-align: center;
+      background: #0f4c81;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+    .poyon-qr-box {
+      width: 152px;
+      height: 152px;
+      border: 2px solid #0f172a;
+      border-radius: 6px;
+      background: #ffffff;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .poyon-qr-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
     .pinned-bar {
       position: absolute;
       left: 48px;
@@ -282,7 +333,6 @@
     .comment-card[data-lane="center"] { left: 960px; transform: translateX(-50%); }
     .comment-card[data-lane="right"] { left: 1575px; transform: translateX(-50%); }
 
-    /* 白の細長いバーの左上にSVG吹き出しアイコンを描画 */
     .bubble-badge {
       position: absolute;
       left: -12px;
@@ -295,13 +345,8 @@
       filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
       z-index: 2;
     }
-    .bubble-badge svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
+    .bubble-badge svg { width: 100%; height: 100%; display: block; }
 
-    /* 左右に約0.5cm（~19px）の余白を確保しつつ中央揃え＋自動圧縮 */
     .comment-bar {
       width: 100%;
       height: 64px;
@@ -385,6 +430,14 @@
         <header class="site-header" aria-label="画面タイトル">
           <div class="site-title">L3-6INFORMATION</div>
         </header>
+
+        <aside id="poyon-qr-panel" class="poyon-qr-panel is-hidden" aria-label="ぽよんアクセスQR">
+          <div class="poyon-qr-title">ぽよん参加QR</div>
+          <div class="poyon-qr-box">
+            <img id="poyon-qr-img" alt="ぽよんアクセスQRコード" />
+          </div>
+        </aside>
+
         <div id="pinned-bar" class="pinned-bar is-hidden">📌 <span id="pinned-text"></span></div>
 
         <section id="poll-shell" class="wn-poll-shell is-hidden is-entering" data-qpos="top" aria-live="polite">
@@ -448,6 +501,9 @@
       const pinnedBar = document.getElementById("pinned-bar");
       const pinnedText = document.getElementById("pinned-text");
 
+      const poyonQrPanel = document.getElementById("poyon-qr-panel");
+      const poyonQrImg = document.getElementById("poyon-qr-img");
+
       const pollShell = document.getElementById("poll-shell");
       const pollWidget = document.getElementById("poll-widget");
       const pollQSlot = document.getElementById("poll-q-slot");
@@ -483,17 +539,17 @@
         new ResizeObserver(fitStage1920x1080).observe(controlsBar);
       }
 
-      function buildVoteUrl(room = ROOM, token = "") {
+      function buildVoteUrl(room = ROOM, token = "", paramName = "qr") {
         const url = new URL(VOTE_PAGE_BASE);
         url.searchParams.set("room", room);
-        if (token) url.searchParams.set("qr", token);
+        if (token) url.searchParams.set(paramName, token);
         return url.toString();
       }
 
       function refreshQrCode(room = ROOM, pollId = "") {
         if (!pollQrImg) return;
         const token = `${pollId || "live"}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-        const targetUrl = buildVoteUrl(room, token);
+        const targetUrl = buildVoteUrl(room, token, "qr");
         pollQrImg.title = targetUrl;
         pollQrImg.alt = `アンケートQRコード (${targetUrl})`;
         pollQrImg.onerror = () => {
@@ -505,6 +561,34 @@
           `?size=240x240&margin=8&data=${encodeURIComponent(targetUrl)}`;
       }
       refreshQrCode(ROOM);
+
+      let lastPoyonNonce = "";
+      function refreshPoyonQrCode(room = ROOM, nonce = "") {
+        if (!poyonQrImg) return;
+        const effectiveNonce = nonce || "poyon_live";
+        const targetUrl = buildVoteUrl(room, effectiveNonce, "poyonQr");
+        poyonQrImg.title = targetUrl;
+        poyonQrImg.alt = `ぽよんアクセスQRコード (${targetUrl})`;
+        poyonQrImg.onerror = () => {
+          poyonQrImg.onerror = null;
+          poyonQrImg.removeAttribute("src");
+        };
+        poyonQrImg.src =
+          "https://api.qrserver.com/v1/create-qr-code/" +
+          `?size=240x240&margin=8&data=${encodeURIComponent(targetUrl)}`;
+      }
+      refreshPoyonQrCode(ROOM, "init");
+
+      function renderPoyonQr(cfg) {
+        if (!poyonQrPanel) return;
+        const visible = Boolean(cfg && cfg.visible);
+        poyonQrPanel.classList.toggle("is-hidden", !visible);
+        const nonce = cfg && typeof cfg.nonce === "string" ? cfg.nonce : "";
+        if (nonce && nonce !== lastPoyonNonce) {
+          lastPoyonNonce = nonce;
+          refreshPoyonQrCode(ROOM, nonce);
+        }
+      }
 
       if (QR_ROTATE_MS > 0) {
         setInterval(() => {
@@ -551,7 +635,6 @@
         return null;
       }
 
-      /* 左右に約0.5cm（~19px、両側で38px）の余白を必ず残して横幅を自動圧縮 */
       function fitCommentTextWidth(bar, textEl) {
         textEl.style.transform = "scaleX(1)";
         const marginBothSides = 38;
@@ -992,6 +1075,7 @@
             renderPoll(ev.data.poll);
           }
           if (ev.data.type === "pin") renderPinnedComment(ev.data.pinned);
+          if (ev.data.type === "poyonQr") renderPoyonQr(ev.data.poyonQr);
           if (ev.data.text != null) enqueueComment(ev.data.text);
         };
       } catch {}
@@ -1019,13 +1103,19 @@
       }
 
       async function pollState() {
-        if (!demoPollActive) {
-          try {
-            const [pRes, pinRes] = await Promise.all([
-              fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/poll.json?_=${Date.now()}`, { cache: "no-store" }),
-              fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/pinnedComment.json?_=${Date.now()}`, { cache: "no-store" })
-            ]);
-            if (pRes.ok) {
+        try {
+          const requests = [
+            fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/pinnedComment.json?_=${Date.now()}`, { cache: "no-store" }),
+            fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/poyonQr.json?_=${Date.now()}`, { cache: "no-store" })
+          ];
+          if (!demoPollActive) {
+            requests.unshift(fetch(`${DB_URL}/rooms/${encodeURIComponent(ROOM)}/poll.json?_=${Date.now()}`, { cache: "no-store" }));
+          }
+          const responses = await Promise.all(requests);
+          let idx = 0;
+          if (!demoPollActive) {
+            const pRes = responses[idx++];
+            if (pRes && pRes.ok) {
               const p = await pRes.json();
               latestLivePoll = p;
               const incomingId = p?.pollId || "";
@@ -1037,9 +1127,13 @@
                 renderPoll(p);
               }
             }
-            if (pinRes.ok) { renderPinnedComment(await pinRes.json()); }
-          } catch {}
-        }
+          }
+          const pinRes = responses[idx++];
+          if (pinRes && pinRes.ok) renderPinnedComment(await pinRes.json());
+
+          const poyonQrRes = responses[idx++];
+          if (poyonQrRes && poyonQrRes.ok) renderPoyonQr(await poyonQrRes.json());
+        } catch {}
         setTimeout(pollState, 1000);
       }
 
