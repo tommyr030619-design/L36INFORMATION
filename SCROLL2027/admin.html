@@ -152,7 +152,7 @@
   <header class="topbar">
     <div class="topbar-left">
       <span class="badge">ADMIN PANEL</span>
-      <strong>入力パネル（シート不要・HTML間同期）</strong>
+      <strong>入力パネル（シート不要・HTML間リアルタイム同期）</strong>
       <span id="status" class="status">待機中</span>
     </div>
     <div class="actions">
@@ -179,7 +179,6 @@
     </nav>
 
     <main class="main">
-      <!-- ① -->
       <section id="sec-1" class="block">
         <div class="block-head"><span class="block-title">① きょう・あすの天気</span></div>
         <div class="table-wrap">
@@ -192,7 +191,6 @@
         </div>
       </section>
 
-      <!-- ② -->
       <section id="sec-2" class="block">
         <div class="block-head">
           <span class="block-title">② 放課後の天気</span>
@@ -208,7 +206,6 @@
         </div>
       </section>
 
-      <!-- ③ -->
       <section id="sec-3" class="block">
         <div class="block-head"><span class="block-title">③ 気象警報・注意報（最大10件）</span></div>
         <div class="table-wrap">
@@ -221,7 +218,6 @@
         </div>
       </section>
 
-      <!-- ④ -->
       <section id="sec-4" class="block">
         <div class="block-head"><span class="block-title">④ 鉄道路線運行情報</span></div>
         <div class="table-wrap">
@@ -234,7 +230,6 @@
         </div>
       </section>
 
-      <!-- ⑤ -->
       <section id="sec-5" class="block">
         <div class="block-head">
           <span class="block-title">⑤ 週間天気</span>
@@ -250,7 +245,6 @@
         </div>
       </section>
 
-      <!-- ⑥ -->
       <section id="sec-6" class="block">
         <div class="block-head"><span class="block-title">⑥ ウェザーニュース見解</span></div>
         <div class="grid-2">
@@ -265,7 +259,6 @@
         </div>
       </section>
 
-      <!-- ⑦ -->
       <section id="sec-7" class="block">
         <div class="block-head">
           <span class="block-title">⑦ 授業変更</span>
@@ -281,7 +274,6 @@
         </div>
       </section>
 
-      <!-- ⑧ -->
       <section id="sec-8" class="block">
         <div class="block-head">
           <span class="block-title">⑧ 予定・連絡事項</span>
@@ -297,7 +289,6 @@
         </div>
       </section>
 
-      <!-- ⑨ -->
       <section id="sec-9" class="block">
         <div class="block-head">
           <span class="block-title">⑨ 基本時間割（1限単位の日付自動更新）</span>
@@ -306,7 +297,6 @@
         <div id="timetable-days" style="display:grid; gap:12px;"></div>
       </section>
 
-      <!-- ⑩ -->
       <section id="sec-10" class="block">
         <div class="block-head">
           <span class="block-title">⑩ 緊急・臨時情報（title・content 自由入力）</span>
@@ -325,17 +315,35 @@
   </div>
 
   <script>
-    const CHANNEL_NAME = "L36_PANEL_SYNC_V1";
+    const CHANNEL_NAME = "l36_scroll2027_sync_v1";
     const STORAGE_KEY = "L36_PANEL_DATA_V1";
+    const ITEMS_CACHE_KEY = "l36_scroll2027_normal_v1";
     const channel = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
 
-    const WEATHER_OPTS = ["晴れ", "晴れ時々曇", "曇り時々晴れ", "くもり", "雨", "曇り時々雪", "雪", "雷雨"];
+    const WEATHER_OPTS = [
+      "晴れ", "晴れ時々曇り", "曇り時々晴れ", "くもり", "雨",
+      "曇り時々雪", "雪", "雷雨", "晴れ時々雨", "晴れのち曇り", "曇りのち雨"
+    ];
+    const WEATHER_ICON_MAP = {
+      "晴れ": "晴れ.png",
+      "晴れ時々曇": "晴れ時々曇り.png",
+      "晴れ時々曇り": "晴れ時々曇り.png",
+      "曇り時々晴れ": "曇り時々晴れ.png",
+      "くもり": "くもり.png",
+      "雨": "雨.png",
+      "曇り時々雪": "雪時々曇り.png",
+      "雪": "雪.png",
+      "雷雨": "雷雨.png",
+      "晴れ時々雨": "晴れ時々雨.png",
+      "晴れのち曇り": "晴れのち曇り.png",
+      "曇りのち雨": "曇りのち雨.png"
+    };
     const WARN_STATUS_OPTS = ["解除", "発表中", "警戒"];
     const RAIL_STATUS_OPTS = ["平常運転", "遅延あり", "一部運休", "運転見合わせ", "確認中"];
 
     const DEFAULT_DATA = {
       todayTomorrow: [
-        { target: "きょう", weather: "晴れ時々曇", high: "10", highDiff: "+7", low: "-2", lowDiff: "+3", popAm: "40", popPm: "80" },
+        { target: "きょう", weather: "晴れ時々曇り", high: "10", highDiff: "+7", low: "-2", lowDiff: "+3", popAm: "40", popPm: "80" },
         { target: "あす", weather: "くもり", high: "5", highDiff: "-5", low: "0", lowDiff: "+2", popAm: "40", popPm: "40" }
       ],
       afterSchool: [
@@ -400,7 +408,11 @@
 
     const $ = (id) => document.getElementById(id);
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    const optsHtml = (arr, cur) => arr.map((o) => `<option value="${esc(o)}" ${o === cur ? "selected" : ""}>${esc(o)}</option>`).join("");
+    const optsHtml = (arr, cur) => {
+      const list = arr.includes(cur) || !cur ? arr : [cur, ...arr];
+      return list.map((o) => `<option value="${esc(o)}" ${o === cur ? "selected" : ""}>${esc(o)}</option>`).join("");
+    };
+    const weatherIcon = (name) => WEATHER_ICON_MAP[name] || `${name || "くもり"}.png`;
 
     function renderAll(data) {
       const d = structuredClone(DEFAULT_DATA);
@@ -409,7 +421,6 @@
         if (data.wnComment) d.wnComment = { ...DEFAULT_DATA.wnComment, ...data.wnComment };
       }
 
-      // ①
       $("body-today-tomorrow").innerHTML = (d.todayTomorrow || []).map((r) => `
         <tr>
           <td><input class="tt-target" value="${esc(r.target)}"></td>
@@ -423,7 +434,6 @@
         </tr>
       `).join("");
 
-      // ②
       const addAfterRow = (r = { target: "きょう", time: "", weather: "くもり", temp: "", rain: "0", wind: "0" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
@@ -442,7 +452,6 @@
       (d.afterSchool || []).forEach(addAfterRow);
       $("btn-add-afterschool").onclick = () => addAfterRow();
 
-      // ③
       $("body-warnings").innerHTML = Array.from({ length: 10 }, (_, i) => {
         const r = (d.warnings || [])[i] || { area: "聖和の所在する仙台市若林区", kind: "", status: "解除" };
         return `
@@ -455,7 +464,6 @@
         `;
       }).join("");
 
-      // ④
       $("body-rail").innerHTML = (d.rail || []).map((r) => `
         <tr>
           <td><input class="r-line" value="${esc(r.line)}"></td>
@@ -464,7 +472,6 @@
         </tr>
       `).join("");
 
-      // ⑤
       const addWeeklyRow = (r = { date: "", weather: "くもり", high: "", low: "", pop: "" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
@@ -482,11 +489,9 @@
       (d.weekly || []).forEach(addWeeklyRow);
       $("btn-add-weekly").onclick = () => addWeeklyRow();
 
-      // ⑥
       $("wn-latest").value = d.wnComment.latest || "";
       $("wn-weekly").value = d.wnComment.weekly || "";
 
-      // ⑦
       const addChangeRow = (r = { date: "", period: "", before: "", after: "", teacher: "" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
@@ -504,7 +509,6 @@
       (d.changes || []).forEach(addChangeRow);
       $("btn-add-change").onclick = () => addChangeRow();
 
-      // ⑧
       const addNoticeRow = (r = { kind: "連絡事項", text: "" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
@@ -519,7 +523,6 @@
       (d.notices || []).forEach(addNoticeRow);
       $("btn-add-notice").onclick = () => addNoticeRow();
 
-      // ⑨
       const addTtDay = (day = { dateLabel: "日付 校時", periods: Array.from({ length: 6 }, (_, i) => ({ period: `${i + 1}校時`, time: "", c1: "", t1: "", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" })) }) => {
         const box = document.createElement("div");
         box.className = "tt-day";
@@ -557,7 +560,6 @@
       (d.timetableDays || []).forEach(addTtDay);
       $("btn-add-tt-day").onclick = () => addTtDay();
 
-      // ⑩
       const addUrgentRow = (r = { title: "", content: "" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
@@ -649,11 +651,121 @@
       };
     }
 
+    function buildScrollItemsFromPanel(d) {
+      const items = [];
+
+      // ① きょう・あすの天気
+      for (const r of d.todayTomorrow || []) {
+        const isTomorrow = /あす|明日/.test(r.target);
+        const title = isTomorrow ? "あすの天気" : "きょうの天気";
+        const icon = weatherIcon(r.weather);
+        const content =
+          `【天気】"${icon}" ${r.weather} ` +
+          `【最高気温】${r.high}℃(前日比・${r.highDiff}℃) ` +
+          `【最低気温】${r.low}℃(前日比・${r.lowDiff}℃) ` +
+          `【降水確率】午前${r.popAm}％・午後${r.popPm}％`;
+        items.push({ title, content });
+      }
+
+      // ② 放課後の天気（対象ごとにまとめる）
+      for (const target of ["きょう", "あす"]) {
+        const rows = (d.afterSchool || []).filter((r) => (r.target || "きょう") === target && r.time);
+        if (!rows.length) continue;
+        const title = target === "あす" ? "あす放課後の天気" : "きょう放課後の天気";
+        const content = rows
+          .map((r) => `【${r.time}】"${weatherIcon(r.weather)}"${r.weather} ／ 気温${r.temp}℃ ／ 降水${r.rain}ﾐﾘ ／ 風速${r.wind}m/s`)
+          .join("  ");
+        items.push({ title, content });
+      }
+
+      // ③ 気象警報・注意報
+      const activeWarns = (d.warnings || []).filter((w) => w.kind && w.status !== "解除");
+      if (!activeWarns.length) {
+        items.push({
+          title: "気象警報・注意報",
+          content: "現在，聖和の位置する仙台市東部に気象警報・注意報は発表されていません。"
+        });
+      } else {
+        const kinds = [...new Set(activeWarns.map((w) => w.kind))];
+        const area = activeWarns[0]?.area || "聖和の位置する仙台市東部";
+        items.push({
+          title: "気象警報・注意報",
+          content: `現在，${area}に${kinds.map((k) => `"${k}"`).join("、")}が発表されています。`
+        });
+      }
+
+      // ④ 鉄道路線運行情報
+      const railParts = (d.rail || [])
+        .filter((r) => r.line)
+        .map((r) => `現在，${r.line}が"${r.status}"となっています。${r.note ? `（${r.note}）` : ""}`);
+      if (railParts.length) {
+        items.push({ title: "鉄道運行情報", content: railParts.join("  ") });
+      }
+
+      // ⑤ 週間天気
+      const weeklyRows = (d.weekly || []).filter((w) => w.date);
+      if (weeklyRows.length) {
+        const content = weeklyRows
+          .map((w) => `【${w.date}】"${weatherIcon(w.weather)}" ${w.weather} ／最高気温${w.high}℃ ／ 最低気温${w.low}℃ ／ 降水確率${w.pop}％`)
+          .join("  ");
+        items.push({ title: "週間天気", content });
+      }
+
+      // ⑥ ウェザーニュース見解
+      if (d.wnComment?.latest) items.push({ title: "WN見解", content: d.wnComment.latest });
+      if (d.wnComment?.weekly) items.push({ title: "週間見解", content: d.wnComment.weekly });
+
+      // ⑦ 授業変更
+      const changes = (d.changes || []).filter((c) => c.date || c.before || c.after);
+      if (changes.length) {
+        items.push({
+          title: "授業変更",
+          content: changes.map((c) => `${c.date} ${c.period}：${c.before}→${c.after}${c.teacher ? `（${c.teacher}）` : ""}`).join(" ／ ")
+        });
+      }
+
+      // ⑧ 予定・連絡事項
+      for (const n of d.notices || []) {
+        if (n.text) items.push({ title: n.kind || "連絡事項", content: n.text });
+      }
+
+      // ⑨ 基本時間割
+      (d.timetableDays || []).forEach((day, idx) => {
+        const ps = (day.periods || []).filter((p) => p.c1 || p.c2 || p.c3);
+        if (!ps.length) return;
+        const body = ps.map((p) => {
+          const slots = [
+            [p.c1, p.t1, p.n1],
+            [p.c2, p.t2, p.n2],
+            [p.c3, p.t3, p.n3]
+          ].filter(([c]) => c).map(([c, t, n]) => `${c}/${t}${n ? `/${n}` : ""}`).join(" ");
+          return `${p.period}(${p.time})：${slots}`;
+        }).join("  ");
+        items.push({
+          title: idx === 0 ? "きょうの時間割" : (day.dateLabel || "時間割"),
+          content: body
+        });
+      });
+
+      // ⑩ 緊急・臨時情報
+      for (const u of d.urgent || []) {
+        if (u.content) items.push({ title: u.title || "緊急・臨時情報", content: u.content });
+      }
+
+      return items;
+    }
+
     function sendAndSave() {
       const payload = collectData();
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
-      if (channel) channel.postMessage(payload);
-      $("status").textContent = `送信・保存完了（${new Date().toLocaleTimeString("ja-JP")}）`;
+      const items = buildScrollItemsFromPanel(payload);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        if (items.length) localStorage.setItem(ITEMS_CACHE_KEY, JSON.stringify(items));
+      } catch (_) {}
+      if (channel) {
+        channel.postMessage({ type: "panelData", data: payload, items });
+      }
+      $("status").textContent = `リアルタイム送信・保存完了（${items.length}項目 / ${new Date().toLocaleTimeString("ja-JP")}）`;
     }
 
     $("btnSend").onclick = sendAndSave;
