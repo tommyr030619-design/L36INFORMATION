@@ -23,6 +23,7 @@
       gap: 10px;
     }
     h1 { margin: 0; font-size: 18px; }
+    h2 { margin: 0; font-size: 15px; color: #e2e8f0; }
     label { display: grid; gap: 4px; font-size: 13px; color: #cbd5e1; }
     input, textarea {
       width: 100%;
@@ -35,7 +36,7 @@
       font-family: inherit;
     }
     textarea { min-height: 92px; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     button {
       padding: 9px 14px;
       border: 0;
@@ -48,6 +49,52 @@
     button.ok { background: #16a34a; }
     button.warn { background: #d97706; color: #0f172a; }
     button.danger { background: #e11d48; }
+    button.sub { background: #334155; color: #f8fafc; }
+
+    /* トグルスイッチ */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+    }
+    .switch-meta { display: grid; gap: 2px; }
+    .switch-title { font-size: 14px; font-weight: 700; color: #f8fafc; }
+    .switch-desc { font-size: 12px; color: #94a3b8; }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 56px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: #475569;
+      border-radius: 999px;
+      transition: background 0.2s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      left: 3px;
+      top: 3px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: transform 0.2s ease;
+    }
+    .switch input:checked + .slider { background: #16a34a; }
+    .switch input:checked + .slider::before { transform: translateX(26px); }
+
     .status { font-size: 13px; color: #86efac; min-height: 20px; white-space: pre-wrap; }
   </style>
 </head>
@@ -75,6 +122,23 @@
     </div>
 
     <div class="card">
+      <h2>ぽよんアクセスQR（アンケートQRとは独立）</h2>
+      <div class="switch-row">
+        <div class="switch-meta">
+          <div class="switch-title" id="poyonQrLabel">ぽよん参加QR：OFF</div>
+          <div class="switch-desc">stage.html の右上に常設・独立表示（BroadcastChannel ＋ Firebase RTDB 同期）</div>
+        </div>
+        <label class="switch" aria-label="ぽよんアクセスQRスイッチ">
+          <input id="poyonQrSwitch" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="row">
+        <button id="poyonQrRegenBtn" class="sub" type="button">ぽよんQR再生成</button>
+      </div>
+    </div>
+
+    <div class="card">
       <label>固定コメント（ピン留め・空で解除）
         <input id="pinInput" placeholder="例：回答期限は12:00まで" />
       </label>
@@ -95,6 +159,9 @@
       const optionsInput = document.getElementById("optionsInput");
       const pinInput = document.getElementById("pinInput");
       const statusEl = document.getElementById("status");
+      const poyonQrSwitch = document.getElementById("poyonQrSwitch");
+      const poyonQrLabel = document.getElementById("poyonQrLabel");
+      const poyonQrRegenBtn = document.getElementById("poyonQrRegenBtn");
 
       roomInput.value = (params.get("room") || "l3-6-info").trim() || "l3-6-info";
 
@@ -109,6 +176,12 @@
         chartVisible: false,
         step: 0,
         entries: {}
+      };
+
+      let currentPoyonQr = {
+        visible: false,
+        nonce: "init",
+        updatedAt: 0
       };
 
       function getRoom() {
@@ -152,6 +225,60 @@
           setStatus(`Firebase送信エラー: ${err.message}`, true);
         }
       }
+
+      function applyPoyonQrUi(cfg) {
+        const visible = Boolean(cfg && cfg.visible);
+        poyonQrSwitch.checked = visible;
+        poyonQrLabel.textContent = `ぽよん参加QR：${visible ? "ON" : "OFF"}`;
+      }
+
+      async function syncPoyonQr(nextCfg, label) {
+        currentPoyonQr = {
+          visible: Boolean(nextCfg.visible),
+          nonce: nextCfg.nonce || currentPoyonQr.nonce || `poyon_${Date.now().toString(36)}`,
+          updatedAt: Date.now()
+        };
+        applyPoyonQrUi(currentPoyonQr);
+        broadcast("poyonQr", { poyonQr: currentPoyonQr });
+        try {
+          await rtdbRequest("poyonQr", "PUT", currentPoyonQr);
+          setStatus(`${label}（room: ${getRoom()}）`);
+        } catch (err) {
+          setStatus(`ぽよんQR送信エラー: ${err.message}`, true);
+        }
+      }
+
+      async function loadRoomState() {
+        try {
+          const remoteQr = await rtdbRequest("poyonQr", "GET");
+          if (remoteQr && typeof remoteQr === "object") {
+            currentPoyonQr = {
+              visible: Boolean(remoteQr.visible),
+              nonce: remoteQr.nonce || "init",
+              updatedAt: Number(remoteQr.updatedAt || 0)
+            };
+            applyPoyonQrUi(currentPoyonQr);
+          }
+        } catch {}
+      }
+
+      poyonQrSwitch.addEventListener("change", () => {
+        const visible = poyonQrSwitch.checked;
+        syncPoyonQr(
+          { ...currentPoyonQr, visible },
+          visible ? "ぽよん参加QRを表示しました" : "ぽよん参加QRを非表示にしました"
+        );
+      });
+
+      poyonQrRegenBtn.addEventListener("click", () => {
+        const nonce = `poyon_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+        syncPoyonQr(
+          { ...currentPoyonQr, visible: true, nonce },
+          "ぽよん参加QRを再生成しました"
+        );
+      });
+
+      roomInput.addEventListener("change", loadRoomState);
 
       document.getElementById("startBtn").addEventListener("click", () => {
         syncPoll({
@@ -227,6 +354,9 @@
         pinInput.value = "";
         updatePin("");
       });
+
+      applyPoyonQrUi(currentPoyonQr);
+      loadRoomState();
     })();
   </script>
 </body>
