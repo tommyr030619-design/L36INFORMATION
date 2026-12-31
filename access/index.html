@@ -78,10 +78,46 @@
       border: 1px solid #64748b;
       color: #e2e8f0;
     }
+
+    .groups { display: grid; gap: 16px; }
+    .group-section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: grid;
+      gap: 12px;
+    }
+    .group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .group-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 17px;
+      font-weight: 900;
+      color: #f8fafc;
+    }
+    .group-count {
+      font-size: 12px;
+      font-weight: 800;
+      color: #94a3b8;
+      background: var(--card);
+      border: 1px solid #334155;
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+
     .cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 12px;
     }
     .card {
       background: var(--card);
@@ -92,7 +128,7 @@
       gap: 10px;
     }
     .card-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-    .card-title { font-size: 16px; font-weight: 900; }
+    .card-title { font-size: 15px; font-weight: 900; }
     .card-path { font-size: 11px; color: var(--muted); word-break: break-all; }
     .badge {
       font-size: 11px;
@@ -113,6 +149,7 @@
       word-break: break-all;
     }
     .status { font-size: 13px; font-weight: 700; color: #86efac; min-height: 20px; }
+    .empty { font-size: 14px; color: var(--muted); padding: 12px 0; }
   </style>
 </head>
 <body>
@@ -147,18 +184,16 @@
       <div class="toolbar">
         <button type="button" id="btnSave">設定を保存</button>
         <button type="button" class="ghost" id="btnExportManifest">pages.json をコピー</button>
-        <input id="search" placeholder="ページ名・パスで絞り込み..." style="flex:1;min-width:200px;" />
+        <input id="search" placeholder="ページ名・グループ・パスで絞り込み..." style="flex:1;min-width:200px;" />
       </div>
       <div class="status" id="status"></div>
     </section>
 
-    <section class="panel">
-      <div class="top">
-        <h2>検出されたページ一覧</h2>
-        <span class="meta" id="countLabel">0件</span>
-      </div>
-      <div class="cards" id="cards"></div>
-    </section>
+    <div class="top">
+      <h2>グループ別ページ一覧</h2>
+      <span class="meta" id="countLabel">0件</span>
+    </div>
+    <div class="groups" id="groups"></div>
   </div>
 
   <script>
@@ -167,12 +202,29 @@
       const CACHE_KEY = "l36_hub_pages_cache_v2";
 
       const LABELS = {
-        "asagaku_monitor/monitor.html": { title: "朝学モニタ", tag: "表示" },
-        "asagaku_monitor/admin.html": { title: "朝学モニタ 入力", tag: "管理" },
-        "WN-POYON/stage.html": { title: "ぽよん ステージ", tag: "OBS" },
-        "WN-POYON/index.html": { title: "ぽよん 投票", tag: "投票" },
-        "SCROLL2027/index.html": { title: "2027年スクロール", tag: "表示" }
+        "asagaku_monitor/monitor.html": { title: "朝学モニタ", tag: "表示", group: "朝学モニタ" },
+        "asagaku_monitor/admin.html": { title: "朝学モニタ 入力", tag: "管理", group: "朝学モニタ" },
+        "WN-POYON/stage.html": { title: "ぽよん ステージ", tag: "OBS", group: "WN-POYON" },
+        "WN-POYON/index.html": { title: "ぽよん 投票", tag: "投票", group: "WN-POYON" },
+        "WN-POYON/admin.html": { title: "ぽよん 操作画面", tag: "管理", group: "WN-POYON" },
+        "SCROLL2027/index.html": { title: "2027年スクロール", tag: "表示", group: "SCROLL2027" },
+        "SCROLL2027/admin.html": { title: "2027年スクロール 管理", tag: "管理", group: "SCROLL2027" },
+        "WN-SCROLL/NEW-index.html": { title: "WN風スクロール（新）", tag: "表示", group: "WN-SCROLL" },
+        "WN-SCROLL/NEW-admin.html": { title: "WN風スクロール（新）管理", tag: "管理", group: "WN-SCROLL" },
+        "WN-SCROLL/OLD-index.html": { title: "WN風スクロール（旧）", tag: "表示", group: "WN-SCROLL" },
+        "access/index.html": { title: "アクセスハブ", tag: "ハブ", group: "access" }
       };
+
+      const GROUP_ORDER = [
+        "WN-POYON",
+        "SCROLL2027",
+        "WN-SCROLL",
+        "朝学モニタ",
+        "Chroma key monitor",
+        "Earthquick",
+        "access",
+        "その他"
+      ];
 
       const DEFAULTS = {
         repoFull: "tommyr030619-design/L36INFORMATION",
@@ -187,7 +239,7 @@
         room: document.getElementById("room"),
         ver: document.getElementById("ver"),
         search: document.getElementById("search"),
-        cards: document.getElementById("cards"),
+        groups: document.getElementById("groups"),
         countLabel: document.getElementById("countLabel"),
         syncMeta: document.getElementById("syncMeta"),
         status: document.getElementById("status")
@@ -195,6 +247,11 @@
 
       let pages = [];
 
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[m]));
+      }
       function loadCfg() {
         try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(CFG_KEY) || "{}") }; }
         catch { return { ...DEFAULTS }; }
@@ -233,12 +290,31 @@
         uniq.sort((a, b) => a.localeCompare(b, "ja"));
         return uniq.map((path) => {
           const meta = LABELS[path] || {};
+          const folder = path.includes("/") ? path.split("/")[0] : "その他";
           const fallbackTitle = path.replace(/\.html?$/i, "").split("/").join(" / ");
           return {
             path,
+            group: meta.group || folder,
             title: meta.title || fallbackTitle,
-            tag: meta.tag || (path.includes("/") ? path.split("/")[0] : "HTML")
+            tag: meta.tag || folder
           };
+        });
+      }
+
+      function groupPages(list) {
+        const map = new Map();
+        for (const p of list) {
+          const g = p.group || "その他";
+          if (!map.has(g)) map.set(g, []);
+          map.get(g).push(p);
+        }
+        return [...map.entries()].sort(([a], [b]) => {
+          const ia = GROUP_ORDER.indexOf(a);
+          const ib = GROUP_ORDER.indexOf(b);
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          return a.localeCompare(b, "ja");
         });
       }
 
@@ -246,27 +322,49 @@
         const cfg = getCfg();
         const q = (els.search.value || "").trim().toLowerCase();
         const list = q
-          ? pages.filter((p) => p.title.toLowerCase().includes(q) || p.path.toLowerCase().includes(q))
+          ? pages.filter((p) =>
+              p.title.toLowerCase().includes(q) ||
+              p.path.toLowerCase().includes(q) ||
+              (p.group || "").toLowerCase().includes(q)
+            )
           : pages;
 
         els.countLabel.textContent = `${list.length}件`;
-        els.cards.innerHTML = list.map((p) => {
-          const viewUrl = buildPageUrl(cfg, p.path, false);
-          const obsUrl = buildPageUrl(cfg, p.path, true);
+        if (!list.length) {
+          els.groups.innerHTML = `<section class="panel"><div class="empty">該当するページがありません。</div></section>`;
+          return;
+        }
+
+        const grouped = groupPages(list);
+        els.groups.innerHTML = grouped.map(([groupName, items]) => {
+          const cardsHtml = items.map((p) => {
+            const viewUrl = buildPageUrl(cfg, p.path, false);
+            const obsUrl = buildPageUrl(cfg, p.path, true);
+            return `
+              <article class="card">
+                <div class="card-head">
+                  <div class="card-title">${escapeHtml(p.title)}</div>
+                  <span class="badge">${escapeHtml(p.tag)}</span>
+                </div>
+                <div class="card-path">${escapeHtml(p.path)}</div>
+                <div class="url-box">${escapeHtml(viewUrl)}</div>
+                <div class="row">
+                  <a class="btn" href="${escapeHtml(viewUrl)}" target="_blank" rel="noopener">開く</a>
+                  <button type="button" class="ghost" data-copy="${escapeHtml(viewUrl)}">URLコピー</button>
+                  <button type="button" class="ghost" data-copy="${escapeHtml(obsUrl)}">OBS用コピー</button>
+                </div>
+              </article>
+            `;
+          }).join("");
+
           return `
-            <article class="card">
-              <div class="card-head">
-                <div class="card-title">${p.title}</div>
-                <span class="badge">${p.tag}</span>
+            <section class="group-section">
+              <div class="group-head">
+                <div class="group-title">${escapeHtml(groupName)}</div>
+                <span class="group-count">${items.length}件</span>
               </div>
-              <div class="card-path">${p.path}</div>
-              <div class="url-box">${viewUrl}</div>
-              <div class="row">
-                <a class="btn" href="${viewUrl}" target="_blank" rel="noopener">開く</a>
-                <button type="button" class="ghost" data-copy="${viewUrl}">URLコピー</button>
-                <button type="button" class="ghost" data-copy="${obsUrl}">OBS用コピー</button>
-              </div>
-            </article>
+              <div class="cards">${cardsHtml}</div>
+            </section>
           `;
         }).join("");
       }
@@ -329,7 +427,7 @@
         }
       });
       els.search.addEventListener("input", render);
-      els.cards.addEventListener("click", async (e) => {
+      els.groups.addEventListener("click", async (e) => {
         const btn = e.target.closest("button[data-copy]");
         if (!btn) return;
         try {
