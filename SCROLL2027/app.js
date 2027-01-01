@@ -387,23 +387,140 @@
     }
   }
 
-  function judgeSingleWarningName(name) {
-    const s = String(name || "").trim();
-    if (!s || /^発表なし$|^なし$|^解除$|^該当なし$/.test(s)) return "normal";
-    if (/特別警報|危険警報|警報/.test(s)) return "emergency";
-    if (/注意報/.test(s)) return "advisory";
+  function combineSeverity(...levels) {
+    if (levels.includes("emergency")) return "emergency";
+    if (levels.includes("advisory")) return "advisory";
     return "normal";
   }
 
-  function judgeEmergencySeverity(text) {
+  function extractWarningKinds(text) {
     const s = String(text || "");
+    if (!s || /発表されていません|すべて解除/.test(s)) return [];
+    const activePart = s.includes("なお、")
+      ? s.split("なお、").slice(1).join(" ")
+      : s;
+    const matches = [
+      ...activePart.matchAll(
+        /[^\s、。・／「」『』【】]+?(?:特別警報|危険警報|警報|注意報)/g
+      )
+    ];
+    return matches.map((m) => m[0].trim()).filter(Boolean);
+  }
+
+  function judgeWeatherWarningRule(textOrList) {
+    const kinds = Array.isArray(textOrList)
+      ? textOrList.flatMap(extractWarningKinds)
+      : extractWarningKinds(textOrList);
+    if (!kinds.length) return "normal";
+
+    const counts = { advisory: 0, warning: 0, danger: 0, special: 0 };
+    for (const k of kinds) {
+      if (k.includes("特別警報")) counts.special += 1;
+      else if (k.includes("危険警報")) counts.danger += 1;
+      else if (k.includes("警報")) counts.warning += 1;
+      else if (k.includes("注意報")) counts.advisory += 1;
+    }
+
     if (
-      /震度6弱|震度6強|震度7|特別警報|危険警報|警報|避難指示|緊急|重大/.test(s)
-    )
+      counts.special > 0 ||
+      counts.danger > 0 ||
+      counts.warning > 0 ||
+      counts.advisory >= 3 ||
+      counts.warning >= 3 ||
+      counts.danger >= 3 ||
+      counts.special >= 3
+    ) {
       return "emergency";
-    if (/震度4|震度5弱|震度5強|注意報|遅延|運休|変更|注意|留意/.test(s))
-      return "advisory";
+    }
+    if (counts.advisory > 0) return "advisory";
     return "normal";
+  }
+
+  function judgeRailRule(textOrRows) {
+    if (Array.isArray(textOrRows)) {
+      const active = textOrRows.filter((r) => {
+        const st = String(r?.status || "").trim();
+        return st && !/平常|通常|定刻|解除/.test(st);
+      });
+      if (active.length >= 3) return "emergency";
+      if (active.length >= 1) return "advisory";
+      return "normal";
+    }
+
+    const s = String(textOrRows || "");
+    if (!s || /通常どおりに運行しています/.test(s)) return "normal";
+    const sentenceCount = (s.match(/となっています。/g) || []).length;
+    if (sentenceCount >= 3) return "emergency";
+    if (sentenceCount >= 1 || /遅延|運休|見合わせ|一部運休|乱れ/.test(s)) {
+      return "advisory";
+    }
+    return "normal";
+  }
+
+  function judgeSeismicRule(input) {
+    const s = String(input || "");
+    if (!s) return "normal";
+
+    if (/大津波警報|津波警報/.test(s)) return "emergency";
+    if (/津波注意報/.test(s)) return "advisory";
+
+    const mMatch = s.match(
+      /マグニチュード[^\d]*(\d+(?:\.\d+)?)|M(\d+(?:\.\d+)?)/i
+    );
+    const mag = mMatch ? Number(mMatch[1] || mMatch[2]) : NaN;
+    if (!Number.isNaN(mag) && mag >= 7.0) return "emergency";
+
+    let maxLevel = "normal";
+    const bump = (lvl) => {
+      if (lvl === "emergency") maxLevel = "emergency";
+      else if (lvl === "advisory" && maxLevel !== "emergency")
+        maxLevel = "advisory";
+    };
+
+    if (/震度[6７]弱|震度[6７]強|震度7|最大震度[6７]/.test(s))
+      bump("emergency");
+    else if (/震度[4５]弱|震度[4５]強|震度5|最大震度[4５]/.test(s))
+      bump("advisory");
+
+    if (!Number.isNaN(mag) && mag >= 4.0 && maxLevel === "normal")
+      bump("advisory");
+
+    return maxLevel;
+  }
+
+  function applySeismicDecay(
+    severity,
+    { maxIntensityRank = 0, elapsedDays = 0, tsunamiAllCleared = false } = {}
+  ) {
+    if (tsunamiAllCleared) return "normal";
+    if (severity === "emergency" && maxIntensityRank >= 9 && elapsedDays >= 7)
+      return "advisory";
+    if (severity === "advisory" && maxIntensityRank >= 8 && elapsedDays >= 4)
+      return "normal";
+    return severity;
+  }
+
+  function judgeSingleWarningName(name) {
+    return judgeWeatherWarningRule(name);
+  }
+
+  function judgeEmergencySeverity(text) {
+    return combineSeverity(judgeSeismicRule(text), judgeRailRule(text));
+  }
+
+  function judgePanelSeverity(panelData) {
+    if (!panelData || typeof panelData !== "object") return "normal";
+    const warnTexts = (panelData.warnings || [])
+      .filter((w) => w?.kind && w.status !== "解除")
+      .map((w) => `${w.area || ""} ${w.kind}`);
+    const warnSev = judgeWeatherWarningRule(warnTexts);
+    const railSev = judgeRailRule(panelData.rail || []);
+    const urgentSev = judgeSeismicRule(
+      (panelData.urgent || [])
+        .map((u) => `${u.title || ""} ${u.content || ""}`)
+        .join(" ")
+    );
+    return combineSeverity(warnSev, railSev, urgentSev);
   }
 
   function initTicks() {
@@ -762,6 +879,7 @@
     let inWarn = false,
       inTrain = false;
     const names = [];
+    const railRows = [];
     const nextTrainStyles = new Map();
 
     for (const r of rows) {
@@ -784,18 +902,17 @@
 
       if (inWarn) {
         const area = (r[0] || "").trim(),
-          name = (r[1] || "").trim();
+          name = (r[1] || "").trim(),
+          status = (r[2] || "").trim();
         if (!area || /^地域$/.test(area) || !name) continue;
-        if (
-          /仙台|東部|聖和/.test(area) ||
-          !slot ||
-          normSlot(r[2] || slot) === slot
-        )
-          names.push(name);
+        if (/解除/.test(status)) continue;
+        if (/仙台|東部|若林|聖和/.test(area)) names.push(name);
       }
       if (inTrain) {
+        const line = (r[0] || "").trim();
         const status = (r[1] || "").trim();
         if (!status || /^運行状況$/.test(status)) continue;
+        railRows.push({ line, status });
         let bg = "#e0f2fe",
           fg = BAND_COLORS.blue;
         if (/運休|見合|不通/.test(status)) {
@@ -814,33 +931,10 @@
 
     if (nextTrainStyles.size) trainStatusStyles = nextTrainStyles;
 
-    if (!names.length) return "normal";
-    let sev = "normal";
-    for (const name of names) {
-      const s = judgeSingleWarningName(name);
-      if (s === "emergency") return "emergency";
-      if (s === "advisory") sev = "advisory";
-    }
-    return sev;
-  }
-
-  function judgePanelSeverity(panelData) {
-    if (!panelData || typeof panelData !== "object") return "normal";
-    let sev = "normal";
-    for (const w of panelData.warnings || []) {
-      if (!w?.kind || w.status === "解除") continue;
-      const s = judgeSingleWarningName(w.kind);
-      if (s === "emergency") return "emergency";
-      if (s === "advisory") sev = "advisory";
-    }
-    for (const r of panelData.rail || []) {
-      const st = String(r?.status || "");
-      if (/運休|見合|不通/.test(st)) return "emergency";
-      if (/遅延|遅れ|乱れ|一部運休|確認/.test(st) && sev === "normal") {
-        sev = "advisory";
-      }
-    }
-    return sev;
+    return combineSeverity(
+      judgeWeatherWarningRule(names),
+      judgeRailRule(railRows)
+    );
   }
 
   function buildPageSlots(index, items = cycleItems) {
@@ -901,7 +995,11 @@
     spawnContent(0, 0);
   }
 
-  function applyLiveScrollItems(list, panelData = null, overrideMs = PANEL_OVERRIDE_MS) {
+  function applyLiveScrollItems(
+    list,
+    panelData = null,
+    overrideMs = PANEL_OVERRIDE_MS
+  ) {
     if (!Array.isArray(list) || !list.length) return false;
     const normalized = list
       .map((it) => ({
@@ -969,10 +1067,31 @@
       if (!normalItems.length)
         normalItems = [{ title: "INFO", content: "表示データを確認中" }];
 
+      const warnRow = rows
+        .filter((r) => normSlot(r[0]) === slot)
+        .find((r) => (r[1] || "").trim() === "気象警報・注意報");
+      const railRow = rows
+        .filter((r) => normSlot(r[0]) === slot)
+        .find((r) => (r[1] || "").trim() === "鉄道運行情報");
+
+      let warnSev = "normal";
+      if (warnRow) {
+        const warnText = (warnRow[2] || "").trim();
+        if (warnText === NO_WARNING_EXACT || isNoWarningFixedText(warnText)) {
+          warnSev = "normal";
+        } else if (inputRes && inputRes.ok) {
+          warnSev = parseInputPanelMeta(await inputRes.text(), slot);
+        } else {
+          warnSev = judgeWeatherWarningRule(warnText);
+        }
+      }
+      const railSev = railRow ? judgeRailRule((railRow[2] || "").trim()) : "normal";
+
       if (activeEmergency.length) {
-        autoSeverity = judgeEmergencySeverity(
-          activeEmergency.map((x) => `${x.title} ${x.content}`).join(" ")
-        );
+        const emergencyText = activeEmergency
+          .map((x) => `${x.title} ${x.content}`)
+          .join(" ");
+        autoSeverity = combineSeverity(warnSev, railSev, judgeEmergencySeverity(emergencyText));
         applySeverityColor();
         const sig = JSON.stringify(activeEmergency);
         if (!inEmergencyMode || sig !== lastEmergencySig) {
@@ -983,19 +1102,7 @@
         return;
       }
 
-      const warnRow = rows
-        .filter((r) => normSlot(r[0]) === slot)
-        .find((r) => (r[1] || "").trim() === "気象警報・注意報");
-      if (warnRow) {
-        const warnText = (warnRow[2] || "").trim();
-        if (warnText === NO_WARNING_EXACT || isNoWarningFixedText(warnText))
-          autoSeverity = "normal";
-        else if (inputRes && inputRes.ok)
-          autoSeverity = parseInputPanelMeta(await inputRes.text(), slot);
-        else autoSeverity = judgeSingleWarningName(warnText);
-      } else {
-        autoSeverity = "normal";
-      }
+      autoSeverity = combineSeverity(warnSev, railSev);
       applySeverityColor();
 
       try {
