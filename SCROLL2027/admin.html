@@ -315,31 +315,1453 @@
   </div>
 
   <script>
-    const CHANNEL_NAME = "l36_scroll2027_sync_v1";
-    const STORAGE_KEY = "L36_PANEL_DATA_V1";
-    const ITEMS_CACHE_KEY = "l36_scroll2027_normal_v1";
-    const channel = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
+const CHANNEL_NAME = "136_scroll2027_sync_v1";
+  const STORAGE_KEY = "L36_PANEL_DATA_V1";
+  const ITEMS_CACHE_KEY = "136_scroll2027_normal_v1";
+  const channel = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
 
-    const WEATHER_OPTS = [
-      "晴れ", "晴れ時々曇り", "曇り時々晴れ", "くもり", "雨",
-      "曇り時々雪", "雪", "雷雨", "晴れ時々雨", "晴れのち曇り", "曇りのち雨"
-    ];
-    const WEATHER_ICON_MAP = {
-      "晴れ": "晴れ.png",
-      "晴れ時々曇": "晴れ時々曇り.png",
-      "晴れ時々曇り": "晴れ時々曇り.png",
-      "曇り時々晴れ": "曇り時々晴れ.png",
-      "くもり": "くもり.png",
-      "雨": "雨.png",
-      "曇り時々雪": "雪時々曇り.png",
-      "雪": "雪.png",
-      "雷雨": "雷雨.png",
-      "晴れ時々雨": "晴れ時々雨.png",
-      "晴れのち曇り": "晴れのち曇り.png",
-      "曇りのち雨": "曇りのち雨.png"
-    };
-    const WARN_STATUS_OPTS = ["解除", "発表中", "警戒"];
-    const RAIL_STATUS_OPTS = ["平常運転", "遅延あり", "一部運休", "運転見合わせ", "確認中"];
+  // ▼ ここにさっきコピーした const WEATHER_ICON_OPTIONS = [ ... ]; をそのまま貼る ▼
+const WEATHER_ICON_OPTIONS = [
+  {
+    "value": "くもり.png",
+    "label": "くもり",
+    "url": "https://i.postimg.cc/k4r52YMW/kumori.png"
+  },
+  {
+    "value": "くもり(雲多め).png",
+    "label": "くもり(雲多め)",
+    "url": "https://i.postimg.cc/DZVzSpfG/kumori-(yun-duome).png"
+  },
+  {
+    "value": "くもり(雲多め)のちくもり.png",
+    "label": "くもり(雲多め)のちくもり",
+    "url": "https://i.postimg.cc/FHBz4s2H/kumori-(yun-duome)nochikumori.png"
+  },
+  {
+    "value": "くもり(雲多め)のち大雨.png",
+    "label": "くもり(雲多め)のち大雨",
+    "url": "https://i.postimg.cc/W13zCJfd/kumori-(yun-duome)nochi-da-yu.png"
+  },
+  {
+    "value": "くもり(雲多め)のち小雨.png",
+    "label": "くもり(雲多め)のち小雨",
+    "url": "https://i.postimg.cc/kg4GzthS/kumori-(yun-duome)nochi-xiao-yu.png"
+  },
+  {
+    "value": "くもり(雲多め)のち晴.png",
+    "label": "くもり(雲多め)のち晴",
+    "url": "https://i.postimg.cc/W13zCJfk/kumori-(yun-duome)nochi-qingre.png"
+  },
+  {
+    "value": "くもり(雲多め)のち晴(夜).png",
+    "label": "くもり(雲多め)のち晴(夜)",
+    "url": "https://i.postimg.cc/pLTr4n1h/kumori-(yun-duome)nochi-qingre-(ye).png"
+  },
+  {
+    "value": "くもり(雲多め)のち暴風雨.png",
+    "label": "くもり(雲多め)のち暴風雨",
+    "url": "https://i.postimg.cc/t4TJwVmJ/kumori-(yun-duome)nochi-bao-feng-yu.png"
+  },
+  {
+    "value": "くもり(雲多め)のち暴風雪.png",
+    "label": "くもり(雲多め)のち暴風雪",
+    "url": "https://i.postimg.cc/YC90Zmy9/kumori-(yun-duome)nochi-bao-feng-xue.png"
+  },
+  {
+    "value": "くもり(雲多め)のち猛暑.png",
+    "label": "くもり(雲多め)のち猛暑",
+    "url": "https://i.postimg.cc/Bn6bk1wn/kumori-(yun-duome)nochi-meng-shu.png"
+  },
+  {
+    "value": "くもり(雲多め)のち雨.png",
+    "label": "くもり(雲多め)のち雨",
+    "url": "https://i.postimg.cc/x1C8hbFH/kumori-(yun-duome)nochi-yu.png"
+  },
+  {
+    "value": "くもり(雲多め)のち雪.png",
+    "label": "くもり(雲多め)のち雪",
+    "url": "https://i.postimg.cc/rwms3tYR/kumori-(yun-duome)nochi-xue.png"
+  },
+  {
+    "value": "くもり(雲多め)のち雷雨.png",
+    "label": "くもり(雲多め)のち雷雨",
+    "url": "https://i.postimg.cc/DwZ0HbYy/kumori-(yun-duome)nochi-lei-yu.png"
+  },
+  {
+    "value": "くもり(雲多め)時々くもり.png",
+    "label": "くもり(雲多め)時々くもり",
+    "url": "https://i.postimg.cc/G2YHzwgX/kumori-(yun-duome)-shi⓶kumori.png"
+  },
+  {
+    "value": "くもり(雲多め)時々大雨.png",
+    "label": "くもり(雲多め)時々大雨",
+    "url": "https://i.postimg.cc/k48Bw3Yv/kumori-(yun-duome)-shi⓶da-yu.png"
+  },
+  {
+    "value": "くもり(雲多め)時々小雨.png",
+    "label": "くもり(雲多め)時々小雨",
+    "url": "https://i.postimg.cc/xCHcgDpg/kumori-(yun-duome)-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "くもり(雲多め)時々晴.png",
+    "label": "くもり(雲多め)時々晴",
+    "url": "https://i.postimg.cc/bJbsLcVH/kumori-(yun-duome)-shi⓶qingre.png"
+  },
+  {
+    "value": "くもり(雲多め)時々晴(夜).png",
+    "label": "くもり(雲多め)時々晴(夜)",
+    "url": "https://i.postimg.cc/mDMtVfpY/kumori-(yun-duome)-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "くもり(雲多め)時々暴風雨.png",
+    "label": "くもり(雲多め)時々暴風雨",
+    "url": "https://i.postimg.cc/PxZPKsV1/kumori-(yun-duome)-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "くもり(雲多め)時々暴風雪.png",
+    "label": "くもり(雲多め)時々暴風雪",
+    "url": "https://i.postimg.cc/50v6pdKw/kumori-(yun-duome)-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "くもり(雲多め)時々猛暑.png",
+    "label": "くもり(雲多め)時々猛暑",
+    "url": "https://i.postimg.cc/XJFpxS1d/kumori-(yun-duome)-shi⓶meng-shu.png"
+  },
+  {
+    "value": "くもり(雲多め)時々雨.png",
+    "label": "くもり(雲多め)時々雨",
+    "url": "https://i.postimg.cc/Hx5V3DvB/kumori-(yun-duome)-shi⓶yu.png"
+  },
+  {
+    "value": "くもり(雲多め)時々雪.png",
+    "label": "くもり(雲多め)時々雪",
+    "url": "https://i.postimg.cc/3Rpd95fZ/kumori-(yun-duome)-shi⓶xue.png"
+  },
+  {
+    "value": "くもり(雲多め)時々雷雨.png",
+    "label": "くもり(雲多め)時々雷雨",
+    "url": "https://i.postimg.cc/85WjwQXW/kumori-(yun-duome)-shi⓶lei-yu.png"
+  },
+  {
+    "value": "くもりのちくもり(雲多め).png",
+    "label": "くもりのちくもり(雲多め)",
+    "url": "https://i.postimg.cc/dVx3Ytz8/kumorinochikumori-(yun-duome).png"
+  },
+  {
+    "value": "くもりのち大雨.png",
+    "label": "くもりのち大雨",
+    "url": "https://i.postimg.cc/fRryNT6S/kumorinochi-da-yu.png"
+  },
+  {
+    "value": "くもりのち小雨.png",
+    "label": "くもりのち小雨",
+    "url": "https://i.postimg.cc/jSF2bdGP/kumorinochi-xiao-yu.png"
+  },
+  {
+    "value": "くもりのち晴.png",
+    "label": "くもりのち晴",
+    "url": "https://i.postimg.cc/g2TjWkfh/kumorinochi-qingre.png"
+  },
+  {
+    "value": "くもりのち晴(夜).png",
+    "label": "くもりのち晴(夜)",
+    "url": "https://i.postimg.cc/bwBrhNKt/kumorinochi-qingre-(ye).png"
+  },
+  {
+    "value": "くもりのち暴風雨.png",
+    "label": "くもりのち暴風雨",
+    "url": "https://i.postimg.cc/wjGMpTS7/kumorinochi-bao-feng-yu.png"
+  },
+  {
+    "value": "くもりのち暴風雪.png",
+    "label": "くもりのち暴風雪",
+    "url": "https://i.postimg.cc/DwM0Tyt0/kumorinochi-bao-feng-xue.png"
+  },
+  {
+    "value": "くもりのち猛暑.png",
+    "label": "くもりのち猛暑",
+    "url": "https://i.postimg.cc/y8bxHYwD/kumorinochi-meng-shu.png"
+  },
+  {
+    "value": "くもりのち雨.png",
+    "label": "くもりのち雨",
+    "url": "https://i.postimg.cc/YCs0HqJQ/kumorinochi-yu.png"
+  },
+  {
+    "value": "くもりのち雪.png",
+    "label": "くもりのち雪",
+    "url": "https://i.postimg.cc/nhPrJc6Q/kumorinochi-xue.png"
+  },
+  {
+    "value": "くもりのち雷雨.png",
+    "label": "くもりのち雷雨",
+    "url": "https://i.postimg.cc/x1482TWd/kumorinochi-lei-yu.png"
+  },
+  {
+    "value": "くもり時々くもり(雲多め).png",
+    "label": "くもり時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/cCS6b9P9/kumori-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "くもり時々大雨.png",
+    "label": "くもり時々大雨",
+    "url": "https://i.postimg.cc/SRhjvTH7/kumori-shi⓶da-yu.png"
+  },
+  {
+    "value": "くもり時々小雨.png",
+    "label": "くもり時々小雨",
+    "url": "https://i.postimg.cc/4ygnSLjW/kumori-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "くもり時々晴.png",
+    "label": "くもり時々晴",
+    "url": "https://i.postimg.cc/NFcLzJZp/kumori-shi⓶qingre.png"
+  },
+  {
+    "value": "くもり時々晴(夜).png",
+    "label": "くもり時々晴(夜)",
+    "url": "https://i.postimg.cc/0jsrBWhZ/kumori-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "くもり時々暴風雨.png",
+    "label": "くもり時々暴風雨",
+    "url": "https://i.postimg.cc/brhdBC40/kumori-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "くもり時々暴風雪.png",
+    "label": "くもり時々暴風雪",
+    "url": "https://i.postimg.cc/W3rhSLYH/kumori-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "くもり時々猛暑.png",
+    "label": "くもり時々猛暑",
+    "url": "https://i.postimg.cc/TwmpQMNH/kumori-shi⓶meng-shu.png"
+  },
+  {
+    "value": "くもり時々雨.png",
+    "label": "くもり時々雨",
+    "url": "https://i.postimg.cc/Y0HjsnTX/kumori-shi⓶yu.png"
+  },
+  {
+    "value": "くもり時々雪.png",
+    "label": "くもり時々雪",
+    "url": "https://i.postimg.cc/SRhjvTHr/kumori-shi⓶xue.png"
+  },
+  {
+    "value": "くもり時々雷雨.png",
+    "label": "くもり時々雷雨",
+    "url": "https://i.postimg.cc/sXSvKdHn/kumori-shi⓶lei-yu.png"
+  },
+  {
+    "value": "大雨.png",
+    "label": "大雨",
+    "url": "https://i.postimg.cc/mDxrPpZH/da-yu.png"
+  },
+  {
+    "value": "大雨のちくもり.png",
+    "label": "大雨のちくもり",
+    "url": "https://i.postimg.cc/CLwzC2GS/da-yunochikumori.png"
+  },
+  {
+    "value": "大雨のちくもり(雲多め).png",
+    "label": "大雨のちくもり(雲多め)",
+    "url": "https://i.postimg.cc/SNmJLP6K/da-yunochikumori-(yun-duome).png"
+  },
+  {
+    "value": "大雨のち小雨.png",
+    "label": "大雨のち小雨",
+    "url": "https://i.postimg.cc/3rXkvhvW/da-yunochi-xiao-yu.png"
+  },
+  {
+    "value": "大雨のち晴.png",
+    "label": "大雨のち晴",
+    "url": "https://i.postimg.cc/gcVxZpZw/da-yunochi-qingre.png"
+  },
+  {
+    "value": "大雨のち晴(夜).png",
+    "label": "大雨のち晴(夜)",
+    "url": "https://i.postimg.cc/1RG8qSqf/da-yunochi-qingre-(ye).png"
+  },
+  {
+    "value": "大雨のち暴風雨.png",
+    "label": "大雨のち暴風雨",
+    "url": "https://i.postimg.cc/fWcV9s9L/da-yunochi-bao-feng-yu.png"
+  },
+  {
+    "value": "大雨のち暴風雪.png",
+    "label": "大雨のち暴風雪",
+    "url": "https://i.postimg.cc/2jQ1ZYZ5/da-yunochi-bao-feng-xue.png"
+  },
+  {
+    "value": "大雨のち猛暑.png",
+    "label": "大雨のち猛暑",
+    "url": "https://i.postimg.cc/J7Nsk8kz/da-yunochi-meng-shu.png"
+  },
+  {
+    "value": "大雨のち雨.png",
+    "label": "大雨のち雨",
+    "url": "https://i.postimg.cc/KcP1MbM1/da-yunochi-yu.png"
+  },
+  {
+    "value": "大雨のち雪.png",
+    "label": "大雨のち雪",
+    "url": "https://i.postimg.cc/dQ2hyFy3/da-yunochi-xue.png"
+  },
+  {
+    "value": "大雨のち雷雨.png",
+    "label": "大雨のち雷雨",
+    "url": "https://i.postimg.cc/kMQ2bCbn/da-yunochi-lei-yu.png"
+  },
+  {
+    "value": "大雨時々くもり.png",
+    "label": "大雨時々くもり",
+    "url": "https://i.postimg.cc/wBMNXrdS/da-yu-shi⓶kumori.png"
+  },
+  {
+    "value": "大雨時々くもり(雲多め).png",
+    "label": "大雨時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/SKR96PpH/da-yu-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "大雨時々小雨.png",
+    "label": "大雨時々小雨",
+    "url": "https://i.postimg.cc/s2xWYLRL/da-yu-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "大雨時々晴.png",
+    "label": "大雨時々晴",
+    "url": "https://i.postimg.cc/YS0F6PwD/da-yu-shi⓶qingre.png"
+  },
+  {
+    "value": "大雨時々晴(夜).png",
+    "label": "大雨時々晴(夜)",
+    "url": "https://i.postimg.cc/Xvq5fP0z/da-yu-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "大雨時々暴風雨.png",
+    "label": "大雨時々暴風雨",
+    "url": "https://i.postimg.cc/3wNGXqH1/da-yu-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "大雨時々暴風雪.png",
+    "label": "大雨時々暴風雪",
+    "url": "https://i.postimg.cc/QMC7Qzr0/da-yu-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "大雨時々猛暑.png",
+    "label": "大雨時々猛暑",
+    "url": "https://i.postimg.cc/Jh0XNFWT/da-yu-shi⓶meng-shu.png"
+  },
+  {
+    "value": "大雨時々雨.png",
+    "label": "大雨時々雨",
+    "url": "https://i.postimg.cc/43yc60Tq/da-yu-shi⓶yu.png"
+  },
+  {
+    "value": "大雨時々雪.png",
+    "label": "大雨時々雪",
+    "url": "https://i.postimg.cc/zfvhCQ1P/da-yu-shi⓶xue.png"
+  },
+  {
+    "value": "大雨時々雷雨.png",
+    "label": "大雨時々雷雨",
+    "url": "https://i.postimg.cc/s2xWYLRc/da-yu-shi⓶lei-yu.png"
+  },
+  {
+    "value": "小雨.png",
+    "label": "小雨",
+    "url": "https://i.postimg.cc/G20p4g3k/xiao-yu.png"
+  },
+  {
+    "value": "小雨のちくもり.png",
+    "label": "小雨のちくもり",
+    "url": "https://i.postimg.cc/MKtX9Ytq/xiao-yunochikumori.png"
+  },
+  {
+    "value": "小雨のちくもり(雲多め).png",
+    "label": "小雨のちくもり(雲多め)",
+    "url": "https://i.postimg.cc/Hs3j6t3D/xiao-yunochikumori-(yun-duome).png"
+  },
+  {
+    "value": "小雨のち大雨.png",
+    "label": "小雨のち大雨",
+    "url": "https://i.postimg.cc/NfbLdxDV/xiao-yunochi-da-yu.png"
+  },
+  {
+    "value": "小雨のち晴.png",
+    "label": "小雨のち晴",
+    "url": "https://i.postimg.cc/VL45KFg3/xiao-yunochi-qingre.png"
+  },
+  {
+    "value": "小雨のち晴(夜).png",
+    "label": "小雨のち晴(夜)",
+    "url": "https://i.postimg.cc/ZKj0wLHX/xiao-yunochi-qingre-(ye).png"
+  },
+  {
+    "value": "小雨のち暴風雨.png",
+    "label": "小雨のち暴風雨",
+    "url": "https://i.postimg.cc/jdvCMhc1/xiao-yunochi-bao-feng-yu.png"
+  },
+  {
+    "value": "小雨のち暴風雪.png",
+    "label": "小雨のち暴風雪",
+    "url": "https://i.postimg.cc/9F1zLBbN/xiao-yunochi-bao-feng-xue.png"
+  },
+  {
+    "value": "小雨のち猛暑.png",
+    "label": "小雨のち猛暑",
+    "url": "https://i.postimg.cc/8PwsZb4X/xiao-yunochi-meng-shu.png"
+  },
+  {
+    "value": "小雨のち雨.png",
+    "label": "小雨のち雨",
+    "url": "https://i.postimg.cc/L6vhxVvd/xiao-yunochi-yu.png"
+  },
+  {
+    "value": "小雨のち雪.png",
+    "label": "小雨のち雪",
+    "url": "https://i.postimg.cc/Dy5mxc6H/xiao-yunochi-xue.png"
+  },
+  {
+    "value": "小雨のち雷雨.png",
+    "label": "小雨のち雷雨",
+    "url": "https://i.postimg.cc/X7xXsgLH/xiao-yunochi-lei-yu.png"
+  },
+  {
+    "value": "小雨時々くもり.png",
+    "label": "小雨時々くもり",
+    "url": "https://i.postimg.cc/TYxW7168/xiao-yu-shi⓶kumori.png"
+  },
+  {
+    "value": "小雨時々くもり(雲多め).png",
+    "label": "小雨時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/fWm9fX6R/xiao-yu-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "小雨時々大雨.png",
+    "label": "小雨時々大雨",
+    "url": "https://i.postimg.cc/VsnCWM3m/xiao-yu-shi⓶da-yu.png"
+  },
+  {
+    "value": "小雨時々晴.png",
+    "label": "小雨時々晴",
+    "url": "https://i.postimg.cc/kMKbv8kJ/xiao-yu-shi⓶qingre.png"
+  },
+  {
+    "value": "小雨時々晴(夜).png",
+    "label": "小雨時々晴(夜)",
+    "url": "https://i.postimg.cc/DfLXPst2/xiao-yu-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "小雨時々暴風雨.png",
+    "label": "小雨時々暴風雨",
+    "url": "https://i.postimg.cc/y6cZy9wH/xiao-yu-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "小雨時々暴風雪.png",
+    "label": "小雨時々暴風雪",
+    "url": "https://i.postimg.cc/SQCMf8wp/xiao-yu-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "小雨時々猛暑.png",
+    "label": "小雨時々猛暑",
+    "url": "https://i.postimg.cc/WpgkwrQc/xiao-yu-shi⓶meng-shu.png"
+  },
+  {
+    "value": "小雨時々雨.png",
+    "label": "小雨時々雨",
+    "url": "https://i.postimg.cc/T2gDJmZY/xiao-yu-shi⓶yu.png"
+  },
+  {
+    "value": "小雨時々雪.png",
+    "label": "小雨時々雪",
+    "url": "https://i.postimg.cc/9XZ7YTvc/xiao-yu-shi⓶xue.png"
+  },
+  {
+    "value": "小雨時々雷雨.png",
+    "label": "小雨時々雷雨",
+    "url": "https://i.postimg.cc/XNdCkFTS/xiao-yu-shi⓶lei-yu.png"
+  },
+  {
+    "value": "晴.png",
+    "label": "晴",
+    "url": "https://i.postimg.cc/qR8vycgN/qingre.png"
+  },
+  {
+    "value": "晴(夜).png",
+    "label": "晴(夜)",
+    "url": "https://i.postimg.cc/ZRkqWsYF/qingre-(ye).png"
+  },
+  {
+    "value": "晴(夜)のちくもり.png",
+    "label": "晴(夜)のちくもり",
+    "url": "https://i.postimg.cc/pXPpQSfk/qingre-(ye)nochikumori.png"
+  },
+  {
+    "value": "晴(夜)のちくもり(雲多め).png",
+    "label": "晴(夜)のちくもり(雲多め)",
+    "url": "https://i.postimg.cc/qMpzcFs1/qingre-(ye)nochikumori-(yun-duome).png"
+  },
+  {
+    "value": "晴(夜)のち大雨.png",
+    "label": "晴(夜)のち大雨",
+    "url": "https://i.postimg.cc/28CVdtQQ/qingre-(ye)nochi-da-yu.png"
+  },
+  {
+    "value": "晴(夜)のち小雨.png",
+    "label": "晴(夜)のち小雨",
+    "url": "https://i.postimg.cc/HsTV0Nw2/qingre-(ye)nochi-xiao-yu.png"
+  },
+  {
+    "value": "晴(夜)のち晴.png",
+    "label": "晴(夜)のち晴",
+    "url": "https://i.postimg.cc/rFqKGH19/qingre-(ye)nochi-qingre.png"
+  },
+  {
+    "value": "晴(夜)のち暴風雨.png",
+    "label": "晴(夜)のち暴風雨",
+    "url": "https://i.postimg.cc/wT975rXh/qingre-(ye)nochi-bao-feng-yu.png"
+  },
+  {
+    "value": "晴(夜)のち暴風雪.png",
+    "label": "晴(夜)のち暴風雪",
+    "url": "https://i.postimg.cc/dtJLRf2d/qingre-(ye)nochi-bao-feng-xue.png"
+  },
+  {
+    "value": "晴(夜)のち猛暑.png",
+    "label": "晴(夜)のち猛暑",
+    "url": "https://i.postimg.cc/15yf0dGF/qingre-(ye)nochi-meng-shu.png"
+  },
+  {
+    "value": "晴(夜)のち雨.png",
+    "label": "晴(夜)のち雨",
+    "url": "https://i.postimg.cc/VLzd9hqg/qingre-(ye)nochi-yu.png"
+  },
+  {
+    "value": "晴(夜)のち雪.png",
+    "label": "晴(夜)のち雪",
+    "url": "https://i.postimg.cc/fTMJ7Pcf/qingre-(ye)nochi-xue.png"
+  },
+  {
+    "value": "晴(夜)のち雷雨.png",
+    "label": "晴(夜)のち雷雨",
+    "url": "https://i.postimg.cc/rFqKGH1t/qingre-(ye)nochi-lei-yu.png"
+  },
+  {
+    "value": "晴(夜)時々くもり.png",
+    "label": "晴(夜)時々くもり",
+    "url": "https://i.postimg.cc/prbntX51/qingre-(ye)-shi⓶kumori.png"
+  },
+  {
+    "value": "晴(夜)時々くもり(雲多め).png",
+    "label": "晴(夜)時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/Rh5nzVJs/qingre-(ye)-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "晴(夜)時々大雨.png",
+    "label": "晴(夜)時々大雨",
+    "url": "https://i.postimg.cc/1XhNZ5VB/qingre-(ye)-shi⓶da-yu.png"
+  },
+  {
+    "value": "晴(夜)時々小雨.png",
+    "label": "晴(夜)時々小雨",
+    "url": "https://i.postimg.cc/PJs8krvS/qingre-(ye)-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "晴(夜)時々晴.png",
+    "label": "晴(夜)時々晴",
+    "url": "https://i.postimg.cc/WzLJPbqX/qingre-(ye)-shi⓶qingre.png"
+  },
+  {
+    "value": "晴(夜)時々暴風雨.png",
+    "label": "晴(夜)時々暴風雨",
+    "url": "https://i.postimg.cc/XqSy07B8/qingre-(ye)-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "晴(夜)時々暴風雪.png",
+    "label": "晴(夜)時々暴風雪",
+    "url": "https://i.postimg.cc/d3PTKtZ9/qingre-(ye)-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "晴(夜)時々猛暑.png",
+    "label": "晴(夜)時々猛暑",
+    "url": "https://i.postimg.cc/0jRJq2K0/qingre-(ye)-shi⓶meng-shu.png"
+  },
+  {
+    "value": "晴(夜)時々雨.png",
+    "label": "晴(夜)時々雨",
+    "url": "https://i.postimg.cc/ZntyhKvf/qingre-(ye)-shi⓶yu.png"
+  },
+  {
+    "value": "晴(夜)時々雪.png",
+    "label": "晴(夜)時々雪",
+    "url": "https://i.postimg.cc/sxdZRDGK/qingre-(ye)-shi⓶xue.png"
+  },
+  {
+    "value": "晴(夜)時々雷雨.png",
+    "label": "晴(夜)時々雷雨",
+    "url": "https://i.postimg.cc/D0kbKy4r/qingre-(ye)-shi⓶lei-yu.png"
+  },
+  {
+    "value": "晴のちくもり.png",
+    "label": "晴のちくもり",
+    "url": "https://i.postimg.cc/Hs3j6tzS/qingrenochikumori.png"
+  },
+  {
+    "value": "晴のちくもり(雲多め).png",
+    "label": "晴のちくもり(雲多め)",
+    "url": "https://i.postimg.cc/MKtX9Y59/qingrenochikumori-(yun-duome).png"
+  },
+  {
+    "value": "晴のち大雨.png",
+    "label": "晴のち大雨",
+    "url": "https://i.postimg.cc/02ZrVCnC/qingrenochi-da-yu.png"
+  },
+  {
+    "value": "晴のち小雨.png",
+    "label": "晴のち小雨",
+    "url": "https://i.postimg.cc/hPMh20sM/qingrenochi-xiao-yu.png"
+  },
+  {
+    "value": "晴のち晴(夜).png",
+    "label": "晴のち晴(夜)",
+    "url": "https://i.postimg.cc/jdvCMhcc/qingrenochi-qingre-(ye).png"
+  },
+  {
+    "value": "晴のち暴風雨.png",
+    "label": "晴のち暴風雨",
+    "url": "https://i.postimg.cc/sDK1TJm4/qingrenochi-bao-feng-yu.png"
+  },
+  {
+    "value": "晴のち暴風雪.png",
+    "label": "晴のち暴風雪",
+    "url": "https://i.postimg.cc/KvQ405f7/qingrenochi-bao-feng-xue.png"
+  },
+  {
+    "value": "晴のち猛暑.png",
+    "label": "晴のち猛暑",
+    "url": "https://i.postimg.cc/yYnWLTj0/qingrenochi-meng-shu.png"
+  },
+  {
+    "value": "晴のち雨.png",
+    "label": "晴のち雨",
+    "url": "https://i.postimg.cc/15M4vKBJ/qingrenochi-yu.png"
+  },
+  {
+    "value": "晴のち雪.png",
+    "label": "晴のち雪",
+    "url": "https://i.postimg.cc/MKtX9Y5D/qingrenochi-xue.png"
+  },
+  {
+    "value": "晴のち雷雨.png",
+    "label": "晴のち雷雨",
+    "url": "https://i.postimg.cc/Ghz9XjKG/qingrenochi-lei-yu.png"
+  },
+  {
+    "value": "晴時々くもり.png",
+    "label": "晴時々くもり",
+    "url": "https://i.postimg.cc/PfYwQZ0g/qingre-shi⓶kumori.png"
+  },
+  {
+    "value": "晴時々くもり(雲多め).png",
+    "label": "晴時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/tRWxNPL0/qingre-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "晴時々大雨.png",
+    "label": "晴時々大雨",
+    "url": "https://i.postimg.cc/HWXy95FR/qingre-shi⓶da-yu.png"
+  },
+  {
+    "value": "晴時々小雨.png",
+    "label": "晴時々小雨",
+    "url": "https://i.postimg.cc/59LCSvDG/qingre-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "晴時々晴(夜).png",
+    "label": "晴時々晴(夜)",
+    "url": "https://i.postimg.cc/66nvfRFP/qingre-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "晴時々暴風雨.png",
+    "label": "晴時々暴風雨",
+    "url": "https://i.postimg.cc/VsnCWM2Z/qingre-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "晴時々暴風雪.png",
+    "label": "晴時々暴風雪",
+    "url": "https://i.postimg.cc/9XZ7YTs8/qingre-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "晴時々猛暑.png",
+    "label": "晴時々猛暑",
+    "url": "https://i.postimg.cc/9XZ7YTsN/qingre-shi⓶meng-shu.png"
+  },
+  {
+    "value": "晴時々雨.png",
+    "label": "晴時々雨",
+    "url": "https://i.postimg.cc/RCKHLf22/qingre-shi⓶yu.png"
+  },
+  {
+    "value": "晴時々雪.png",
+    "label": "晴時々雪",
+    "url": "https://i.postimg.cc/gc8ZHR1T/qingre-shi⓶xue.png"
+  },
+  {
+    "value": "晴時々雷雨.png",
+    "label": "晴時々雷雨",
+    "url": "https://i.postimg.cc/9XZ7YTsx/qingre-shi⓶lei-yu.png"
+  },
+  {
+    "value": "暴風雨.png",
+    "label": "暴風雨",
+    "url": "https://i.postimg.cc/nz8LXSV9/bao-feng-yu.png"
+  },
+  {
+    "value": "暴風雨のちくもり.png",
+    "label": "暴風雨のちくもり",
+    "url": "https://i.postimg.cc/MZ7nQwQ6/bao-feng-yunochikumori.png"
+  },
+  {
+    "value": "暴風雨のちくもり(雲多め).png",
+    "label": "暴風雨のちくもり(雲多め)",
+    "url": "https://i.postimg.cc/446Y9G94/bao-feng-yunochikumori-(yun-duome).png"
+  },
+  {
+    "value": "暴風雨のち大雨.png",
+    "label": "暴風雨のち大雨",
+    "url": "https://i.postimg.cc/RC7WHmnk/bao-feng-yunochi-da-yu.png"
+  },
+  {
+    "value": "暴風雨のち小雨.png",
+    "label": "暴風雨のち小雨",
+    "url": "https://i.postimg.cc/RC7WHmHB/bao-feng-yunochi-xiao-yu.png"
+  },
+  {
+    "value": "暴風雨のち晴.png",
+    "label": "暴風雨のち晴",
+    "url": "https://i.postimg.cc/DfrSXhX3/bao-feng-yunochi-qingre.png"
+  },
+  {
+    "value": "暴風雨のち晴(夜).png",
+    "label": "暴風雨のち晴(夜)",
+    "url": "https://i.postimg.cc/sfYMhzhR/bao-feng-yunochi-qingre-(ye).png"
+  },
+  {
+    "value": "暴風雨のち暴風雪.png",
+    "label": "暴風雨のち暴風雪",
+    "url": "https://i.postimg.cc/2jQ1ZYBg/bao-feng-yunochi-bao-feng-xue.png"
+  },
+  {
+    "value": "暴風雨のち猛暑.png",
+    "label": "暴風雨のち猛暑",
+    "url": "https://i.postimg.cc/VsqJCwCQ/bao-feng-yunochi-meng-shu.png"
+  },
+  {
+    "value": "暴風雨のち雨.png",
+    "label": "暴風雨のち雨",
+    "url": "https://i.postimg.cc/h4LXdndK/bao-feng-yunochi-yu.png"
+  },
+  {
+    "value": "暴風雨のち雪.png",
+    "label": "暴風雨のち雪",
+    "url": "https://i.postimg.cc/DfrSXhXh/bao-feng-yunochi-xue.png"
+  },
+  {
+    "value": "暴風雨のち雷雨.png",
+    "label": "暴風雨のち雷雨",
+    "url": "https://i.postimg.cc/nV4XDxQ6/bao-feng-yunochi-lei-yu.png"
+  },
+  {
+    "value": "暴風雨時々くもり.png",
+    "label": "暴風雨時々くもり",
+    "url": "https://i.postimg.cc/JzPJBLvf/bao-feng-yu-shi⓶kumori.png"
+  },
+  {
+    "value": "暴風雨時々くもり(雲多め).png",
+    "label": "暴風雨時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/W1XrJvxL/bao-feng-yu-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "暴風雨時々大雨.png",
+    "label": "暴風雨時々大雨",
+    "url": "https://i.postimg.cc/NjgmMMCv/bao-feng-yu-shi⓶da-yu.png"
+  },
+  {
+    "value": "暴風雨時々小雨.png",
+    "label": "暴風雨時々小雨",
+    "url": "https://i.postimg.cc/GmcG22gh/bao-feng-yu-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "暴風雨時々晴.png",
+    "label": "暴風雨時々晴",
+    "url": "https://i.postimg.cc/RZMKFFpS/bao-feng-yu-shi⓶qingre.png"
+  },
+  {
+    "value": "暴風雨時々晴(夜).png",
+    "label": "暴風雨時々晴(夜)",
+    "url": "https://i.postimg.cc/P5tYxxVd/bao-feng-yu-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "暴風雨時々暴風雪.png",
+    "label": "暴風雨時々暴風雪",
+    "url": "https://i.postimg.cc/K8ZBzzpy/bao-feng-yu-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "暴風雨時々猛暑.png",
+    "label": "暴風雨時々猛暑",
+    "url": "https://i.postimg.cc/pL2zTTGw/bao-feng-yu-shi⓶meng-shu.png"
+  },
+  {
+    "value": "暴風雨時々雨.png",
+    "label": "暴風雨時々雨",
+    "url": "https://i.postimg.cc/7Zm7Tkjv/bao-feng-yu-shi⓶yu.png"
+  },
+  {
+    "value": "暴風雨時々雪.png",
+    "label": "暴風雨時々雪",
+    "url": "https://i.postimg.cc/cLswHHks/bao-feng-yu-shi⓶xue.png"
+  },
+  {
+    "value": "暴風雨時々雷雨.png",
+    "label": "暴風雨時々雷雨",
+    "url": "https://i.postimg.cc/rw8xmmZX/bao-feng-yu-shi⓶lei-yu.png"
+  },
+  {
+    "value": "暴風雪.png",
+    "label": "暴風雪",
+    "url": "https://i.postimg.cc/JnwhsY7D/bao-feng-xue.png"
+  },
+  {
+    "value": "暴風雪のちくもり.png",
+    "label": "暴風雪のちくもり",
+    "url": "https://i.postimg.cc/1RG8qSN2/bao-feng-xuenochikumori.png"
+  },
+  {
+    "value": "暴風雪のちくもり(雲多め).png",
+    "label": "暴風雪のちくもり(雲多め)",
+    "url": "https://i.postimg.cc/kMQ2bCtH/bao-feng-xuenochikumori-(yun-duome).png"
+  },
+  {
+    "value": "暴風雪のち大雨.png",
+    "label": "暴風雪のち大雨",
+    "url": "https://i.postimg.cc/vTtDF7sr/bao-feng-xuenochi-da-yu.png"
+  },
+  {
+    "value": "暴風雪のち小雨.png",
+    "label": "暴風雪のち小雨",
+    "url": "https://i.postimg.cc/FFyYLvJn/bao-feng-xuenochi-xiao-yu.png"
+  },
+  {
+    "value": "暴風雪のち晴.png",
+    "label": "暴風雪のち晴",
+    "url": "https://i.postimg.cc/FFyYLvJC/bao-feng-xuenochi-qingre.png"
+  },
+  {
+    "value": "暴風雪のち晴(夜).png",
+    "label": "暴風雪のち晴(夜)",
+    "url": "https://i.postimg.cc/3rXkvhDL/bao-feng-xuenochi-qingre-(ye).png"
+  },
+  {
+    "value": "暴風雪のち暴風雨.png",
+    "label": "暴風雪のち暴風雨",
+    "url": "https://i.postimg.cc/MHmX20Sy/bao-feng-xuenochi-bao-feng-yu.png"
+  },
+  {
+    "value": "暴風雪のち猛暑.png",
+    "label": "暴風雪のち猛暑",
+    "url": "https://i.postimg.cc/XqkXSKb9/bao-feng-xuenochi-meng-shu.png"
+  },
+  {
+    "value": "暴風雪のち雨.png",
+    "label": "暴風雪のち雨",
+    "url": "https://i.postimg.cc/G3F4yRs5/bao-feng-xuenochi-yu.png"
+  },
+  {
+    "value": "暴風雪のち雪.png",
+    "label": "暴風雪のち雪",
+    "url": "https://i.postimg.cc/bYxZtP2C/bao-feng-xuenochi-xue.png"
+  },
+  {
+    "value": "暴風雪のち雷雨.png",
+    "label": "暴風雪のち雷雨",
+    "url": "https://i.postimg.cc/2y73RdDW/bao-feng-xuenochi-lei-yu.png"
+  },
+  {
+    "value": "暴風雪時々くもり.png",
+    "label": "暴風雪時々くもり",
+    "url": "https://i.postimg.cc/Hs0bd52x/bao-feng-xue-shi⓶kumori.png"
+  },
+  {
+    "value": "暴風雪時々くもり(雲多め).png",
+    "label": "暴風雪時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/Hs0bd52L/bao-feng-xue-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "暴風雪時々大雨.png",
+    "label": "暴風雪時々大雨",
+    "url": "https://i.postimg.cc/ZKz6GjrC/bao-feng-xue-shi⓶da-yu.png"
+  },
+  {
+    "value": "暴風雪時々小雨.png",
+    "label": "暴風雪時々小雨",
+    "url": "https://i.postimg.cc/sDC5kKpZ/bao-feng-xue-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "暴風雪時々晴.png",
+    "label": "暴風雪時々晴",
+    "url": "https://i.postimg.cc/8PgL2whJ/bao-feng-xue-shi⓶qingre.png"
+  },
+  {
+    "value": "暴風雪時々晴(夜).png",
+    "label": "暴風雪時々晴(夜)",
+    "url": "https://i.postimg.cc/pXMKwkD9/bao-feng-xue-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "暴風雪時々暴風雨.png",
+    "label": "暴風雪時々暴風雨",
+    "url": "https://i.postimg.cc/GhnvWzkt/bao-feng-xue-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "暴風雪時々猛暑.png",
+    "label": "暴風雪時々猛暑",
+    "url": "https://i.postimg.cc/jdYypvzD/bao-feng-xue-shi⓶meng-shu.png"
+  },
+  {
+    "value": "暴風雪時々雨.png",
+    "label": "暴風雪時々雨",
+    "url": "https://i.postimg.cc/kXNWq8cX/bao-feng-xue-shi⓶yu.png"
+  },
+  {
+    "value": "暴風雪時々雪.png",
+    "label": "暴風雪時々雪",
+    "url": "https://i.postimg.cc/0217TZpK/bao-feng-xue-shi⓶xue.png"
+  },
+  {
+    "value": "暴風雪時々雷雨.png",
+    "label": "暴風雪時々雷雨",
+    "url": "https://i.postimg.cc/0217TZpQ/bao-feng-xue-shi⓶lei-yu.png"
+  },
+  {
+    "value": "猛暑.png",
+    "label": "猛暑",
+    "url": "https://i.postimg.cc/HxGLrvW0/meng-shu.png"
+  },
+  {
+    "value": "猛暑のちくもり.png",
+    "label": "猛暑のちくもり",
+    "url": "https://i.postimg.cc/5ySjd5VL/meng-shunochikumori.png"
+  },
+  {
+    "value": "猛暑のちくもり(雲多め).png",
+    "label": "猛暑のちくもり(雲多め)",
+    "url": "https://i.postimg.cc/Hn9jD0g8/meng-shunochikumori-(yun-duome).png"
+  },
+  {
+    "value": "猛暑のち大雨.png",
+    "label": "猛暑のち大雨",
+    "url": "https://i.postimg.cc/RhLq51BZ/meng-shunochi-da-yu.png"
+  },
+  {
+    "value": "猛暑のち小雨.png",
+    "label": "猛暑のち小雨",
+    "url": "https://i.postimg.cc/4yQnkvgY/meng-shunochi-xiao-yu.png"
+  },
+  {
+    "value": "猛暑のち晴.png",
+    "label": "猛暑のち晴",
+    "url": "https://i.postimg.cc/x83qDG2c/meng-shunochi-qingre.png"
+  },
+  {
+    "value": "猛暑のち晴(夜).png",
+    "label": "猛暑のち晴(夜)",
+    "url": "https://i.postimg.cc/0j0rRGsj/meng-shunochi-qingre-(ye).png"
+  },
+  {
+    "value": "猛暑のち暴風雨.png",
+    "label": "猛暑のち暴風雨",
+    "url": "https://i.postimg.cc/BbBt950Q/meng-shunochi-bao-feng-yu.png"
+  },
+  {
+    "value": "猛暑のち暴風雪.png",
+    "label": "猛暑のち暴風雪",
+    "url": "https://i.postimg.cc/L53hKkpX/meng-shunochi-bao-feng-xue.png"
+  },
+  {
+    "value": "猛暑のち雨.png",
+    "label": "猛暑のち雨",
+    "url": "https://i.postimg.cc/1Xr4h0Qg/meng-shunochi-yu.png"
+  },
+  {
+    "value": "猛暑のち雪.png",
+    "label": "猛暑のち雪",
+    "url": "https://i.postimg.cc/XqkXSKbv/meng-shunochi-xue.png"
+  },
+  {
+    "value": "猛暑のち雷雨.png",
+    "label": "猛暑のち雷雨",
+    "url": "https://i.postimg.cc/br9dc0hy/meng-shunochi-lei-yu.png"
+  },
+  {
+    "value": "猛暑時々くもり.png",
+    "label": "猛暑時々くもり",
+    "url": "https://i.postimg.cc/3rvgfz0C/meng-shu-shi⓶kumori.png"
+  },
+  {
+    "value": "猛暑時々くもり(雲多め).png",
+    "label": "猛暑時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/c1nQkPt7/meng-shu-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "猛暑時々大雨.png",
+    "label": "猛暑時々大雨",
+    "url": "https://i.postimg.cc/4yVVKhTy/meng-shu-shi⓶da-yu.png"
+  },
+  {
+    "value": "猛暑時々小雨.png",
+    "label": "猛暑時々小雨",
+    "url": "https://i.postimg.cc/BZKx7RP2/meng-shu-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "猛暑時々晴.png",
+    "label": "猛暑時々晴",
+    "url": "https://i.postimg.cc/dQy8NgZr/meng-shu-shi⓶qingre.png"
+  },
+  {
+    "value": "猛暑時々晴(夜).png",
+    "label": "猛暑時々晴(夜)",
+    "url": "https://i.postimg.cc/mZHQpK19/meng-shu-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "猛暑時々暴風雨.png",
+    "label": "猛暑時々暴風雨",
+    "url": "https://i.postimg.cc/3NmmyDHR/meng-shu-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "猛暑時々暴風雪.png",
+    "label": "猛暑時々暴風雪",
+    "url": "https://i.postimg.cc/KjBBKgyY/meng-shu-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "猛暑時々雨.png",
+    "label": "猛暑時々雨",
+    "url": "https://i.postimg.cc/HWyQvF8w/meng-shu-shi⓶yu.png"
+  },
+  {
+    "value": "猛暑時々雪.png",
+    "label": "猛暑時々雪",
+    "url": "https://i.postimg.cc/gj88w6Pr/meng-shu-shi⓶xue.png"
+  },
+  {
+    "value": "猛暑時々雷雨.png",
+    "label": "猛暑時々雷雨",
+    "url": "https://i.postimg.cc/nrBBsQtc/meng-shu-shi⓶lei-yu.png"
+  },
+  {
+    "value": "雨.png",
+    "label": "雨",
+    "url": "https://i.postimg.cc/B6Wvj7ZD/yu.png"
+  },
+  {
+    "value": "雨のちくもり.png",
+    "label": "雨のちくもり",
+    "url": "https://i.postimg.cc/x1C8hbFd/yunochikumori.png"
+  },
+  {
+    "value": "雨のちくもり(雲多め).png",
+    "label": "雨のちくもり(雲多め)",
+    "url": "https://i.postimg.cc/8z5c9rnk/yunochikumori-(yun-duome).png"
+  },
+  {
+    "value": "雨のち大雨.png",
+    "label": "雨のち大雨",
+    "url": "https://i.postimg.cc/bwJrW2FX/yunochi-da-yu.png"
+  },
+  {
+    "value": "雨のち小雨.png",
+    "label": "雨のち小雨",
+    "url": "https://i.postimg.cc/g2JjQ6BY/yunochi-xiao-yu.png"
+  },
+  {
+    "value": "雨のち晴.png",
+    "label": "雨のち晴",
+    "url": "https://i.postimg.cc/t4TJwVm9/yunochi-qingre.png"
+  },
+  {
+    "value": "雨のち晴(夜).png",
+    "label": "雨のち晴(夜)",
+    "url": "https://i.postimg.cc/DwZ0HbYn/yunochi-qingre-(ye).png"
+  },
+  {
+    "value": "雨のち暴風雨.png",
+    "label": "雨のち暴風雨",
+    "url": "https://i.postimg.cc/YC90ZmD5/yunochi-bao-feng-yu.png"
+  },
+  {
+    "value": "雨のち暴風雪.png",
+    "label": "雨のち暴風雪",
+    "url": "https://i.postimg.cc/Z5Rn2ysQ/yunochi-bao-feng-xue.png"
+  },
+  {
+    "value": "雨のち猛暑.png",
+    "label": "雨のち猛暑",
+    "url": "https://i.postimg.cc/x1C8hbpB/yunochi-meng-shu.png"
+  },
+  {
+    "value": "雨のち雪.png",
+    "label": "雨のち雪",
+    "url": "https://i.postimg.cc/8z5c9rnS/yunochi-xue.png"
+  },
+  {
+    "value": "雨のち雷雨.png",
+    "label": "雨のち雷雨",
+    "url": "https://i.postimg.cc/J4KtpQKm/yunochi-lei-yu.png"
+  },
+  {
+    "value": "雨時々くもり.png",
+    "label": "雨時々くもり",
+    "url": "https://i.postimg.cc/X7WyHqbv/yu-shi⓶kumori.png"
+  },
+  {
+    "value": "雨時々くもり(雲多め).png",
+    "label": "雨時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/Hsm7Zngk/yu-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "雨時々大雨.png",
+    "label": "雨時々大雨",
+    "url": "https://i.postimg.cc/BQ31Yb0s/yu-shi⓶da-yu.png"
+  },
+  {
+    "value": "雨時々小雨.png",
+    "label": "雨時々小雨",
+    "url": "https://i.postimg.cc/m24FXksL/yu-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "雨時々晴.png",
+    "label": "雨時々晴",
+    "url": "https://i.postimg.cc/L6SZC5p4/yu-shi⓶qingre.png"
+  },
+  {
+    "value": "雨時々晴(夜).png",
+    "label": "雨時々晴(夜)",
+    "url": "https://i.postimg.cc/yYKSQxHY/yu-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "雨時々暴風雨.png",
+    "label": "雨時々暴風雨",
+    "url": "https://i.postimg.cc/3JhDSNTY/yu-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "雨時々暴風雪.png",
+    "label": "雨時々暴風雪",
+    "url": "https://i.postimg.cc/tCbVSJjj/yu-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "雨時々猛暑.png",
+    "label": "雨時々猛暑",
+    "url": "https://i.postimg.cc/gkp6SjWb/yu-shi⓶meng-shu.png"
+  },
+  {
+    "value": "雨時々雪.png",
+    "label": "雨時々雪",
+    "url": "https://i.postimg.cc/CL0fP5gF/yu-shi⓶xue.png"
+  },
+  {
+    "value": "雨時々雷雨.png",
+    "label": "雨時々雷雨",
+    "url": "https://i.postimg.cc/Kvbgqj2S/yu-shi⓶lei-yu.png"
+  },
+  {
+    "value": "雪.png",
+    "label": "雪",
+    "url": "https://i.postimg.cc/Ss0Kn1Q6/xue.png"
+  },
+  {
+    "value": "雪のちくもり.png",
+    "label": "雪のちくもり",
+    "url": "https://i.postimg.cc/J4RG3FNk/xuenochikumori.png"
+  },
+  {
+    "value": "雪のちくもり(雲多め).png",
+    "label": "雪のちくもり(雲多め)",
+    "url": "https://i.postimg.cc/ncnCKW49/xuenochikumori-(yun-duome).png"
+  },
+  {
+    "value": "雪のち大雨.png",
+    "label": "雪のち大雨",
+    "url": "https://i.postimg.cc/qMpzcFsg/xuenochi-da-yu.png"
+  },
+  {
+    "value": "雪のち小雨.png",
+    "label": "雪のち小雨",
+    "url": "https://i.postimg.cc/YqthNP64/xuenochi-xiao-yu.png"
+  },
+  {
+    "value": "雪のち晴.png",
+    "label": "雪のち晴",
+    "url": "https://i.postimg.cc/029bG4Yz/xuenochi-qingre.png"
+  },
+  {
+    "value": "雪のち晴(夜).png",
+    "label": "雪のち晴(夜)",
+    "url": "https://i.postimg.cc/QxjHgzQH/xuenochi-qingre-(ye).png"
+  },
+  {
+    "value": "雪のち暴風雨.png",
+    "label": "雪のち暴風雨",
+    "url": "https://i.postimg.cc/m2Tt3nYk/xuenochi-bao-feng-yu.png"
+  },
+  {
+    "value": "雪のち暴風雪.png",
+    "label": "雪のち暴風雪",
+    "url": "https://i.postimg.cc/pXPpQSfT/xuenochi-bao-feng-xue.png"
+  },
+  {
+    "value": "雪のち猛暑.png",
+    "label": "雪のち猛暑",
+    "url": "https://i.postimg.cc/tC9Ydc34/xuenochi-meng-shu.png"
+  },
+  {
+    "value": "雪のち雨.png",
+    "label": "雪のち雨",
+    "url": "https://i.postimg.cc/MKzv0L7M/xuenochi-yu.png"
+  },
+  {
+    "value": "雪のち雷雨.png",
+    "label": "雪のち雷雨",
+    "url": "https://i.postimg.cc/rFqKGH1q/xuenochi-lei-yu.png"
+  },
+  {
+    "value": "雪時々くもり.png",
+    "label": "雪時々くもり",
+    "url": "https://i.postimg.cc/1XhNZ5Vc/xue-shi⓶kumori.png"
+  },
+  {
+    "value": "雪時々くもり(雲多め).png",
+    "label": "雪時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/mkfFG213/xue-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "雪時々大雨.png",
+    "label": "雪時々大雨",
+    "url": "https://i.postimg.cc/cH88j8Ch/xue-shi⓶da-yu.png"
+  },
+  {
+    "value": "雪時々小雨.png",
+    "label": "雪時々小雨",
+    "url": "https://i.postimg.cc/0jRJq2KS/xue-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "雪時々晴.png",
+    "label": "雪時々晴",
+    "url": "https://i.postimg.cc/SRFzpNYM/xue-shi⓶qingre.png"
+  },
+  {
+    "value": "雪時々晴(夜).png",
+    "label": "雪時々晴(夜)",
+    "url": "https://i.postimg.cc/d1TTXT3n/xue-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "雪時々暴風雨.png",
+    "label": "雪時々暴風雨",
+    "url": "https://i.postimg.cc/JnBBgB0q/xue-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "雪時々暴風雪.png",
+    "label": "雪時々暴風雪",
+    "url": "https://i.postimg.cc/0QJJ3JjC/xue-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "雪時々猛暑.png",
+    "label": "雪時々猛暑",
+    "url": "https://i.postimg.cc/JnBBgB05/xue-shi⓶meng-shu.png"
+  },
+  {
+    "value": "雪時々雨.png",
+    "label": "雪時々雨",
+    "url": "https://i.postimg.cc/kG3tdXRK/xue-shi⓶yu.png"
+  },
+  {
+    "value": "雪時々雷雨.png",
+    "label": "雪時々雷雨",
+    "url": "https://i.postimg.cc/3RDD6DNC/xue-shi⓶lei-yu.png"
+  },
+  {
+    "value": "雷雨.png",
+    "label": "雷雨",
+    "url": "https://i.postimg.cc/C1yKRrMf/lei-yu.png"
+  },
+  {
+    "value": "雷雨のちくもり.png",
+    "label": "雷雨のちくもり",
+    "url": "https://i.postimg.cc/qqxgVcTk/lei-yunochikumori.png"
+  },
+  {
+    "value": "雷雨のちくもり(雲多め).png",
+    "label": "雷雨のちくもり(雲多め)",
+    "url": "https://i.postimg.cc/VvW5Q98m/lei-yunochikumori-(yun-duome).png"
+  },
+  {
+    "value": "雷雨のち大雨.png",
+    "label": "雷雨のち大雨",
+    "url": "https://i.postimg.cc/Bb0tVYdZ/lei-yunochi-da-yu.png"
+  },
+  {
+    "value": "雷雨のち小雨.png",
+    "label": "雷雨のち小雨",
+    "url": "https://i.postimg.cc/7hnb81kk/lei-yunochi-xiao-yu.png"
+  },
+  {
+    "value": "雷雨のち晴.png",
+    "label": "雷雨のち晴",
+    "url": "https://i.postimg.cc/Y0zjKNHK/lei-yunochi-qingre.png"
+  },
+  {
+    "value": "雷雨のち晴(夜).png",
+    "label": "雷雨のち晴(夜)",
+    "url": "https://i.postimg.cc/rsNzXGk6/lei-yunochi-qingre-(ye).png"
+  },
+  {
+    "value": "雷雨のち暴風雨.png",
+    "label": "雷雨のち暴風雨",
+    "url": "https://i.postimg.cc/7hkbWspH/lei-yunochi-bao-feng-yu.png"
+  },
+  {
+    "value": "雷雨のち暴風雪.png",
+    "label": "雷雨のち暴風雪",
+    "url": "https://i.postimg.cc/Y0zjKNw5/lei-yunochi-bao-feng-xue.png"
+  },
+  {
+    "value": "雷雨のち猛暑.png",
+    "label": "雷雨のち猛暑",
+    "url": "https://i.postimg.cc/hvBh5yHP/lei-yunochi-meng-shu.png"
+  },
+  {
+    "value": "雷雨のち雨.png",
+    "label": "雷雨のち雨",
+    "url": "https://i.postimg.cc/br9dc0h8/lei-yunochi-yu.png"
+  },
+  {
+    "value": "雷雨のち雪.png",
+    "label": "雷雨のち雪",
+    "url": "https://i.postimg.cc/rsNzXGkT/lei-yunochi-xue.png"
+  },
+  {
+    "value": "雷雨時々くもり.png",
+    "label": "雷雨時々くもり",
+    "url": "https://i.postimg.cc/tTLFCNwM/lei-yu-shi⓶kumori.png"
+  },
+  {
+    "value": "雷雨時々くもり(雲多め).png",
+    "label": "雷雨時々くもり(雲多め)",
+    "url": "https://i.postimg.cc/nz6qcGgR/lei-yu-shi⓶kumori-(yun-duome).png"
+  },
+  {
+    "value": "雷雨時々大雨.png",
+    "label": "雷雨時々大雨",
+    "url": "https://i.postimg.cc/B6d2QBkc/lei-yu-shi⓶da-yu.png"
+  },
+  {
+    "value": "雷雨時々小雨.png",
+    "label": "雷雨時々小雨",
+    "url": "https://i.postimg.cc/k4kWXvzT/lei-yu-shi⓶xiao-yu.png"
+  },
+  {
+    "value": "雷雨時々晴.png",
+    "label": "雷雨時々晴",
+    "url": "https://i.postimg.cc/rmv5FN3g/lei-yu-shi⓶qingre.png"
+  },
+  {
+    "value": "雷雨時々晴(夜).png",
+    "label": "雷雨時々晴(夜)",
+    "url": "https://i.postimg.cc/9MvyFYKb/lei-yu-shi⓶qingre-(ye).png"
+  },
+  {
+    "value": "雷雨時々暴風雨.png",
+    "label": "雷雨時々暴風雨",
+    "url": "https://i.postimg.cc/0QL720F0/lei-yu-shi⓶bao-feng-yu.png"
+  },
+  {
+    "value": "雷雨時々暴風雪.png",
+    "label": "雷雨時々暴風雪",
+    "url": "https://i.postimg.cc/TwZnYJFc/lei-yu-shi⓶bao-feng-xue.png"
+  },
+  {
+    "value": "雷雨時々猛暑.png",
+    "label": "雷雨時々猛暑",
+    "url": "https://i.postimg.cc/zB9TXF6w/lei-yu-shi⓶meng-shu.png"
+  },
+  {
+    "value": "雷雨時々雨.png",
+    "label": "雷雨時々雨",
+    "url": "https://i.postimg.cc/d1zGtjp4/lei-yu-shi⓶yu.png"
+  },
+  {
+    "value": "雷雨時々雪.png",
+    "label": "雷雨時々雪",
+    "url": "https://i.postimg.cc/DZt1yPHg/lei-yu-shi⓶xue.png"
+  }
+];  // ▲ ここまで ▲
+
+  const WEATHER_ICON_LIST = (typeof WEATHER_ICON_OPTIONS !== "undefined" && Array.isArray(WEATHER_ICON_OPTIONS))
+    ? WEATHER_ICON_OPTIONS
+    : [];
+
+  // 旧表記（DEFAULT_DATA 等）との互換用フォールバック
+  const WEATHER_LEGACY_ALIAS = {
+    "晴れ": "晴",
+    "晴れ時々曇り": "晴時々くもり(雲多め)",
+    "晴れ時々曇": "晴時々くもり(雲多め)",
+    "曇り時々晴れ": "くもり時々晴",
+    "曇り": "くもり",
+    "曇り時々雪": "くもり時々雪",
+    "晴れ時々雨": "晴時々雨",
+    "晴れのち曇り": "晴のちくもり",
+    "曇りのち雨": "くもりのち雨"
+  };
+
+  const resolveWeatherOption = (weatherName) => {
+    if (!weatherName) return null;
+    const direct = WEATHER_ICON_LIST.find((o) => o.label === weatherName || o.value === weatherName);
+    if (direct) return direct;
+    const mappedLabel = WEATHER_LEGACY_ALIAS[weatherName];
+    if (mappedLabel) {
+      return WEATHER_ICON_LIST.find((o) => o.label === mappedLabel) || null;
+    }
+    return null;
+  };
+
+  const WEATHER_OPTS = WEATHER_ICON_LIST.length
+    ? WEATHER_ICON_LIST.map((o) => o.label)
+    : [
+        "晴れ", "晴れ時々曇り", "曇り時々晴れ", "くもり", "雨",
+        "曇り時々雪", "雪", "雷雨", "晴れ時々雨", "晴れのち曇り", "曇りのち雨"
+      ];
+
+  const WEATHER_ICON_MAP = WEATHER_ICON_LIST.length
+    ? Object.fromEntries(WEATHER_ICON_LIST.map((o) => [o.label, o.value]))
+    : {
+        "晴れ": "晴れ.png",
+        "晴れ時々曇": "晴れ時々曇り.png",
+        "晴れ時々曇り": "晴れ時々曇り.png",
+        "曇り時々晴れ": "曇り時々晴れ.png",
+        "くもり": "くもり.png",
+        "雨": "雨.png",
+        "曇り時々雪": "雪時々曇り.png",
+        "雪": "雪.png",
+        "雷雨": "雷雨.png",
+        "晴れ時々雨": "晴れ時々雨.png",
+        "晴れのち曇り": "晴れのち曇り.png",
+        "曇りのち雨": "曇りのち雨.png"
+      };
+
+  const getWeatherIconUrl = (weatherName, fallbackUrl = "") => {
+    return resolveWeatherOption(weatherName)?.url || fallbackUrl;
+  };
+
+  const WARN_STATUS_OPTS = ["解除", "発表中", "警戒"];
+  const RAIL_STATUS_OPTS = ["平常運転", "遅延あり", "一部運休", "運転見合わせ", "確認中"];
 
     const DEFAULT_DATA = {
       todayTomorrow: [
