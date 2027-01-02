@@ -23,94 +23,12 @@
 
     .dow-sat { color: #2563eb; font-weight: 700; }
     .dow-sun-hol { color: #dc2626; font-weight: 700; }
-
-    /* 帯色オーバーライド（style.css の青テーマを上書き） */
-    .d-root[data-band-mode="normal"]   { --band-bg: #1d4ed8; --band-bg-2: #1e40af; }
-    .d-root[data-band-mode="advisory"] { --band-bg: #ca8a04; --band-bg-2: #a16207; }
-    .d-root[data-band-mode="warning"]  { --band-bg: #dc2626; --band-bg-2: #991b1b; }
-    .d-root[data-band-mode="danger"]   { --band-bg: #7e22ce; --band-bg-2: #581c87; }
-    .d-root[data-band-mode="special"]  { --band-bg: #0f172a; --band-bg-2: #020617; }
-    .d-root[data-band-mode="emergency"]{ --band-bg: #dc2626; --band-bg-2: #991b1b; }
-
-    .d-root[data-band-mode]:not([data-band-mode="auto"]) .l-sidebar,
-    .d-root[data-band-mode]:not([data-band-mode="auto"]) .l-footer,
-    .d-root[data-band-mode]:not([data-band-mode="auto"]) .emergency-overlay {
-      background: linear-gradient(180deg, var(--band-bg), var(--band-bg-2)) !important;
-      background-color: var(--band-bg) !important;
-    }
-    .d-root[data-band-mode]:not([data-band-mode="auto"]) .footer-tabs > *,
-    .d-root[data-band-mode]:not([data-band-mode="auto"]) .d-header {
-      background: var(--band-bg) !important;
-      border-color: rgba(255, 255, 255, 0.35) !important;
-    }
-
-    /* 緊急・臨時情報：通常ティッカーと同じ位置・高さ・文字サイズで重ね合わせスライドイン */
-    .l-footer { position: relative; }
-    .emergency-overlay {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 30;
-      display: flex;
-      flex-direction: column;
-      transform: translateY(105%);
-      transition: transform 0.35s ease;
-      pointer-events: none;
-    }
-    .emergency-overlay.is-open {
-      transform: translateY(0);
-      pointer-events: auto;
-    }
-    .emergency-overlay .footer-frame {
-      width: 100%;
-    }
-    .emergency-overlay .footer-tabs {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
-      width: 100%;
-    }
-    .emergency-tab {
-      min-height: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: inherit;
-      border-radius: 8px;
-      background: var(--band-bg, #1d4ed8);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      box-sizing: border-box;
-    }
-    .emergency-tab.is-blank {
-      background: transparent;
-      border-color: transparent;
-      color: transparent;
-    }
-    .emergency-overlay .scroll-wrap {
-      display: flex;
-      align-items: center;
-      width: 100%;
-      min-height: 56px;
-      padding: 0 18px;
-      box-sizing: border-box;
-      background: rgba(255, 255, 255, 0.96);
-      color: #0f172a;
-    }
-    .emergency-overlay .scroll-track {
-      font-size: clamp(22px, 2.2vw, 34px);
-      font-weight: 800;
-      line-height: 1.3;
-      white-space: nowrap;
-    }
   </style>
 </head>
 <body>
   <div id="page-wrap" class="page-wrap" data-debug="off">
     <div id="stage-fit" class="stage-fit">
-      <div id="d-root" class="outer-stage d-root" data-chroma="off" data-severity="normal" data-band-mode="auto">
+      <div id="d-root" class="outer-stage d-root" data-chroma="off" data-severity="normal">
         <aside class="l-sidebar" aria-label="L3-6 INFORMATION">
           <div class="d-header">
             <img id="header-emblem" class="header-emblem" alt="聖和 校章" referrerpolicy="no-referrer" />
@@ -161,21 +79,6 @@
           <div id="scroll-wrap" class="scroll-wrap">
             <div id="scroll-track" class="scroll-track"></div>
           </div>
-
-          <div id="emergency-overlay" class="emergency-overlay" aria-live="assertive">
-            <div class="footer-frame">
-              <div class="footer-tabs emergency-tabs">
-                <div id="em-tab-0" class="emergency-tab"></div>
-                <div class="emergency-tab is-blank" aria-hidden="true"></div>
-                <div class="emergency-tab is-blank" aria-hidden="true"></div>
-                <div class="emergency-tab is-blank" aria-hidden="true"></div>
-                <div class="emergency-tab is-blank" aria-hidden="true"></div>
-              </div>
-            </div>
-            <div class="scroll-wrap">
-              <div id="em-content" class="scroll-track"></div>
-            </div>
-          </div>
         </footer>
       </div>
     </div>
@@ -190,13 +93,8 @@
   <script>
     (() => {
       const CHANNEL_NAME = "136_scroll2027_sync_v1";
-      const STORAGE_KEY = "L36_PANEL_DATA_V1";
-      const BAND_OVERRIDE_KEY = "L36_BAND_COLOR_OVERRIDE_V1";
       const WEATHER_URL_KEY = "L36_WEATHER_URL_MAP_V1";
       const root = document.getElementById("d-root");
-      const overlay = document.getElementById("emergency-overlay");
-      const emTab0 = document.getElementById("em-tab-0");
-      const emContent = document.getElementById("em-content");
 
       function loadWeatherMap(mapObj) {
         if (mapObj && typeof mapObj === "object") window.L36_WEATHER_URL_MAP = mapObj;
@@ -206,57 +104,22 @@
         } catch (_) {}
       }
 
-      function applyBandMode(mode) {
-        const m = mode || "auto";
-        if (root) {
-          root.dataset.bandMode = m;
-          if (m === "warning" || m === "danger" || m === "special" || m === "emergency") root.dataset.severity = "emergency";
-          else if (m === "advisory") root.dataset.severity = "advisory";
-          else if (m === "normal") root.dataset.severity = "normal";
-        }
-        document.querySelectorAll("#color-controls .color-btn").forEach((btn) => {
-          const active = btn.dataset.color === m || (m === "warning" && btn.dataset.color === "emergency");
-          btn.classList.toggle("is-selected", active);
-        });
-      }
-
-      function applyEmergency(panelData) {
-        const first = (panelData?.urgent || []).find((u) => u && (u.title || u.content));
-        if (!first) {
-          overlay?.classList.remove("is-open");
-          return;
-        }
-        if (emTab0) emTab0.textContent = first.title || "緊急・臨時情報";
-        if (emContent) emContent.textContent = first.content || "";
-        overlay?.classList.add("is-open");
-      }
-
-      function syncAll() {
-        try {
-          const band = JSON.parse(localStorage.getItem(BAND_OVERRIDE_KEY) || "null");
-          if (band?.mode) applyBandMode(band.mode);
-          const panel = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-          if (panel) applyEmergency(panel);
-          loadWeatherMap();
-        } catch (_) {}
+      function applySeverity(sev) {
+        if (!root) return;
+        if (sev === "warning" || sev === "danger" || sev === "emergency") root.dataset.severity = "emergency";
+        else if (sev === "advisory") root.dataset.severity = "advisory";
+        else if (sev === "normal") root.dataset.severity = "normal";
       }
 
       if ("BroadcastChannel" in window) {
         const ch = new BroadcastChannel(CHANNEL_NAME);
         ch.addEventListener("message", (ev) => {
           const msg = ev.data || {};
-          if (msg.type === "bandOverride" && msg.payload?.mode) applyBandMode(msg.payload.mode);
-          if (msg.type === "panelData") {
-            if (msg.data) applyEmergency(msg.data);
-            if (msg.weatherUrlMap) loadWeatherMap(msg.weatherUrlMap);
-          }
+          if (msg.type === "bandOverride" && msg.payload?.mode) applySeverity(msg.payload.mode);
+          if (msg.type === "panelData" && msg.weatherUrlMap) loadWeatherMap(msg.weatherUrlMap);
         });
       }
-      window.addEventListener("storage", syncAll);
-      document.querySelectorAll("#color-controls .color-btn").forEach((btn) => {
-        btn.addEventListener("click", () => applyBandMode(btn.dataset.color));
-      });
-      syncAll();
+      loadWeatherMap();
     })();
   </script>
   <script src="./app.js"></script>
