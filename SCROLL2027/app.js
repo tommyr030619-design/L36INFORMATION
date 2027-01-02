@@ -1231,18 +1231,24 @@ function buildPageSlots(index, items = cycleItems) {
     };
   } catch {}
 
-  window.addEventListener("storage", (ev) => {
-    if (ev.key === SCROLL_CACHE_KEY && ev.newValue) {
-      try {
-        const list = JSON.parse(ev.newValue);
-        let panelData = null;
-        try {
-          panelData = JSON.parse(localStorage.getItem(PANEL_DATA_KEY) || "null");
-        } catch {}
+window.addEventListener("storage", (ev) => {
+  if ((ev.key === SCROLL_CACHE_KEY || ev.key === PANEL_DATA_KEY) && ev.newValue) {
+    try {
+      let list = null;
+      let panelData = null;
+      if (ev.key === SCROLL_CACHE_KEY) {
+        list = JSON.parse(ev.newValue);
+        panelData = JSON.parse(localStorage.getItem(PANEL_DATA_KEY) || "null");
+      } else {
+        panelData = JSON.parse(ev.newValue);
+        list = JSON.parse(localStorage.getItem(SCROLL_CACHE_KEY) || "null");
+      }
+      if (Array.isArray(list) && list.length) {
         applyLiveScrollItems(list, panelData);
-      } catch {}
-    }
-  });
+      }
+    } catch {}
+  }
+});
 
   syncDebugMode();
   syncUrlOptions();
