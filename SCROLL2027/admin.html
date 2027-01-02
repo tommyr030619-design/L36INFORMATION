@@ -18,8 +18,9 @@
       --danger: #ef4444;
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      height: 100%;
       font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -34,7 +35,7 @@
       align-items: center;
       justify-content: space-between;
       padding: 12px 18px;
-      background: rgba(11, 18, 32, 0.94);
+      background: rgba(11, 18, 32, 0.96);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--line);
     }
@@ -48,7 +49,7 @@
       border-radius: 999px;
     }
     .status { font-size: 13px; color: #cbd5e1; }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     button {
       border: 0;
       border-radius: 8px;
@@ -62,12 +63,29 @@
     .btn-danger { background: #5c1d24; color: #fecaca; }
     .btn-sm { padding: 5px 9px; font-size: 12px; }
 
+    .band-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 6px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #0f192d;
+    }
+    .band-label { font-size: 11px; color: var(--muted); padding: 0 4px; }
+    .band-btn { padding: 5px 8px; font-size: 12px; background: #1e2f4d; color: #f8fafc; }
+    .band-btn.is-active { outline: 2px solid var(--accent); background: #2b4570; }
+
+    /* ※1：左の目次は独立固定、右のメイン編集エリアだけスクロール */
     .layout {
       display: grid;
-      grid-template-columns: 220px 1fr;
-      min-height: calc(100vh - 58px);
+      grid-template-columns: 228px 1fr;
+      height: calc(100vh - 60px);
+      overflow: hidden;
     }
     .nav {
+      height: 100%;
+      overflow-y: auto;
       border-right: 1px solid var(--line);
       padding: 12px;
       display: flex;
@@ -81,14 +99,17 @@
       font-size: 13px;
       padding: 8px 10px;
       border-radius: 8px;
+      flex-shrink: 0;
     }
     .nav a:hover { background: var(--panel); color: var(--text); }
 
     .main {
+      height: 100%;
+      overflow-y: auto;
       padding: 18px;
       display: grid;
       gap: 18px;
-      max-width: 1400px;
+      align-content: start;
     }
     section.block {
       background: var(--panel);
@@ -97,7 +118,7 @@
       padding: 14px 16px;
       display: grid;
       gap: 10px;
-      scroll-margin-top: 72px;
+      scroll-margin-top: 12px;
     }
     .block-head {
       display: flex;
@@ -108,6 +129,7 @@
       padding-bottom: 8px;
     }
     .block-title { font-size: 15px; font-weight: 800; color: #7dd3fc; }
+    .muted-note { font-size: 12px; color: var(--muted); }
 
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -129,8 +151,10 @@
       font-size: 13px;
       font-family: inherit;
     }
+    input[readonly] { color: #93c5fd; background: #0f1c33; }
     textarea { min-height: 76px; resize: vertical; white-space: pre-wrap; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .wn-box { display: grid; gap: 8px; background: #0e182b; border: 1px solid rgba(148,163,184,0.22); border-radius: 10px; padding: 10px; }
     .tt-day {
       background: #0e182b;
       border: 1px solid rgba(148, 163, 184, 0.25);
@@ -140,10 +164,12 @@
       gap: 8px;
     }
     .tt-day-head { display: flex; gap: 8px; align-items: center; }
-    .tt-day-head input { max-width: 240px; font-weight: 700; }
+    .tt-day-head input { max-width: 280px; font-weight: 700; }
     @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; }
-      .nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+      html, body { height: auto; }
+      .layout { grid-template-columns: 1fr; height: auto; overflow: visible; }
+      .nav { height: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+      .main { height: auto; overflow: visible; }
       .grid-2 { grid-template-columns: 1fr; }
     }
   </style>
@@ -160,6 +186,16 @@
       <button id="btnExport" class="btn-sec" type="button">JSON書き出し</button>
       <button id="btnImport" class="btn-sec" type="button">JSON読み込み</button>
       <button id="btnReset" class="btn-danger" type="button">初期値に戻す</button>
+      <!-- ※2：帯色リアルタイム変更ボタン -->
+      <div class="band-group" role="group" aria-label="index帯色変更">
+        <span class="band-label">帯色</span>
+        <button type="button" class="band-btn is-active" data-band="auto">自動</button>
+        <button type="button" class="band-btn" data-band="normal">青</button>
+        <button type="button" class="band-btn" data-band="advisory">黄</button>
+        <button type="button" class="band-btn" data-band="warning">赤</button>
+        <button type="button" class="band-btn" data-band="danger">紫</button>
+        <button type="button" class="band-btn" data-band="special">黒</button>
+      </div>
       <input id="fileInput" type="file" accept="application/json" hidden />
     </div>
   </header>
@@ -180,11 +216,17 @@
 
     <main class="main">
       <section id="sec-1" class="block">
-        <div class="block-head"><span class="block-title">① きょう・あすの天気</span></div>
+        <div class="block-head">
+          <span class="block-title">① きょう・あすの天気</span>
+          <span class="muted-note">対象固定・日付は毎日0時自動更新・前日比は±℃自動整形</span>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>対象</th><th>天気</th><th>最高気温(℃)</th><th>最高前日比</th><th>最低気温(℃)</th><th>最低前日比</th><th>午前降水(%)</th><th>午後降水(%)</th></tr>
+              <tr>
+                <th>対象</th><th>日付</th><th>天気</th><th>最高気温(℃)</th><th>最高前日比</th>
+                <th>最低気温(℃)</th><th>最低前日比</th><th>午前降水(%)</th><th>午後降水(%)</th>
+              </tr>
             </thead>
             <tbody id="body-today-tomorrow"></tbody>
           </table>
@@ -194,12 +236,12 @@
       <section id="sec-2" class="block">
         <div class="block-head">
           <span class="block-title">② 放課後の天気</span>
-          <button id="btn-add-afterschool" class="btn-sec btn-sm" type="button">＋ 行追加</button>
+          <span class="muted-note">きょう・あす各5時間分固定</span>
         </div>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>対象</th><th>時刻</th><th>天気</th><th>気温(℃)</th><th>降水(mm)</th><th>風速(m/s)</th><th>操作</th></tr>
+              <tr><th>対象</th><th>時刻</th><th>天気</th><th>気温(℃)</th><th>降水(mm)</th><th>風速(m/s)</th></tr>
             </thead>
             <tbody id="body-afterschool"></tbody>
           </table>
@@ -238,7 +280,7 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>日付</th><th>天気</th><th>最高気温(℃)</th><th>最低気温(℃)</th><th>降水確率(%)</th><th>操作</th></tr>
+              <tr><th>日付(自動)</th><th>天気</th><th>最高気温(℃)</th><th>最低気温(℃)</th><th>降水確率(%)</th><th>操作</th></tr>
             </thead>
             <tbody id="body-weekly"></tbody>
           </table>
@@ -248,13 +290,17 @@
       <section id="sec-6" class="block">
         <div class="block-head"><span class="block-title">⑥ ウェザーニュース見解</span></div>
         <div class="grid-2">
-          <div>
-            <label for="wn-latest">最新見解</label>
-            <textarea id="wn-latest"></textarea>
+          <div class="wn-box">
+            <label for="wn-latest-title">最新見解 タイトル</label>
+            <input id="wn-latest-title" type="text" />
+            <label for="wn-latest-body">最新見解 説明</label>
+            <textarea id="wn-latest-body"></textarea>
           </div>
-          <div>
-            <label for="wn-weekly">週間天気見解</label>
-            <textarea id="wn-weekly"></textarea>
+          <div class="wn-box">
+            <label for="wn-weekly-title">週間天気見解 タイトル</label>
+            <input id="wn-weekly-title" type="text" />
+            <label for="wn-weekly-body">週間天気見解 説明</label>
+            <textarea id="wn-weekly-body"></textarea>
           </div>
         </div>
       </section>
@@ -267,7 +313,7 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>対象日</th><th>校時</th><th>変更前</th><th>変更後</th><th>担当</th><th>操作</th></tr>
+              <tr><th>対象日</th><th>校時</th><th>変更前</th><th>変更後</th><th>操作</th></tr>
             </thead>
             <tbody id="body-changes"></tbody>
           </table>
@@ -291,8 +337,8 @@
 
       <section id="sec-9" class="block">
         <div class="block-head">
-          <span class="block-title">⑨ 基本時間割（1限単位の日付自動更新）</span>
-          <button id="btn-add-tt-day" class="btn-sec btn-sm" type="button">＋ 日付ブロック追加</button>
+          <span class="block-title">⑨ 基本時間割（月7限・火〜日6限固定／3教科枠）</span>
+          <button id="btn-sync-tt-dates" class="btn-sec btn-sm" type="button">日付ラベル更新</button>
         </div>
         <div id="timetable-days" style="display:grid; gap:12px;"></div>
       </section>
@@ -315,1474 +361,416 @@
   </div>
 
   <script>
-const CHANNEL_NAME = "136_scroll2027_sync_v1";
-  const STORAGE_KEY = "L36_PANEL_DATA_V1";
-  const ITEMS_CACHE_KEY = "136_scroll2027_normal_v1";
-  const channel = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
+    const CHANNEL_NAME = "136_scroll2027_sync_v1";
+    const STORAGE_KEY = "L36_PANEL_DATA_V1";
+    const ITEMS_CACHE_KEY = "136_scroll2027_normal_v1";
+    const BAND_OVERRIDE_KEY = "L36_BAND_COLOR_OVERRIDE_V1";
+    const channel = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
 
-  // ▼ ここにさっきコピーした const WEATHER_ICON_OPTIONS = [ ... ]; をそのまま貼る ▼
-const WEATHER_ICON_OPTIONS = [
-  {
-    "value": "くもり.png",
-    "label": "くもり",
-    "url": "https://i.postimg.cc/k4r52YMW/kumori.png"
-  },
-  {
-    "value": "くもり(雲多め).png",
-    "label": "くもり(雲多め)",
-    "url": "https://i.postimg.cc/DZVzSpfG/kumori-(yun-duome).png"
-  },
-  {
-    "value": "くもり(雲多め)のちくもり.png",
-    "label": "くもり(雲多め)のちくもり",
-    "url": "https://i.postimg.cc/FHBz4s2H/kumori-(yun-duome)nochikumori.png"
-  },
-  {
-    "value": "くもり(雲多め)のち大雨.png",
-    "label": "くもり(雲多め)のち大雨",
-    "url": "https://i.postimg.cc/W13zCJfd/kumori-(yun-duome)nochi-da-yu.png"
-  },
-  {
-    "value": "くもり(雲多め)のち小雨.png",
-    "label": "くもり(雲多め)のち小雨",
-    "url": "https://i.postimg.cc/kg4GzthS/kumori-(yun-duome)nochi-xiao-yu.png"
-  },
-  {
-    "value": "くもり(雲多め)のち晴.png",
-    "label": "くもり(雲多め)のち晴",
-    "url": "https://i.postimg.cc/W13zCJfk/kumori-(yun-duome)nochi-qingre.png"
-  },
-  {
-    "value": "くもり(雲多め)のち晴(夜).png",
-    "label": "くもり(雲多め)のち晴(夜)",
-    "url": "https://i.postimg.cc/pLTr4n1h/kumori-(yun-duome)nochi-qingre-(ye).png"
-  },
-  {
-    "value": "くもり(雲多め)のち暴風雨.png",
-    "label": "くもり(雲多め)のち暴風雨",
-    "url": "https://i.postimg.cc/t4TJwVmJ/kumori-(yun-duome)nochi-bao-feng-yu.png"
-  },
-  {
-    "value": "くもり(雲多め)のち暴風雪.png",
-    "label": "くもり(雲多め)のち暴風雪",
-    "url": "https://i.postimg.cc/YC90Zmy9/kumori-(yun-duome)nochi-bao-feng-xue.png"
-  },
-  {
-    "value": "くもり(雲多め)のち猛暑.png",
-    "label": "くもり(雲多め)のち猛暑",
-    "url": "https://i.postimg.cc/Bn6bk1wn/kumori-(yun-duome)nochi-meng-shu.png"
-  },
-  {
-    "value": "くもり(雲多め)のち雨.png",
-    "label": "くもり(雲多め)のち雨",
-    "url": "https://i.postimg.cc/x1C8hbFH/kumori-(yun-duome)nochi-yu.png"
-  },
-  {
-    "value": "くもり(雲多め)のち雪.png",
-    "label": "くもり(雲多め)のち雪",
-    "url": "https://i.postimg.cc/rwms3tYR/kumori-(yun-duome)nochi-xue.png"
-  },
-  {
-    "value": "くもり(雲多め)のち雷雨.png",
-    "label": "くもり(雲多め)のち雷雨",
-    "url": "https://i.postimg.cc/DwZ0HbYy/kumori-(yun-duome)nochi-lei-yu.png"
-  },
-  {
-    "value": "くもり(雲多め)時々くもり.png",
-    "label": "くもり(雲多め)時々くもり",
-    "url": "https://i.postimg.cc/G2YHzwgX/kumori-(yun-duome)-shi⓶kumori.png"
-  },
-  {
-    "value": "くもり(雲多め)時々大雨.png",
-    "label": "くもり(雲多め)時々大雨",
-    "url": "https://i.postimg.cc/k48Bw3Yv/kumori-(yun-duome)-shi⓶da-yu.png"
-  },
-  {
-    "value": "くもり(雲多め)時々小雨.png",
-    "label": "くもり(雲多め)時々小雨",
-    "url": "https://i.postimg.cc/xCHcgDpg/kumori-(yun-duome)-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "くもり(雲多め)時々晴.png",
-    "label": "くもり(雲多め)時々晴",
-    "url": "https://i.postimg.cc/bJbsLcVH/kumori-(yun-duome)-shi⓶qingre.png"
-  },
-  {
-    "value": "くもり(雲多め)時々晴(夜).png",
-    "label": "くもり(雲多め)時々晴(夜)",
-    "url": "https://i.postimg.cc/mDMtVfpY/kumori-(yun-duome)-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "くもり(雲多め)時々暴風雨.png",
-    "label": "くもり(雲多め)時々暴風雨",
-    "url": "https://i.postimg.cc/PxZPKsV1/kumori-(yun-duome)-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "くもり(雲多め)時々暴風雪.png",
-    "label": "くもり(雲多め)時々暴風雪",
-    "url": "https://i.postimg.cc/50v6pdKw/kumori-(yun-duome)-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "くもり(雲多め)時々猛暑.png",
-    "label": "くもり(雲多め)時々猛暑",
-    "url": "https://i.postimg.cc/XJFpxS1d/kumori-(yun-duome)-shi⓶meng-shu.png"
-  },
-  {
-    "value": "くもり(雲多め)時々雨.png",
-    "label": "くもり(雲多め)時々雨",
-    "url": "https://i.postimg.cc/Hx5V3DvB/kumori-(yun-duome)-shi⓶yu.png"
-  },
-  {
-    "value": "くもり(雲多め)時々雪.png",
-    "label": "くもり(雲多め)時々雪",
-    "url": "https://i.postimg.cc/3Rpd95fZ/kumori-(yun-duome)-shi⓶xue.png"
-  },
-  {
-    "value": "くもり(雲多め)時々雷雨.png",
-    "label": "くもり(雲多め)時々雷雨",
-    "url": "https://i.postimg.cc/85WjwQXW/kumori-(yun-duome)-shi⓶lei-yu.png"
-  },
-  {
-    "value": "くもりのちくもり(雲多め).png",
-    "label": "くもりのちくもり(雲多め)",
-    "url": "https://i.postimg.cc/dVx3Ytz8/kumorinochikumori-(yun-duome).png"
-  },
-  {
-    "value": "くもりのち大雨.png",
-    "label": "くもりのち大雨",
-    "url": "https://i.postimg.cc/fRryNT6S/kumorinochi-da-yu.png"
-  },
-  {
-    "value": "くもりのち小雨.png",
-    "label": "くもりのち小雨",
-    "url": "https://i.postimg.cc/jSF2bdGP/kumorinochi-xiao-yu.png"
-  },
-  {
-    "value": "くもりのち晴.png",
-    "label": "くもりのち晴",
-    "url": "https://i.postimg.cc/g2TjWkfh/kumorinochi-qingre.png"
-  },
-  {
-    "value": "くもりのち晴(夜).png",
-    "label": "くもりのち晴(夜)",
-    "url": "https://i.postimg.cc/bwBrhNKt/kumorinochi-qingre-(ye).png"
-  },
-  {
-    "value": "くもりのち暴風雨.png",
-    "label": "くもりのち暴風雨",
-    "url": "https://i.postimg.cc/wjGMpTS7/kumorinochi-bao-feng-yu.png"
-  },
-  {
-    "value": "くもりのち暴風雪.png",
-    "label": "くもりのち暴風雪",
-    "url": "https://i.postimg.cc/DwM0Tyt0/kumorinochi-bao-feng-xue.png"
-  },
-  {
-    "value": "くもりのち猛暑.png",
-    "label": "くもりのち猛暑",
-    "url": "https://i.postimg.cc/y8bxHYwD/kumorinochi-meng-shu.png"
-  },
-  {
-    "value": "くもりのち雨.png",
-    "label": "くもりのち雨",
-    "url": "https://i.postimg.cc/YCs0HqJQ/kumorinochi-yu.png"
-  },
-  {
-    "value": "くもりのち雪.png",
-    "label": "くもりのち雪",
-    "url": "https://i.postimg.cc/nhPrJc6Q/kumorinochi-xue.png"
-  },
-  {
-    "value": "くもりのち雷雨.png",
-    "label": "くもりのち雷雨",
-    "url": "https://i.postimg.cc/x1482TWd/kumorinochi-lei-yu.png"
-  },
-  {
-    "value": "くもり時々くもり(雲多め).png",
-    "label": "くもり時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/cCS6b9P9/kumori-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "くもり時々大雨.png",
-    "label": "くもり時々大雨",
-    "url": "https://i.postimg.cc/SRhjvTH7/kumori-shi⓶da-yu.png"
-  },
-  {
-    "value": "くもり時々小雨.png",
-    "label": "くもり時々小雨",
-    "url": "https://i.postimg.cc/4ygnSLjW/kumori-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "くもり時々晴.png",
-    "label": "くもり時々晴",
-    "url": "https://i.postimg.cc/NFcLzJZp/kumori-shi⓶qingre.png"
-  },
-  {
-    "value": "くもり時々晴(夜).png",
-    "label": "くもり時々晴(夜)",
-    "url": "https://i.postimg.cc/0jsrBWhZ/kumori-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "くもり時々暴風雨.png",
-    "label": "くもり時々暴風雨",
-    "url": "https://i.postimg.cc/brhdBC40/kumori-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "くもり時々暴風雪.png",
-    "label": "くもり時々暴風雪",
-    "url": "https://i.postimg.cc/W3rhSLYH/kumori-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "くもり時々猛暑.png",
-    "label": "くもり時々猛暑",
-    "url": "https://i.postimg.cc/TwmpQMNH/kumori-shi⓶meng-shu.png"
-  },
-  {
-    "value": "くもり時々雨.png",
-    "label": "くもり時々雨",
-    "url": "https://i.postimg.cc/Y0HjsnTX/kumori-shi⓶yu.png"
-  },
-  {
-    "value": "くもり時々雪.png",
-    "label": "くもり時々雪",
-    "url": "https://i.postimg.cc/SRhjvTHr/kumori-shi⓶xue.png"
-  },
-  {
-    "value": "くもり時々雷雨.png",
-    "label": "くもり時々雷雨",
-    "url": "https://i.postimg.cc/sXSvKdHn/kumori-shi⓶lei-yu.png"
-  },
-  {
-    "value": "大雨.png",
-    "label": "大雨",
-    "url": "https://i.postimg.cc/mDxrPpZH/da-yu.png"
-  },
-  {
-    "value": "大雨のちくもり.png",
-    "label": "大雨のちくもり",
-    "url": "https://i.postimg.cc/CLwzC2GS/da-yunochikumori.png"
-  },
-  {
-    "value": "大雨のちくもり(雲多め).png",
-    "label": "大雨のちくもり(雲多め)",
-    "url": "https://i.postimg.cc/SNmJLP6K/da-yunochikumori-(yun-duome).png"
-  },
-  {
-    "value": "大雨のち小雨.png",
-    "label": "大雨のち小雨",
-    "url": "https://i.postimg.cc/3rXkvhvW/da-yunochi-xiao-yu.png"
-  },
-  {
-    "value": "大雨のち晴.png",
-    "label": "大雨のち晴",
-    "url": "https://i.postimg.cc/gcVxZpZw/da-yunochi-qingre.png"
-  },
-  {
-    "value": "大雨のち晴(夜).png",
-    "label": "大雨のち晴(夜)",
-    "url": "https://i.postimg.cc/1RG8qSqf/da-yunochi-qingre-(ye).png"
-  },
-  {
-    "value": "大雨のち暴風雨.png",
-    "label": "大雨のち暴風雨",
-    "url": "https://i.postimg.cc/fWcV9s9L/da-yunochi-bao-feng-yu.png"
-  },
-  {
-    "value": "大雨のち暴風雪.png",
-    "label": "大雨のち暴風雪",
-    "url": "https://i.postimg.cc/2jQ1ZYZ5/da-yunochi-bao-feng-xue.png"
-  },
-  {
-    "value": "大雨のち猛暑.png",
-    "label": "大雨のち猛暑",
-    "url": "https://i.postimg.cc/J7Nsk8kz/da-yunochi-meng-shu.png"
-  },
-  {
-    "value": "大雨のち雨.png",
-    "label": "大雨のち雨",
-    "url": "https://i.postimg.cc/KcP1MbM1/da-yunochi-yu.png"
-  },
-  {
-    "value": "大雨のち雪.png",
-    "label": "大雨のち雪",
-    "url": "https://i.postimg.cc/dQ2hyFy3/da-yunochi-xue.png"
-  },
-  {
-    "value": "大雨のち雷雨.png",
-    "label": "大雨のち雷雨",
-    "url": "https://i.postimg.cc/kMQ2bCbn/da-yunochi-lei-yu.png"
-  },
-  {
-    "value": "大雨時々くもり.png",
-    "label": "大雨時々くもり",
-    "url": "https://i.postimg.cc/wBMNXrdS/da-yu-shi⓶kumori.png"
-  },
-  {
-    "value": "大雨時々くもり(雲多め).png",
-    "label": "大雨時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/SKR96PpH/da-yu-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "大雨時々小雨.png",
-    "label": "大雨時々小雨",
-    "url": "https://i.postimg.cc/s2xWYLRL/da-yu-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "大雨時々晴.png",
-    "label": "大雨時々晴",
-    "url": "https://i.postimg.cc/YS0F6PwD/da-yu-shi⓶qingre.png"
-  },
-  {
-    "value": "大雨時々晴(夜).png",
-    "label": "大雨時々晴(夜)",
-    "url": "https://i.postimg.cc/Xvq5fP0z/da-yu-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "大雨時々暴風雨.png",
-    "label": "大雨時々暴風雨",
-    "url": "https://i.postimg.cc/3wNGXqH1/da-yu-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "大雨時々暴風雪.png",
-    "label": "大雨時々暴風雪",
-    "url": "https://i.postimg.cc/QMC7Qzr0/da-yu-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "大雨時々猛暑.png",
-    "label": "大雨時々猛暑",
-    "url": "https://i.postimg.cc/Jh0XNFWT/da-yu-shi⓶meng-shu.png"
-  },
-  {
-    "value": "大雨時々雨.png",
-    "label": "大雨時々雨",
-    "url": "https://i.postimg.cc/43yc60Tq/da-yu-shi⓶yu.png"
-  },
-  {
-    "value": "大雨時々雪.png",
-    "label": "大雨時々雪",
-    "url": "https://i.postimg.cc/zfvhCQ1P/da-yu-shi⓶xue.png"
-  },
-  {
-    "value": "大雨時々雷雨.png",
-    "label": "大雨時々雷雨",
-    "url": "https://i.postimg.cc/s2xWYLRc/da-yu-shi⓶lei-yu.png"
-  },
-  {
-    "value": "小雨.png",
-    "label": "小雨",
-    "url": "https://i.postimg.cc/G20p4g3k/xiao-yu.png"
-  },
-  {
-    "value": "小雨のちくもり.png",
-    "label": "小雨のちくもり",
-    "url": "https://i.postimg.cc/MKtX9Ytq/xiao-yunochikumori.png"
-  },
-  {
-    "value": "小雨のちくもり(雲多め).png",
-    "label": "小雨のちくもり(雲多め)",
-    "url": "https://i.postimg.cc/Hs3j6t3D/xiao-yunochikumori-(yun-duome).png"
-  },
-  {
-    "value": "小雨のち大雨.png",
-    "label": "小雨のち大雨",
-    "url": "https://i.postimg.cc/NfbLdxDV/xiao-yunochi-da-yu.png"
-  },
-  {
-    "value": "小雨のち晴.png",
-    "label": "小雨のち晴",
-    "url": "https://i.postimg.cc/VL45KFg3/xiao-yunochi-qingre.png"
-  },
-  {
-    "value": "小雨のち晴(夜).png",
-    "label": "小雨のち晴(夜)",
-    "url": "https://i.postimg.cc/ZKj0wLHX/xiao-yunochi-qingre-(ye).png"
-  },
-  {
-    "value": "小雨のち暴風雨.png",
-    "label": "小雨のち暴風雨",
-    "url": "https://i.postimg.cc/jdvCMhc1/xiao-yunochi-bao-feng-yu.png"
-  },
-  {
-    "value": "小雨のち暴風雪.png",
-    "label": "小雨のち暴風雪",
-    "url": "https://i.postimg.cc/9F1zLBbN/xiao-yunochi-bao-feng-xue.png"
-  },
-  {
-    "value": "小雨のち猛暑.png",
-    "label": "小雨のち猛暑",
-    "url": "https://i.postimg.cc/8PwsZb4X/xiao-yunochi-meng-shu.png"
-  },
-  {
-    "value": "小雨のち雨.png",
-    "label": "小雨のち雨",
-    "url": "https://i.postimg.cc/L6vhxVvd/xiao-yunochi-yu.png"
-  },
-  {
-    "value": "小雨のち雪.png",
-    "label": "小雨のち雪",
-    "url": "https://i.postimg.cc/Dy5mxc6H/xiao-yunochi-xue.png"
-  },
-  {
-    "value": "小雨のち雷雨.png",
-    "label": "小雨のち雷雨",
-    "url": "https://i.postimg.cc/X7xXsgLH/xiao-yunochi-lei-yu.png"
-  },
-  {
-    "value": "小雨時々くもり.png",
-    "label": "小雨時々くもり",
-    "url": "https://i.postimg.cc/TYxW7168/xiao-yu-shi⓶kumori.png"
-  },
-  {
-    "value": "小雨時々くもり(雲多め).png",
-    "label": "小雨時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/fWm9fX6R/xiao-yu-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "小雨時々大雨.png",
-    "label": "小雨時々大雨",
-    "url": "https://i.postimg.cc/VsnCWM3m/xiao-yu-shi⓶da-yu.png"
-  },
-  {
-    "value": "小雨時々晴.png",
-    "label": "小雨時々晴",
-    "url": "https://i.postimg.cc/kMKbv8kJ/xiao-yu-shi⓶qingre.png"
-  },
-  {
-    "value": "小雨時々晴(夜).png",
-    "label": "小雨時々晴(夜)",
-    "url": "https://i.postimg.cc/DfLXPst2/xiao-yu-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "小雨時々暴風雨.png",
-    "label": "小雨時々暴風雨",
-    "url": "https://i.postimg.cc/y6cZy9wH/xiao-yu-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "小雨時々暴風雪.png",
-    "label": "小雨時々暴風雪",
-    "url": "https://i.postimg.cc/SQCMf8wp/xiao-yu-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "小雨時々猛暑.png",
-    "label": "小雨時々猛暑",
-    "url": "https://i.postimg.cc/WpgkwrQc/xiao-yu-shi⓶meng-shu.png"
-  },
-  {
-    "value": "小雨時々雨.png",
-    "label": "小雨時々雨",
-    "url": "https://i.postimg.cc/T2gDJmZY/xiao-yu-shi⓶yu.png"
-  },
-  {
-    "value": "小雨時々雪.png",
-    "label": "小雨時々雪",
-    "url": "https://i.postimg.cc/9XZ7YTvc/xiao-yu-shi⓶xue.png"
-  },
-  {
-    "value": "小雨時々雷雨.png",
-    "label": "小雨時々雷雨",
-    "url": "https://i.postimg.cc/XNdCkFTS/xiao-yu-shi⓶lei-yu.png"
-  },
-  {
-    "value": "晴.png",
-    "label": "晴",
-    "url": "https://i.postimg.cc/qR8vycgN/qingre.png"
-  },
-  {
-    "value": "晴(夜).png",
-    "label": "晴(夜)",
-    "url": "https://i.postimg.cc/ZRkqWsYF/qingre-(ye).png"
-  },
-  {
-    "value": "晴(夜)のちくもり.png",
-    "label": "晴(夜)のちくもり",
-    "url": "https://i.postimg.cc/pXPpQSfk/qingre-(ye)nochikumori.png"
-  },
-  {
-    "value": "晴(夜)のちくもり(雲多め).png",
-    "label": "晴(夜)のちくもり(雲多め)",
-    "url": "https://i.postimg.cc/qMpzcFs1/qingre-(ye)nochikumori-(yun-duome).png"
-  },
-  {
-    "value": "晴(夜)のち大雨.png",
-    "label": "晴(夜)のち大雨",
-    "url": "https://i.postimg.cc/28CVdtQQ/qingre-(ye)nochi-da-yu.png"
-  },
-  {
-    "value": "晴(夜)のち小雨.png",
-    "label": "晴(夜)のち小雨",
-    "url": "https://i.postimg.cc/HsTV0Nw2/qingre-(ye)nochi-xiao-yu.png"
-  },
-  {
-    "value": "晴(夜)のち晴.png",
-    "label": "晴(夜)のち晴",
-    "url": "https://i.postimg.cc/rFqKGH19/qingre-(ye)nochi-qingre.png"
-  },
-  {
-    "value": "晴(夜)のち暴風雨.png",
-    "label": "晴(夜)のち暴風雨",
-    "url": "https://i.postimg.cc/wT975rXh/qingre-(ye)nochi-bao-feng-yu.png"
-  },
-  {
-    "value": "晴(夜)のち暴風雪.png",
-    "label": "晴(夜)のち暴風雪",
-    "url": "https://i.postimg.cc/dtJLRf2d/qingre-(ye)nochi-bao-feng-xue.png"
-  },
-  {
-    "value": "晴(夜)のち猛暑.png",
-    "label": "晴(夜)のち猛暑",
-    "url": "https://i.postimg.cc/15yf0dGF/qingre-(ye)nochi-meng-shu.png"
-  },
-  {
-    "value": "晴(夜)のち雨.png",
-    "label": "晴(夜)のち雨",
-    "url": "https://i.postimg.cc/VLzd9hqg/qingre-(ye)nochi-yu.png"
-  },
-  {
-    "value": "晴(夜)のち雪.png",
-    "label": "晴(夜)のち雪",
-    "url": "https://i.postimg.cc/fTMJ7Pcf/qingre-(ye)nochi-xue.png"
-  },
-  {
-    "value": "晴(夜)のち雷雨.png",
-    "label": "晴(夜)のち雷雨",
-    "url": "https://i.postimg.cc/rFqKGH1t/qingre-(ye)nochi-lei-yu.png"
-  },
-  {
-    "value": "晴(夜)時々くもり.png",
-    "label": "晴(夜)時々くもり",
-    "url": "https://i.postimg.cc/prbntX51/qingre-(ye)-shi⓶kumori.png"
-  },
-  {
-    "value": "晴(夜)時々くもり(雲多め).png",
-    "label": "晴(夜)時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/Rh5nzVJs/qingre-(ye)-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "晴(夜)時々大雨.png",
-    "label": "晴(夜)時々大雨",
-    "url": "https://i.postimg.cc/1XhNZ5VB/qingre-(ye)-shi⓶da-yu.png"
-  },
-  {
-    "value": "晴(夜)時々小雨.png",
-    "label": "晴(夜)時々小雨",
-    "url": "https://i.postimg.cc/PJs8krvS/qingre-(ye)-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "晴(夜)時々晴.png",
-    "label": "晴(夜)時々晴",
-    "url": "https://i.postimg.cc/WzLJPbqX/qingre-(ye)-shi⓶qingre.png"
-  },
-  {
-    "value": "晴(夜)時々暴風雨.png",
-    "label": "晴(夜)時々暴風雨",
-    "url": "https://i.postimg.cc/XqSy07B8/qingre-(ye)-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "晴(夜)時々暴風雪.png",
-    "label": "晴(夜)時々暴風雪",
-    "url": "https://i.postimg.cc/d3PTKtZ9/qingre-(ye)-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "晴(夜)時々猛暑.png",
-    "label": "晴(夜)時々猛暑",
-    "url": "https://i.postimg.cc/0jRJq2K0/qingre-(ye)-shi⓶meng-shu.png"
-  },
-  {
-    "value": "晴(夜)時々雨.png",
-    "label": "晴(夜)時々雨",
-    "url": "https://i.postimg.cc/ZntyhKvf/qingre-(ye)-shi⓶yu.png"
-  },
-  {
-    "value": "晴(夜)時々雪.png",
-    "label": "晴(夜)時々雪",
-    "url": "https://i.postimg.cc/sxdZRDGK/qingre-(ye)-shi⓶xue.png"
-  },
-  {
-    "value": "晴(夜)時々雷雨.png",
-    "label": "晴(夜)時々雷雨",
-    "url": "https://i.postimg.cc/D0kbKy4r/qingre-(ye)-shi⓶lei-yu.png"
-  },
-  {
-    "value": "晴のちくもり.png",
-    "label": "晴のちくもり",
-    "url": "https://i.postimg.cc/Hs3j6tzS/qingrenochikumori.png"
-  },
-  {
-    "value": "晴のちくもり(雲多め).png",
-    "label": "晴のちくもり(雲多め)",
-    "url": "https://i.postimg.cc/MKtX9Y59/qingrenochikumori-(yun-duome).png"
-  },
-  {
-    "value": "晴のち大雨.png",
-    "label": "晴のち大雨",
-    "url": "https://i.postimg.cc/02ZrVCnC/qingrenochi-da-yu.png"
-  },
-  {
-    "value": "晴のち小雨.png",
-    "label": "晴のち小雨",
-    "url": "https://i.postimg.cc/hPMh20sM/qingrenochi-xiao-yu.png"
-  },
-  {
-    "value": "晴のち晴(夜).png",
-    "label": "晴のち晴(夜)",
-    "url": "https://i.postimg.cc/jdvCMhcc/qingrenochi-qingre-(ye).png"
-  },
-  {
-    "value": "晴のち暴風雨.png",
-    "label": "晴のち暴風雨",
-    "url": "https://i.postimg.cc/sDK1TJm4/qingrenochi-bao-feng-yu.png"
-  },
-  {
-    "value": "晴のち暴風雪.png",
-    "label": "晴のち暴風雪",
-    "url": "https://i.postimg.cc/KvQ405f7/qingrenochi-bao-feng-xue.png"
-  },
-  {
-    "value": "晴のち猛暑.png",
-    "label": "晴のち猛暑",
-    "url": "https://i.postimg.cc/yYnWLTj0/qingrenochi-meng-shu.png"
-  },
-  {
-    "value": "晴のち雨.png",
-    "label": "晴のち雨",
-    "url": "https://i.postimg.cc/15M4vKBJ/qingrenochi-yu.png"
-  },
-  {
-    "value": "晴のち雪.png",
-    "label": "晴のち雪",
-    "url": "https://i.postimg.cc/MKtX9Y5D/qingrenochi-xue.png"
-  },
-  {
-    "value": "晴のち雷雨.png",
-    "label": "晴のち雷雨",
-    "url": "https://i.postimg.cc/Ghz9XjKG/qingrenochi-lei-yu.png"
-  },
-  {
-    "value": "晴時々くもり.png",
-    "label": "晴時々くもり",
-    "url": "https://i.postimg.cc/PfYwQZ0g/qingre-shi⓶kumori.png"
-  },
-  {
-    "value": "晴時々くもり(雲多め).png",
-    "label": "晴時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/tRWxNPL0/qingre-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "晴時々大雨.png",
-    "label": "晴時々大雨",
-    "url": "https://i.postimg.cc/HWXy95FR/qingre-shi⓶da-yu.png"
-  },
-  {
-    "value": "晴時々小雨.png",
-    "label": "晴時々小雨",
-    "url": "https://i.postimg.cc/59LCSvDG/qingre-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "晴時々晴(夜).png",
-    "label": "晴時々晴(夜)",
-    "url": "https://i.postimg.cc/66nvfRFP/qingre-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "晴時々暴風雨.png",
-    "label": "晴時々暴風雨",
-    "url": "https://i.postimg.cc/VsnCWM2Z/qingre-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "晴時々暴風雪.png",
-    "label": "晴時々暴風雪",
-    "url": "https://i.postimg.cc/9XZ7YTs8/qingre-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "晴時々猛暑.png",
-    "label": "晴時々猛暑",
-    "url": "https://i.postimg.cc/9XZ7YTsN/qingre-shi⓶meng-shu.png"
-  },
-  {
-    "value": "晴時々雨.png",
-    "label": "晴時々雨",
-    "url": "https://i.postimg.cc/RCKHLf22/qingre-shi⓶yu.png"
-  },
-  {
-    "value": "晴時々雪.png",
-    "label": "晴時々雪",
-    "url": "https://i.postimg.cc/gc8ZHR1T/qingre-shi⓶xue.png"
-  },
-  {
-    "value": "晴時々雷雨.png",
-    "label": "晴時々雷雨",
-    "url": "https://i.postimg.cc/9XZ7YTsx/qingre-shi⓶lei-yu.png"
-  },
-  {
-    "value": "暴風雨.png",
-    "label": "暴風雨",
-    "url": "https://i.postimg.cc/nz8LXSV9/bao-feng-yu.png"
-  },
-  {
-    "value": "暴風雨のちくもり.png",
-    "label": "暴風雨のちくもり",
-    "url": "https://i.postimg.cc/MZ7nQwQ6/bao-feng-yunochikumori.png"
-  },
-  {
-    "value": "暴風雨のちくもり(雲多め).png",
-    "label": "暴風雨のちくもり(雲多め)",
-    "url": "https://i.postimg.cc/446Y9G94/bao-feng-yunochikumori-(yun-duome).png"
-  },
-  {
-    "value": "暴風雨のち大雨.png",
-    "label": "暴風雨のち大雨",
-    "url": "https://i.postimg.cc/RC7WHmnk/bao-feng-yunochi-da-yu.png"
-  },
-  {
-    "value": "暴風雨のち小雨.png",
-    "label": "暴風雨のち小雨",
-    "url": "https://i.postimg.cc/RC7WHmHB/bao-feng-yunochi-xiao-yu.png"
-  },
-  {
-    "value": "暴風雨のち晴.png",
-    "label": "暴風雨のち晴",
-    "url": "https://i.postimg.cc/DfrSXhX3/bao-feng-yunochi-qingre.png"
-  },
-  {
-    "value": "暴風雨のち晴(夜).png",
-    "label": "暴風雨のち晴(夜)",
-    "url": "https://i.postimg.cc/sfYMhzhR/bao-feng-yunochi-qingre-(ye).png"
-  },
-  {
-    "value": "暴風雨のち暴風雪.png",
-    "label": "暴風雨のち暴風雪",
-    "url": "https://i.postimg.cc/2jQ1ZYBg/bao-feng-yunochi-bao-feng-xue.png"
-  },
-  {
-    "value": "暴風雨のち猛暑.png",
-    "label": "暴風雨のち猛暑",
-    "url": "https://i.postimg.cc/VsqJCwCQ/bao-feng-yunochi-meng-shu.png"
-  },
-  {
-    "value": "暴風雨のち雨.png",
-    "label": "暴風雨のち雨",
-    "url": "https://i.postimg.cc/h4LXdndK/bao-feng-yunochi-yu.png"
-  },
-  {
-    "value": "暴風雨のち雪.png",
-    "label": "暴風雨のち雪",
-    "url": "https://i.postimg.cc/DfrSXhXh/bao-feng-yunochi-xue.png"
-  },
-  {
-    "value": "暴風雨のち雷雨.png",
-    "label": "暴風雨のち雷雨",
-    "url": "https://i.postimg.cc/nV4XDxQ6/bao-feng-yunochi-lei-yu.png"
-  },
-  {
-    "value": "暴風雨時々くもり.png",
-    "label": "暴風雨時々くもり",
-    "url": "https://i.postimg.cc/JzPJBLvf/bao-feng-yu-shi⓶kumori.png"
-  },
-  {
-    "value": "暴風雨時々くもり(雲多め).png",
-    "label": "暴風雨時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/W1XrJvxL/bao-feng-yu-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "暴風雨時々大雨.png",
-    "label": "暴風雨時々大雨",
-    "url": "https://i.postimg.cc/NjgmMMCv/bao-feng-yu-shi⓶da-yu.png"
-  },
-  {
-    "value": "暴風雨時々小雨.png",
-    "label": "暴風雨時々小雨",
-    "url": "https://i.postimg.cc/GmcG22gh/bao-feng-yu-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "暴風雨時々晴.png",
-    "label": "暴風雨時々晴",
-    "url": "https://i.postimg.cc/RZMKFFpS/bao-feng-yu-shi⓶qingre.png"
-  },
-  {
-    "value": "暴風雨時々晴(夜).png",
-    "label": "暴風雨時々晴(夜)",
-    "url": "https://i.postimg.cc/P5tYxxVd/bao-feng-yu-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "暴風雨時々暴風雪.png",
-    "label": "暴風雨時々暴風雪",
-    "url": "https://i.postimg.cc/K8ZBzzpy/bao-feng-yu-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "暴風雨時々猛暑.png",
-    "label": "暴風雨時々猛暑",
-    "url": "https://i.postimg.cc/pL2zTTGw/bao-feng-yu-shi⓶meng-shu.png"
-  },
-  {
-    "value": "暴風雨時々雨.png",
-    "label": "暴風雨時々雨",
-    "url": "https://i.postimg.cc/7Zm7Tkjv/bao-feng-yu-shi⓶yu.png"
-  },
-  {
-    "value": "暴風雨時々雪.png",
-    "label": "暴風雨時々雪",
-    "url": "https://i.postimg.cc/cLswHHks/bao-feng-yu-shi⓶xue.png"
-  },
-  {
-    "value": "暴風雨時々雷雨.png",
-    "label": "暴風雨時々雷雨",
-    "url": "https://i.postimg.cc/rw8xmmZX/bao-feng-yu-shi⓶lei-yu.png"
-  },
-  {
-    "value": "暴風雪.png",
-    "label": "暴風雪",
-    "url": "https://i.postimg.cc/JnwhsY7D/bao-feng-xue.png"
-  },
-  {
-    "value": "暴風雪のちくもり.png",
-    "label": "暴風雪のちくもり",
-    "url": "https://i.postimg.cc/1RG8qSN2/bao-feng-xuenochikumori.png"
-  },
-  {
-    "value": "暴風雪のちくもり(雲多め).png",
-    "label": "暴風雪のちくもり(雲多め)",
-    "url": "https://i.postimg.cc/kMQ2bCtH/bao-feng-xuenochikumori-(yun-duome).png"
-  },
-  {
-    "value": "暴風雪のち大雨.png",
-    "label": "暴風雪のち大雨",
-    "url": "https://i.postimg.cc/vTtDF7sr/bao-feng-xuenochi-da-yu.png"
-  },
-  {
-    "value": "暴風雪のち小雨.png",
-    "label": "暴風雪のち小雨",
-    "url": "https://i.postimg.cc/FFyYLvJn/bao-feng-xuenochi-xiao-yu.png"
-  },
-  {
-    "value": "暴風雪のち晴.png",
-    "label": "暴風雪のち晴",
-    "url": "https://i.postimg.cc/FFyYLvJC/bao-feng-xuenochi-qingre.png"
-  },
-  {
-    "value": "暴風雪のち晴(夜).png",
-    "label": "暴風雪のち晴(夜)",
-    "url": "https://i.postimg.cc/3rXkvhDL/bao-feng-xuenochi-qingre-(ye).png"
-  },
-  {
-    "value": "暴風雪のち暴風雨.png",
-    "label": "暴風雪のち暴風雨",
-    "url": "https://i.postimg.cc/MHmX20Sy/bao-feng-xuenochi-bao-feng-yu.png"
-  },
-  {
-    "value": "暴風雪のち猛暑.png",
-    "label": "暴風雪のち猛暑",
-    "url": "https://i.postimg.cc/XqkXSKb9/bao-feng-xuenochi-meng-shu.png"
-  },
-  {
-    "value": "暴風雪のち雨.png",
-    "label": "暴風雪のち雨",
-    "url": "https://i.postimg.cc/G3F4yRs5/bao-feng-xuenochi-yu.png"
-  },
-  {
-    "value": "暴風雪のち雪.png",
-    "label": "暴風雪のち雪",
-    "url": "https://i.postimg.cc/bYxZtP2C/bao-feng-xuenochi-xue.png"
-  },
-  {
-    "value": "暴風雪のち雷雨.png",
-    "label": "暴風雪のち雷雨",
-    "url": "https://i.postimg.cc/2y73RdDW/bao-feng-xuenochi-lei-yu.png"
-  },
-  {
-    "value": "暴風雪時々くもり.png",
-    "label": "暴風雪時々くもり",
-    "url": "https://i.postimg.cc/Hs0bd52x/bao-feng-xue-shi⓶kumori.png"
-  },
-  {
-    "value": "暴風雪時々くもり(雲多め).png",
-    "label": "暴風雪時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/Hs0bd52L/bao-feng-xue-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "暴風雪時々大雨.png",
-    "label": "暴風雪時々大雨",
-    "url": "https://i.postimg.cc/ZKz6GjrC/bao-feng-xue-shi⓶da-yu.png"
-  },
-  {
-    "value": "暴風雪時々小雨.png",
-    "label": "暴風雪時々小雨",
-    "url": "https://i.postimg.cc/sDC5kKpZ/bao-feng-xue-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "暴風雪時々晴.png",
-    "label": "暴風雪時々晴",
-    "url": "https://i.postimg.cc/8PgL2whJ/bao-feng-xue-shi⓶qingre.png"
-  },
-  {
-    "value": "暴風雪時々晴(夜).png",
-    "label": "暴風雪時々晴(夜)",
-    "url": "https://i.postimg.cc/pXMKwkD9/bao-feng-xue-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "暴風雪時々暴風雨.png",
-    "label": "暴風雪時々暴風雨",
-    "url": "https://i.postimg.cc/GhnvWzkt/bao-feng-xue-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "暴風雪時々猛暑.png",
-    "label": "暴風雪時々猛暑",
-    "url": "https://i.postimg.cc/jdYypvzD/bao-feng-xue-shi⓶meng-shu.png"
-  },
-  {
-    "value": "暴風雪時々雨.png",
-    "label": "暴風雪時々雨",
-    "url": "https://i.postimg.cc/kXNWq8cX/bao-feng-xue-shi⓶yu.png"
-  },
-  {
-    "value": "暴風雪時々雪.png",
-    "label": "暴風雪時々雪",
-    "url": "https://i.postimg.cc/0217TZpK/bao-feng-xue-shi⓶xue.png"
-  },
-  {
-    "value": "暴風雪時々雷雨.png",
-    "label": "暴風雪時々雷雨",
-    "url": "https://i.postimg.cc/0217TZpQ/bao-feng-xue-shi⓶lei-yu.png"
-  },
-  {
-    "value": "猛暑.png",
-    "label": "猛暑",
-    "url": "https://i.postimg.cc/HxGLrvW0/meng-shu.png"
-  },
-  {
-    "value": "猛暑のちくもり.png",
-    "label": "猛暑のちくもり",
-    "url": "https://i.postimg.cc/5ySjd5VL/meng-shunochikumori.png"
-  },
-  {
-    "value": "猛暑のちくもり(雲多め).png",
-    "label": "猛暑のちくもり(雲多め)",
-    "url": "https://i.postimg.cc/Hn9jD0g8/meng-shunochikumori-(yun-duome).png"
-  },
-  {
-    "value": "猛暑のち大雨.png",
-    "label": "猛暑のち大雨",
-    "url": "https://i.postimg.cc/RhLq51BZ/meng-shunochi-da-yu.png"
-  },
-  {
-    "value": "猛暑のち小雨.png",
-    "label": "猛暑のち小雨",
-    "url": "https://i.postimg.cc/4yQnkvgY/meng-shunochi-xiao-yu.png"
-  },
-  {
-    "value": "猛暑のち晴.png",
-    "label": "猛暑のち晴",
-    "url": "https://i.postimg.cc/x83qDG2c/meng-shunochi-qingre.png"
-  },
-  {
-    "value": "猛暑のち晴(夜).png",
-    "label": "猛暑のち晴(夜)",
-    "url": "https://i.postimg.cc/0j0rRGsj/meng-shunochi-qingre-(ye).png"
-  },
-  {
-    "value": "猛暑のち暴風雨.png",
-    "label": "猛暑のち暴風雨",
-    "url": "https://i.postimg.cc/BbBt950Q/meng-shunochi-bao-feng-yu.png"
-  },
-  {
-    "value": "猛暑のち暴風雪.png",
-    "label": "猛暑のち暴風雪",
-    "url": "https://i.postimg.cc/L53hKkpX/meng-shunochi-bao-feng-xue.png"
-  },
-  {
-    "value": "猛暑のち雨.png",
-    "label": "猛暑のち雨",
-    "url": "https://i.postimg.cc/1Xr4h0Qg/meng-shunochi-yu.png"
-  },
-  {
-    "value": "猛暑のち雪.png",
-    "label": "猛暑のち雪",
-    "url": "https://i.postimg.cc/XqkXSKbv/meng-shunochi-xue.png"
-  },
-  {
-    "value": "猛暑のち雷雨.png",
-    "label": "猛暑のち雷雨",
-    "url": "https://i.postimg.cc/br9dc0hy/meng-shunochi-lei-yu.png"
-  },
-  {
-    "value": "猛暑時々くもり.png",
-    "label": "猛暑時々くもり",
-    "url": "https://i.postimg.cc/3rvgfz0C/meng-shu-shi⓶kumori.png"
-  },
-  {
-    "value": "猛暑時々くもり(雲多め).png",
-    "label": "猛暑時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/c1nQkPt7/meng-shu-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "猛暑時々大雨.png",
-    "label": "猛暑時々大雨",
-    "url": "https://i.postimg.cc/4yVVKhTy/meng-shu-shi⓶da-yu.png"
-  },
-  {
-    "value": "猛暑時々小雨.png",
-    "label": "猛暑時々小雨",
-    "url": "https://i.postimg.cc/BZKx7RP2/meng-shu-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "猛暑時々晴.png",
-    "label": "猛暑時々晴",
-    "url": "https://i.postimg.cc/dQy8NgZr/meng-shu-shi⓶qingre.png"
-  },
-  {
-    "value": "猛暑時々晴(夜).png",
-    "label": "猛暑時々晴(夜)",
-    "url": "https://i.postimg.cc/mZHQpK19/meng-shu-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "猛暑時々暴風雨.png",
-    "label": "猛暑時々暴風雨",
-    "url": "https://i.postimg.cc/3NmmyDHR/meng-shu-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "猛暑時々暴風雪.png",
-    "label": "猛暑時々暴風雪",
-    "url": "https://i.postimg.cc/KjBBKgyY/meng-shu-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "猛暑時々雨.png",
-    "label": "猛暑時々雨",
-    "url": "https://i.postimg.cc/HWyQvF8w/meng-shu-shi⓶yu.png"
-  },
-  {
-    "value": "猛暑時々雪.png",
-    "label": "猛暑時々雪",
-    "url": "https://i.postimg.cc/gj88w6Pr/meng-shu-shi⓶xue.png"
-  },
-  {
-    "value": "猛暑時々雷雨.png",
-    "label": "猛暑時々雷雨",
-    "url": "https://i.postimg.cc/nrBBsQtc/meng-shu-shi⓶lei-yu.png"
-  },
-  {
-    "value": "雨.png",
-    "label": "雨",
-    "url": "https://i.postimg.cc/B6Wvj7ZD/yu.png"
-  },
-  {
-    "value": "雨のちくもり.png",
-    "label": "雨のちくもり",
-    "url": "https://i.postimg.cc/x1C8hbFd/yunochikumori.png"
-  },
-  {
-    "value": "雨のちくもり(雲多め).png",
-    "label": "雨のちくもり(雲多め)",
-    "url": "https://i.postimg.cc/8z5c9rnk/yunochikumori-(yun-duome).png"
-  },
-  {
-    "value": "雨のち大雨.png",
-    "label": "雨のち大雨",
-    "url": "https://i.postimg.cc/bwJrW2FX/yunochi-da-yu.png"
-  },
-  {
-    "value": "雨のち小雨.png",
-    "label": "雨のち小雨",
-    "url": "https://i.postimg.cc/g2JjQ6BY/yunochi-xiao-yu.png"
-  },
-  {
-    "value": "雨のち晴.png",
-    "label": "雨のち晴",
-    "url": "https://i.postimg.cc/t4TJwVm9/yunochi-qingre.png"
-  },
-  {
-    "value": "雨のち晴(夜).png",
-    "label": "雨のち晴(夜)",
-    "url": "https://i.postimg.cc/DwZ0HbYn/yunochi-qingre-(ye).png"
-  },
-  {
-    "value": "雨のち暴風雨.png",
-    "label": "雨のち暴風雨",
-    "url": "https://i.postimg.cc/YC90ZmD5/yunochi-bao-feng-yu.png"
-  },
-  {
-    "value": "雨のち暴風雪.png",
-    "label": "雨のち暴風雪",
-    "url": "https://i.postimg.cc/Z5Rn2ysQ/yunochi-bao-feng-xue.png"
-  },
-  {
-    "value": "雨のち猛暑.png",
-    "label": "雨のち猛暑",
-    "url": "https://i.postimg.cc/x1C8hbpB/yunochi-meng-shu.png"
-  },
-  {
-    "value": "雨のち雪.png",
-    "label": "雨のち雪",
-    "url": "https://i.postimg.cc/8z5c9rnS/yunochi-xue.png"
-  },
-  {
-    "value": "雨のち雷雨.png",
-    "label": "雨のち雷雨",
-    "url": "https://i.postimg.cc/J4KtpQKm/yunochi-lei-yu.png"
-  },
-  {
-    "value": "雨時々くもり.png",
-    "label": "雨時々くもり",
-    "url": "https://i.postimg.cc/X7WyHqbv/yu-shi⓶kumori.png"
-  },
-  {
-    "value": "雨時々くもり(雲多め).png",
-    "label": "雨時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/Hsm7Zngk/yu-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "雨時々大雨.png",
-    "label": "雨時々大雨",
-    "url": "https://i.postimg.cc/BQ31Yb0s/yu-shi⓶da-yu.png"
-  },
-  {
-    "value": "雨時々小雨.png",
-    "label": "雨時々小雨",
-    "url": "https://i.postimg.cc/m24FXksL/yu-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "雨時々晴.png",
-    "label": "雨時々晴",
-    "url": "https://i.postimg.cc/L6SZC5p4/yu-shi⓶qingre.png"
-  },
-  {
-    "value": "雨時々晴(夜).png",
-    "label": "雨時々晴(夜)",
-    "url": "https://i.postimg.cc/yYKSQxHY/yu-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "雨時々暴風雨.png",
-    "label": "雨時々暴風雨",
-    "url": "https://i.postimg.cc/3JhDSNTY/yu-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "雨時々暴風雪.png",
-    "label": "雨時々暴風雪",
-    "url": "https://i.postimg.cc/tCbVSJjj/yu-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "雨時々猛暑.png",
-    "label": "雨時々猛暑",
-    "url": "https://i.postimg.cc/gkp6SjWb/yu-shi⓶meng-shu.png"
-  },
-  {
-    "value": "雨時々雪.png",
-    "label": "雨時々雪",
-    "url": "https://i.postimg.cc/CL0fP5gF/yu-shi⓶xue.png"
-  },
-  {
-    "value": "雨時々雷雨.png",
-    "label": "雨時々雷雨",
-    "url": "https://i.postimg.cc/Kvbgqj2S/yu-shi⓶lei-yu.png"
-  },
-  {
-    "value": "雪.png",
-    "label": "雪",
-    "url": "https://i.postimg.cc/Ss0Kn1Q6/xue.png"
-  },
-  {
-    "value": "雪のちくもり.png",
-    "label": "雪のちくもり",
-    "url": "https://i.postimg.cc/J4RG3FNk/xuenochikumori.png"
-  },
-  {
-    "value": "雪のちくもり(雲多め).png",
-    "label": "雪のちくもり(雲多め)",
-    "url": "https://i.postimg.cc/ncnCKW49/xuenochikumori-(yun-duome).png"
-  },
-  {
-    "value": "雪のち大雨.png",
-    "label": "雪のち大雨",
-    "url": "https://i.postimg.cc/qMpzcFsg/xuenochi-da-yu.png"
-  },
-  {
-    "value": "雪のち小雨.png",
-    "label": "雪のち小雨",
-    "url": "https://i.postimg.cc/YqthNP64/xuenochi-xiao-yu.png"
-  },
-  {
-    "value": "雪のち晴.png",
-    "label": "雪のち晴",
-    "url": "https://i.postimg.cc/029bG4Yz/xuenochi-qingre.png"
-  },
-  {
-    "value": "雪のち晴(夜).png",
-    "label": "雪のち晴(夜)",
-    "url": "https://i.postimg.cc/QxjHgzQH/xuenochi-qingre-(ye).png"
-  },
-  {
-    "value": "雪のち暴風雨.png",
-    "label": "雪のち暴風雨",
-    "url": "https://i.postimg.cc/m2Tt3nYk/xuenochi-bao-feng-yu.png"
-  },
-  {
-    "value": "雪のち暴風雪.png",
-    "label": "雪のち暴風雪",
-    "url": "https://i.postimg.cc/pXPpQSfT/xuenochi-bao-feng-xue.png"
-  },
-  {
-    "value": "雪のち猛暑.png",
-    "label": "雪のち猛暑",
-    "url": "https://i.postimg.cc/tC9Ydc34/xuenochi-meng-shu.png"
-  },
-  {
-    "value": "雪のち雨.png",
-    "label": "雪のち雨",
-    "url": "https://i.postimg.cc/MKzv0L7M/xuenochi-yu.png"
-  },
-  {
-    "value": "雪のち雷雨.png",
-    "label": "雪のち雷雨",
-    "url": "https://i.postimg.cc/rFqKGH1q/xuenochi-lei-yu.png"
-  },
-  {
-    "value": "雪時々くもり.png",
-    "label": "雪時々くもり",
-    "url": "https://i.postimg.cc/1XhNZ5Vc/xue-shi⓶kumori.png"
-  },
-  {
-    "value": "雪時々くもり(雲多め).png",
-    "label": "雪時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/mkfFG213/xue-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "雪時々大雨.png",
-    "label": "雪時々大雨",
-    "url": "https://i.postimg.cc/cH88j8Ch/xue-shi⓶da-yu.png"
-  },
-  {
-    "value": "雪時々小雨.png",
-    "label": "雪時々小雨",
-    "url": "https://i.postimg.cc/0jRJq2KS/xue-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "雪時々晴.png",
-    "label": "雪時々晴",
-    "url": "https://i.postimg.cc/SRFzpNYM/xue-shi⓶qingre.png"
-  },
-  {
-    "value": "雪時々晴(夜).png",
-    "label": "雪時々晴(夜)",
-    "url": "https://i.postimg.cc/d1TTXT3n/xue-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "雪時々暴風雨.png",
-    "label": "雪時々暴風雨",
-    "url": "https://i.postimg.cc/JnBBgB0q/xue-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "雪時々暴風雪.png",
-    "label": "雪時々暴風雪",
-    "url": "https://i.postimg.cc/0QJJ3JjC/xue-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "雪時々猛暑.png",
-    "label": "雪時々猛暑",
-    "url": "https://i.postimg.cc/JnBBgB05/xue-shi⓶meng-shu.png"
-  },
-  {
-    "value": "雪時々雨.png",
-    "label": "雪時々雨",
-    "url": "https://i.postimg.cc/kG3tdXRK/xue-shi⓶yu.png"
-  },
-  {
-    "value": "雪時々雷雨.png",
-    "label": "雪時々雷雨",
-    "url": "https://i.postimg.cc/3RDD6DNC/xue-shi⓶lei-yu.png"
-  },
-  {
-    "value": "雷雨.png",
-    "label": "雷雨",
-    "url": "https://i.postimg.cc/C1yKRrMf/lei-yu.png"
-  },
-  {
-    "value": "雷雨のちくもり.png",
-    "label": "雷雨のちくもり",
-    "url": "https://i.postimg.cc/qqxgVcTk/lei-yunochikumori.png"
-  },
-  {
-    "value": "雷雨のちくもり(雲多め).png",
-    "label": "雷雨のちくもり(雲多め)",
-    "url": "https://i.postimg.cc/VvW5Q98m/lei-yunochikumori-(yun-duome).png"
-  },
-  {
-    "value": "雷雨のち大雨.png",
-    "label": "雷雨のち大雨",
-    "url": "https://i.postimg.cc/Bb0tVYdZ/lei-yunochi-da-yu.png"
-  },
-  {
-    "value": "雷雨のち小雨.png",
-    "label": "雷雨のち小雨",
-    "url": "https://i.postimg.cc/7hnb81kk/lei-yunochi-xiao-yu.png"
-  },
-  {
-    "value": "雷雨のち晴.png",
-    "label": "雷雨のち晴",
-    "url": "https://i.postimg.cc/Y0zjKNHK/lei-yunochi-qingre.png"
-  },
-  {
-    "value": "雷雨のち晴(夜).png",
-    "label": "雷雨のち晴(夜)",
-    "url": "https://i.postimg.cc/rsNzXGk6/lei-yunochi-qingre-(ye).png"
-  },
-  {
-    "value": "雷雨のち暴風雨.png",
-    "label": "雷雨のち暴風雨",
-    "url": "https://i.postimg.cc/7hkbWspH/lei-yunochi-bao-feng-yu.png"
-  },
-  {
-    "value": "雷雨のち暴風雪.png",
-    "label": "雷雨のち暴風雪",
-    "url": "https://i.postimg.cc/Y0zjKNw5/lei-yunochi-bao-feng-xue.png"
-  },
-  {
-    "value": "雷雨のち猛暑.png",
-    "label": "雷雨のち猛暑",
-    "url": "https://i.postimg.cc/hvBh5yHP/lei-yunochi-meng-shu.png"
-  },
-  {
-    "value": "雷雨のち雨.png",
-    "label": "雷雨のち雨",
-    "url": "https://i.postimg.cc/br9dc0h8/lei-yunochi-yu.png"
-  },
-  {
-    "value": "雷雨のち雪.png",
-    "label": "雷雨のち雪",
-    "url": "https://i.postimg.cc/rsNzXGkT/lei-yunochi-xue.png"
-  },
-  {
-    "value": "雷雨時々くもり.png",
-    "label": "雷雨時々くもり",
-    "url": "https://i.postimg.cc/tTLFCNwM/lei-yu-shi⓶kumori.png"
-  },
-  {
-    "value": "雷雨時々くもり(雲多め).png",
-    "label": "雷雨時々くもり(雲多め)",
-    "url": "https://i.postimg.cc/nz6qcGgR/lei-yu-shi⓶kumori-(yun-duome).png"
-  },
-  {
-    "value": "雷雨時々大雨.png",
-    "label": "雷雨時々大雨",
-    "url": "https://i.postimg.cc/B6d2QBkc/lei-yu-shi⓶da-yu.png"
-  },
-  {
-    "value": "雷雨時々小雨.png",
-    "label": "雷雨時々小雨",
-    "url": "https://i.postimg.cc/k4kWXvzT/lei-yu-shi⓶xiao-yu.png"
-  },
-  {
-    "value": "雷雨時々晴.png",
-    "label": "雷雨時々晴",
-    "url": "https://i.postimg.cc/rmv5FN3g/lei-yu-shi⓶qingre.png"
-  },
-  {
-    "value": "雷雨時々晴(夜).png",
-    "label": "雷雨時々晴(夜)",
-    "url": "https://i.postimg.cc/9MvyFYKb/lei-yu-shi⓶qingre-(ye).png"
-  },
-  {
-    "value": "雷雨時々暴風雨.png",
-    "label": "雷雨時々暴風雨",
-    "url": "https://i.postimg.cc/0QL720F0/lei-yu-shi⓶bao-feng-yu.png"
-  },
-  {
-    "value": "雷雨時々暴風雪.png",
-    "label": "雷雨時々暴風雪",
-    "url": "https://i.postimg.cc/TwZnYJFc/lei-yu-shi⓶bao-feng-xue.png"
-  },
-  {
-    "value": "雷雨時々猛暑.png",
-    "label": "雷雨時々猛暑",
-    "url": "https://i.postimg.cc/zB9TXF6w/lei-yu-shi⓶meng-shu.png"
-  },
-  {
-    "value": "雷雨時々雨.png",
-    "label": "雷雨時々雨",
-    "url": "https://i.postimg.cc/d1zGtjp4/lei-yu-shi⓶yu.png"
-  },
-  {
-    "value": "雷雨時々雪.png",
-    "label": "雷雨時々雪",
-    "url": "https://i.postimg.cc/DZt1yPHg/lei-yu-shi⓶xue.png"
-  }
-];  // ▲ ここまで ▲
+    // ▼ ここに全276件の WEATHER_ICON_OPTIONS をそのまま内蔵 ▼
+    const WEATHER_ICON_OPTIONS = [
+      { "value": "くもり.png", "label": "くもり", "url": "https://i.postimg.cc/k4r52YMW/kumori.png" },
+      { "value": "くもり(雲多め).png", "label": "くもり(雲多め)", "url": "https://i.postimg.cc/DZVzSpfG/kumori-(yun-duome).png" },
+      { "value": "くもり(雲多め)のちくもり.png", "label": "くもり(雲多め)のちくもり", "url": "https://i.postimg.cc/FHBz4s2H/kumori-(yun-duome)nochikumori.png" },
+      { "value": "くもり(雲多め)のち大雨.png", "label": "くもり(雲多め)のち大雨", "url": "https://i.postimg.cc/W13zCJfd/kumori-(yun-duome)nochi-da-yu.png" },
+      { "value": "くもり(雲多め)のち小雨.png", "label": "くもり(雲多め)のち小雨", "url": "https://i.postimg.cc/kg4GzthS/kumori-(yun-duome)nochi-xiao-yu.png" },
+      { "value": "くもり(雲多め)のち晴.png", "label": "くもり(雲多め)のち晴", "url": "https://i.postimg.cc/W13zCJfk/kumori-(yun-duome)nochi-qingre.png" },
+      { "value": "くもり(雲多め)のち晴(夜).png", "label": "くもり(雲多め)のち晴(夜)", "url": "https://i.postimg.cc/pLTr4n1h/kumori-(yun-duome)nochi-qingre-(ye).png" },
+      { "value": "くもり(雲多め)のち暴風雨.png", "label": "くもり(雲多め)のち暴風雨", "url": "https://i.postimg.cc/t4TJwVmJ/kumori-(yun-duome)nochi-bao-feng-yu.png" },
+      { "value": "くもり(雲多め)のち暴風雪.png", "label": "くもり(雲多め)のち暴風雪", "url": "https://i.postimg.cc/YC90Zmy9/kumori-(yun-duome)nochi-bao-feng-xue.png" },
+      { "value": "くもり(雲多め)のち猛暑.png", "label": "くもり(雲多め)のち猛暑", "url": "https://i.postimg.cc/Bn6bk1wn/kumori-(yun-duome)nochi-meng-shu.png" },
+      { "value": "くもり(雲多め)のち雨.png", "label": "くもり(雲多め)のち雨", "url": "https://i.postimg.cc/x1C8hbFH/kumori-(yun-duome)nochi-yu.png" },
+      { "value": "くもり(雲多め)のち雪.png", "label": "くもり(雲多め)のち雪", "url": "https://i.postimg.cc/rwms3tYR/kumori-(yun-duome)nochi-xue.png" },
+      { "value": "くもり(雲多め)のち雷雨.png", "label": "くもり(雲多め)のち雷雨", "url": "https://i.postimg.cc/DwZ0HbYy/kumori-(yun-duome)nochi-lei-yu.png" },
+      { "value": "くもり(雲多め)時々くもり.png", "label": "くもり(雲多め)時々くもり", "url": "https://i.postimg.cc/G2YHzwgX/kumori-(yun-duome)-shi⓶kumori.png" },
+      { "value": "くもり(雲多め)時々大雨.png", "label": "くもり(雲多め)時々大雨", "url": "https://i.postimg.cc/k48Bw3Yv/kumori-(yun-duome)-shi⓶da-yu.png" },
+      { "value": "くもり(雲多め)時々小雨.png", "label": "くもり(雲多め)時々小雨", "url": "https://i.postimg.cc/xCHcgDpg/kumori-(yun-duome)-shi⓶xiao-yu.png" },
+      { "value": "くもり(雲多め)時々晴.png", "label": "くもり(雲多め)時々晴", "url": "https://i.postimg.cc/bJbsLcVH/kumori-(yun-duome)-shi⓶qingre.png" },
+      { "value": "くもり(雲多め)時々晴(夜).png", "label": "くもり(雲多め)時々晴(夜)", "url": "https://i.postimg.cc/mDMtVfpY/kumori-(yun-duome)-shi⓶qingre-(ye).png" },
+      { "value": "くもり(雲多め)時々暴風雨.png", "label": "くもり(雲多め)時々暴風雨", "url": "https://i.postimg.cc/PxZPKsV1/kumori-(yun-duome)-shi⓶bao-feng-yu.png" },
+      { "value": "くもり(雲多め)時々暴風雪.png", "label": "くもり(雲多め)時々暴風雪", "url": "https://i.postimg.cc/50v6pdKw/kumori-(yun-duome)-shi⓶bao-feng-xue.png" },
+      { "value": "くもり(雲多め)時々猛暑.png", "label": "くもり(雲多め)時々猛暑", "url": "https://i.postimg.cc/XJFpxS1d/kumori-(yun-duome)-shi⓶meng-shu.png" },
+      { "value": "くもり(雲多め)時々雨.png", "label": "くもり(雲多め)時々雨", "url": "https://i.postimg.cc/Hx5V3DvB/kumori-(yun-duome)-shi⓶yu.png" },
+      { "value": "くもり(雲多め)時々雪.png", "label": "くもり(雲多め)時々雪", "url": "https://i.postimg.cc/3Rpd95fZ/kumori-(yun-duome)-shi⓶xue.png" },
+      { "value": "くもり(雲多め)時々雷雨.png", "label": "くもり(雲多め)時々雷雨", "url": "https://i.postimg.cc/85WjwQXW/kumori-(yun-duome)-shi⓶lei-yu.png" },
+      { "value": "くもりのちくもり(雲多め).png", "label": "くもりのちくもり(雲多め)", "url": "https://i.postimg.cc/dVx3Ytz8/kumorinochikumori-(yun-duome).png" },
+      { "value": "くもりのち大雨.png", "label": "くもりのち大雨", "url": "https://i.postimg.cc/fRryNT6S/kumorinochi-da-yu.png" },
+      { "value": "くもりのち小雨.png", "label": "くもりのち小雨", "url": "https://i.postimg.cc/jSF2bdGP/kumorinochi-xiao-yu.png" },
+      { "value": "くもりのち晴.png", "label": "くもりのち晴", "url": "https://i.postimg.cc/g2TjWkfh/kumorinochi-qingre.png" },
+      { "value": "くもりのち晴(夜).png", "label": "くもりのち晴(夜)", "url": "https://i.postimg.cc/bwBrhNKt/kumorinochi-qingre-(ye).png" },
+      { "value": "くもりのち暴風雨.png", "label": "くもりのち暴風雨", "url": "https://i.postimg.cc/wjGMpTS7/kumorinochi-bao-feng-yu.png" },
+      { "value": "くもりのち暴風雪.png", "label": "くもりのち暴風雪", "url": "https://i.postimg.cc/DwM0Tyt0/kumorinochi-bao-feng-xue.png" },
+      { "value": "くもりのち猛暑.png", "label": "くもりのち猛暑", "url": "https://i.postimg.cc/y8bxHYwD/kumorinochi-meng-shu.png" },
+      { "value": "くもりのち雨.png", "label": "くもりのち雨", "url": "https://i.postimg.cc/YCs0HqJQ/kumorinochi-yu.png" },
+      { "value": "くもりのち雪.png", "label": "くもりのち雪", "url": "https://i.postimg.cc/nhPrJc6Q/kumorinochi-xue.png" },
+      { "value": "くもりのち雷雨.png", "label": "くもりのち雷雨", "url": "https://i.postimg.cc/x1482TWd/kumorinochi-lei-yu.png" },
+      { "value": "くもり時々くもり(雲多め).png", "label": "くもり時々くもり(雲多め)", "url": "https://i.postimg.cc/cCS6b9P9/kumori-shi⓶kumori-(yun-duome).png" },
+      { "value": "くもり時々大雨.png", "label": "くもり時々大雨", "url": "https://i.postimg.cc/SRhjvTH7/kumori-shi⓶da-yu.png" },
+      { "value": "くもり時々小雨.png", "label": "くもり時々小雨", "url": "https://i.postimg.cc/4ygnSLjW/kumori-shi⓶xiao-yu.png" },
+      { "value": "くもり時々晴.png", "label": "くもり時々晴", "url": "https://i.postimg.cc/NFcLzJZp/kumori-shi⓶qingre.png" },
+      { "value": "くもり時々晴(夜).png", "label": "くもり時々晴(夜)", "url": "https://i.postimg.cc/0jsrBWhZ/kumori-shi⓶qingre-(ye).png" },
+      { "value": "くもり時々暴風雨.png", "label": "くもり時々暴風雨", "url": "https://i.postimg.cc/brhdBC40/kumori-shi⓶bao-feng-yu.png" },
+      { "value": "くもり時々暴風雪.png", "label": "くもり時々暴風雪", "url": "https://i.postimg.cc/W3rhSLYH/kumori-shi⓶bao-feng-xue.png" },
+      { "value": "くもり時々猛暑.png", "label": "くもり時々猛暑", "url": "https://i.postimg.cc/TwmpQMNH/kumori-shi⓶meng-shu.png" },
+      { "value": "くもり時々雨.png", "label": "くもり時々雨", "url": "https://i.postimg.cc/Y0HjsnTX/kumori-shi⓶yu.png" },
+      { "value": "くもり時々雪.png", "label": "くもり時々雪", "url": "https://i.postimg.cc/SRhjvTHr/kumori-shi⓶xue.png" },
+      { "value": "くもり時々雷雨.png", "label": "くもり時々雷雨", "url": "https://i.postimg.cc/sXSvKdHn/kumori-shi⓶lei-yu.png" },
+      { "value": "大雨.png", "label": "大雨", "url": "https://i.postimg.cc/mDxrPpZH/da-yu.png" },
+      { "value": "大雨のちくもり.png", "label": "大雨のちくもり", "url": "https://i.postimg.cc/CLwzC2GS/da-yunochikumori.png" },
+      { "value": "大雨のちくもり(雲多め).png", "label": "大雨のちくもり(雲多め)", "url": "https://i.postimg.cc/SNmJLP6K/da-yunochikumori-(yun-duome).png" },
+      { "value": "大雨のち小雨.png", "label": "大雨のち小雨", "url": "https://i.postimg.cc/3rXkvhvW/da-yunochi-xiao-yu.png" },
+      { "value": "大雨のち晴.png", "label": "大雨のち晴", "url": "https://i.postimg.cc/gcVxZpZw/da-yunochi-qingre.png" },
+      { "value": "大雨のち晴(夜).png", "label": "大雨のち晴(夜)", "url": "https://i.postimg.cc/1RG8qSqf/da-yunochi-qingre-(ye).png" },
+      { "value": "大雨のち暴風雨.png", "label": "大雨のち暴風雨", "url": "https://i.postimg.cc/fWcV9s9L/da-yunochi-bao-feng-yu.png" },
+      { "value": "大雨のち暴風雪.png", "label": "大雨のち暴風雪", "url": "https://i.postimg.cc/2jQ1ZYZ5/da-yunochi-bao-feng-xue.png" },
+      { "value": "大雨のち猛暑.png", "label": "大雨のち猛暑", "url": "https://i.postimg.cc/J7Nsk8kz/da-yunochi-meng-shu.png" },
+      { "value": "大雨のち雨.png", "label": "大雨のち雨", "url": "https://i.postimg.cc/KcP1MbM1/da-yunochi-yu.png" },
+      { "value": "大雨のち雪.png", "label": "大雨のち雪", "url": "https://i.postimg.cc/dQ2hyFy3/da-yunochi-xue.png" },
+      { "value": "大雨のち雷雨.png", "label": "大雨のち雷雨", "url": "https://i.postimg.cc/kMQ2bCbn/da-yunochi-lei-yu.png" },
+      { "value": "大雨時々くもり.png", "label": "大雨時々くもり", "url": "https://i.postimg.cc/wBMNXrdS/da-yu-shi⓶kumori.png" },
+      { "value": "大雨時々くもり(雲多め).png", "label": "大雨時々くもり(雲多め)", "url": "https://i.postimg.cc/SKR96PpH/da-yu-shi⓶kumori-(yun-duome).png" },
+      { "value": "大雨時々小雨.png", "label": "大雨時々小雨", "url": "https://i.postimg.cc/s2xWYLRL/da-yu-shi⓶xiao-yu.png" },
+      { "value": "大雨時々晴.png", "label": "大雨時々晴", "url": "https://i.postimg.cc/YS0F6PwD/da-yu-shi⓶qingre.png" },
+      { "value": "大雨時々晴(夜).png", "label": "大雨時々晴(夜)", "url": "https://i.postimg.cc/Xvq5fP0z/da-yu-shi⓶qingre-(ye).png" },
+      { "value": "大雨時々暴風雨.png", "label": "大雨時々暴風雨", "url": "https://i.postimg.cc/3wNGXqH1/da-yu-shi⓶bao-feng-yu.png" },
+      { "value": "大雨時々暴風雪.png", "label": "大雨時々暴風雪", "url": "https://i.postimg.cc/QMC7Qzr0/da-yu-shi⓶bao-feng-xue.png" },
+      { "value": "大雨時々猛暑.png", "label": "大雨時々猛暑", "url": "https://i.postimg.cc/Jh0XNFWT/da-yu-shi⓶meng-shu.png" },
+      { "value": "大雨時々雨.png", "label": "大雨時々雨", "url": "https://i.postimg.cc/43yc60Tq/da-yu-shi⓶yu.png" },
+      { "value": "大雨時々雪.png", "label": "大雨時々雪", "url": "https://i.postimg.cc/zfvhCQ1P/da-yu-shi⓶xue.png" },
+      { "value": "大雨時々雷雨.png", "label": "大雨時々雷雨", "url": "https://i.postimg.cc/s2xWYLRc/da-yu-shi⓶lei-yu.png" },
+      { "value": "小雨.png", "label": "小雨", "url": "https://i.postimg.cc/G20p4g3k/xiao-yu.png" },
+      { "value": "小雨のちくもり.png", "label": "小雨のちくもり", "url": "https://i.postimg.cc/MKtX9Ytq/xiao-yunochikumori.png" },
+      { "value": "小雨のちくもり(雲多め).png", "label": "小雨のちくもり(雲多め)", "url": "https://i.postimg.cc/Hs3j6t3D/xiao-yunochikumori-(yun-duome).png" },
+      { "value": "小雨のち大雨.png", "label": "小雨のち大雨", "url": "https://i.postimg.cc/NfbLdxDV/xiao-yunochi-da-yu.png" },
+      { "value": "小雨のち晴.png", "label": "小雨のち晴", "url": "https://i.postimg.cc/VL45KFg3/xiao-yunochi-qingre.png" },
+      { "value": "小雨のち晴(夜).png", "label": "小雨のち晴(夜)", "url": "https://i.postimg.cc/ZKj0wLHX/xiao-yunochi-qingre-(ye).png" },
+      { "value": "小雨のち暴風雨.png", "label": "小雨のち暴風雨", "url": "https://i.postimg.cc/jdvCMhc1/xiao-yunochi-bao-feng-yu.png" },
+      { "value": "小雨のち暴風雪.png", "label": "小雨のち暴風雪", "url": "https://i.postimg.cc/9F1zLBbN/xiao-yunochi-bao-feng-xue.png" },
+      { "value": "小雨のち猛暑.png", "label": "小雨のち猛暑", "url": "https://i.postimg.cc/8PwsZb4X/xiao-yunochi-meng-shu.png" },
+      { "value": "小雨のち雨.png", "label": "小雨のち雨", "url": "https://i.postimg.cc/L6vhxVvd/xiao-yunochi-yu.png" },
+      { "value": "小雨のち雪.png", "label": "小雨のち雪", "url": "https://i.postimg.cc/Dy5mxc6H/xiao-yunochi-xue.png" },
+      { "value": "小雨のち雷雨.png", "label": "小雨のち雷雨", "url": "https://i.postimg.cc/X7xXsgLH/xiao-yunochi-lei-yu.png" },
+      { "value": "小雨時々くもり.png", "label": "小雨時々くもり", "url": "https://i.postimg.cc/TYxW7168/xiao-yu-shi⓶kumori.png" },
+      { "value": "小雨時々くもり(雲多め).png", "label": "小雨時々くもり(雲多め)", "url": "https://i.postimg.cc/fWm9fX6R/xiao-yu-shi⓶kumori-(yun-duome).png" },
+      { "value": "小雨時々大雨.png", "label": "小雨時々大雨", "url": "https://i.postimg.cc/VsnCWM3m/xiao-yu-shi⓶da-yu.png" },
+      { "value": "小雨時々晴.png", "label": "小雨時々晴", "url": "https://i.postimg.cc/kMKbv8kJ/xiao-yu-shi⓶qingre.png" },
+      { "value": "小雨時々晴(夜).png", "label": "小雨時々晴(夜)", "url": "https://i.postimg.cc/DfLXPst2/xiao-yu-shi⓶qingre-(ye).png" },
+      { "value": "小雨時々暴風雨.png", "label": "小雨時々暴風雨", "url": "https://i.postimg.cc/y6cZy9wH/xiao-yu-shi⓶bao-feng-yu.png" },
+      { "value": "小雨時々暴風雪.png", "label": "小雨時々暴風雪", "url": "https://i.postimg.cc/SQCMf8wp/xiao-yu-shi⓶bao-feng-xue.png" },
+      { "value": "小雨時々猛暑.png", "label": "小雨時々猛暑", "url": "https://i.postimg.cc/WpgkwrQc/xiao-yu-shi⓶meng-shu.png" },
+      { "value": "小雨時々雨.png", "label": "小雨時々雨", "url": "https://i.postimg.cc/T2gDJmZY/xiao-yu-shi⓶yu.png" },
+      { "value": "小雨時々雪.png", "label": "小雨時々雪", "url": "https://i.postimg.cc/9XZ7YTvc/xiao-yu-shi⓶xue.png" },
+      { "value": "小雨時々雷雨.png", "label": "小雨時々雷雨", "url": "https://i.postimg.cc/XNdCkFTS/xiao-yu-shi⓶lei-yu.png" },
+      { "value": "晴.png", "label": "晴", "url": "https://i.postimg.cc/qR8vycgN/qingre.png" },
+      { "value": "晴(夜).png", "label": "晴(夜)", "url": "https://i.postimg.cc/ZRkqWsYF/qingre-(ye).png" },
+      { "value": "晴(夜)のちくもり.png", "label": "晴(夜)のちくもり", "url": "https://i.postimg.cc/pXPpQSfk/qingre-(ye)nochikumori.png" },
+      { "value": "晴(夜)のちくもり(雲多め).png", "label": "晴(夜)のちくもり(雲多め)", "url": "https://i.postimg.cc/qMpzcFs1/qingre-(ye)nochikumori-(yun-duome).png" },
+      { "value": "晴(夜)のち大雨.png", "label": "晴(夜)のち大雨", "url": "https://i.postimg.cc/28CVdtQQ/qingre-(ye)nochi-da-yu.png" },
+      { "value": "晴(夜)のち小雨.png", "label": "晴(夜)のち小雨", "url": "https://i.postimg.cc/HsTV0Nw2/qingre-(ye)nochi-xiao-yu.png" },
+      { "value": "晴(夜)のち晴.png", "label": "晴(夜)のち晴", "url": "https://i.postimg.cc/rFqKGH19/qingre-(ye)nochi-qingre.png" },
+      { "value": "晴(夜)のち暴風雨.png", "label": "晴(夜)のち暴風雨", "url": "https://i.postimg.cc/wT975rXh/qingre-(ye)nochi-bao-feng-yu.png" },
+      { "value": "晴(夜)のち暴風雪.png", "label": "晴(夜)のち暴風雪", "url": "https://i.postimg.cc/dtJLRf2d/qingre-(ye)nochi-bao-feng-xue.png" },
+      { "value": "晴(夜)のち猛暑.png", "label": "晴(夜)のち猛暑", "url": "https://i.postimg.cc/15yf0dGF/qingre-(ye)nochi-meng-shu.png" },
+      { "value": "晴(夜)のち雨.png", "label": "晴(夜)のち雨", "url": "https://i.postimg.cc/VLzd9hqg/qingre-(ye)nochi-yu.png" },
+      { "value": "晴(夜)のち雪.png", "label": "晴(夜)のち雪", "url": "https://i.postimg.cc/fTMJ7Pcf/qingre-(ye)nochi-xue.png" },
+      { "value": "晴(夜)のち雷雨.png", "label": "晴(夜)のち雷雨", "url": "https://i.postimg.cc/rFqKGH1t/qingre-(ye)nochi-lei-yu.png" },
+      { "value": "晴(夜)時々くもり.png", "label": "晴(夜)時々くもり", "url": "https://i.postimg.cc/prbntX51/qingre-(ye)-shi⓶kumori.png" },
+      { "value": "晴(夜)時々くもり(雲多め).png", "label": "晴(夜)時々くもり(雲多め)", "url": "https://i.postimg.cc/Rh5nzVJs/qingre-(ye)-shi⓶kumori-(yun-duome).png" },
+      { "value": "晴(夜)時々大雨.png", "label": "晴(夜)時々大雨", "url": "https://i.postimg.cc/1XhNZ5VB/qingre-(ye)-shi⓶da-yu.png" },
+      { "value": "晴(夜)時々小雨.png", "label": "晴(夜)時々小雨", "url": "https://i.postimg.cc/PJs8krvS/qingre-(ye)-shi⓶xiao-yu.png" },
+      { "value": "晴(夜)時々晴.png", "label": "晴(夜)時々晴", "url": "https://i.postimg.cc/WzLJPbqX/qingre-(ye)-shi⓶qingre.png" },
+      { "value": "晴(夜)時々暴風雨.png", "label": "晴(夜)時々暴風雨", "url": "https://i.postimg.cc/XqSy07B8/qingre-(ye)-shi⓶bao-feng-yu.png" },
+      { "value": "晴(夜)時々暴風雪.png", "label": "晴(夜)時々暴風雪", "url": "https://i.postimg.cc/d3PTKtZ9/qingre-(ye)-shi⓶bao-feng-xue.png" },
+      { "value": "晴(夜)時々猛暑.png", "label": "晴(夜)時々猛暑", "url": "https://i.postimg.cc/0jRJq2K0/qingre-(ye)-shi⓶meng-shu.png" },
+      { "value": "晴(夜)時々雨.png", "label": "晴(夜)時々雨", "url": "https://i.postimg.cc/ZntyhKvf/qingre-(ye)-shi⓶yu.png" },
+      { "value": "晴(夜)時々雪.png", "label": "晴(夜)時々雪", "url": "https://i.postimg.cc/sxdZRDGK/qingre-(ye)-shi⓶xue.png" },
+      { "value": "晴(夜)時々雷雨.png", "label": "晴(夜)時々雷雨", "url": "https://i.postimg.cc/D0kbKy4r/qingre-(ye)-shi⓶lei-yu.png" },
+      { "value": "晴のちくもり.png", "label": "晴のちくもり", "url": "https://i.postimg.cc/Hs3j6tzS/qingrenochikumori.png" },
+      { "value": "晴のちくもり(雲多め).png", "label": "晴のちくもり(雲多め)", "url": "https://i.postimg.cc/MKtX9Y59/qingrenochikumori-(yun-duome).png" },
+      { "value": "晴のち大雨.png", "label": "晴のち大雨", "url": "https://i.postimg.cc/02ZrVCnC/qingrenochi-da-yu.png" },
+      { "value": "晴のち小雨.png", "label": "晴のち小雨", "url": "https://i.postimg.cc/hPMh20sM/qingrenochi-xiao-yu.png" },
+      { "value": "晴のち晴(夜).png", "label": "晴のち晴(夜)", "url": "https://i.postimg.cc/jdvCMhcc/qingrenochi-qingre-(ye).png" },
+      { "value": "晴のち暴風雨.png", "label": "晴のち暴風雨", "url": "https://i.postimg.cc/sDK1TJm4/qingrenochi-bao-feng-yu.png" },
+      { "value": "晴のち暴風雪.png", "label": "晴のち暴風雪", "url": "https://i.postimg.cc/KvQ405f7/qingrenochi-bao-feng-xue.png" },
+      { "value": "晴のち猛暑.png", "label": "晴のち猛暑", "url": "https://i.postimg.cc/yYnWLTj0/qingrenochi-meng-shu.png" },
+      { "value": "晴のち雨.png", "label": "晴のち雨", "url": "https://i.postimg.cc/15M4vKBJ/qingrenochi-yu.png" },
+      { "value": "晴のち雪.png", "label": "晴のち雪", "url": "https://i.postimg.cc/MKtX9Y5D/qingrenochi-xue.png" },
+      { "value": "晴のち雷雨.png", "label": "晴のち雷雨", "url": "https://i.postimg.cc/Ghz9XjKG/qingrenochi-lei-yu.png" },
+      { "value": "晴時々くもり.png", "label": "晴時々くもり", "url": "https://i.postimg.cc/PfYwQZ0g/qingre-shi⓶kumori.png" },
+      { "value": "晴時々くもり(雲多め).png", "label": "晴時々くもり(雲多め)", "url": "https://i.postimg.cc/tRWxNPL0/qingre-shi⓶kumori-(yun-duome).png" },
+      { "value": "晴時々大雨.png", "label": "晴時々大雨", "url": "https://i.postimg.cc/HWXy95FR/qingre-shi⓶da-yu.png" },
+      { "value": "晴時々小雨.png", "label": "晴時々小雨", "url": "https://i.postimg.cc/59LCSvDG/qingre-shi⓶xiao-yu.png" },
+      { "value": "晴時々晴(夜).png", "label": "晴時々晴(夜)", "url": "https://i.postimg.cc/66nvfRFP/qingre-shi⓶qingre-(ye).png" },
+      { "value": "晴時々暴風雨.png", "label": "晴時々暴風雨", "url": "https://i.postimg.cc/VsnCWM2Z/qingre-shi⓶bao-feng-yu.png" },
+      { "value": "晴時々暴風雪.png", "label": "晴時々暴風雪", "url": "https://i.postimg.cc/9XZ7YTs8/qingre-shi⓶bao-feng-xue.png" },
+      { "value": "晴時々猛暑.png", "label": "晴時々猛暑", "url": "https://i.postimg.cc/9XZ7YTsN/qingre-shi⓶meng-shu.png" },
+      { "value": "晴時々雨.png", "label": "晴時々雨", "url": "https://i.postimg.cc/RCKHLf22/qingre-shi⓶yu.png" },
+      { "value": "晴時々雪.png", "label": "晴時々雪", "url": "https://i.postimg.cc/gc8ZHR1T/qingre-shi⓶xue.png" },
+      { "value": "晴時々雷雨.png", "label": "晴時々雷雨", "url": "https://i.postimg.cc/9XZ7YTsx/qingre-shi⓶lei-yu.png" },
+      { "value": "暴風雨.png", "label": "暴風雨", "url": "https://i.postimg.cc/nz8LXSV9/bao-feng-yu.png" },
+      { "value": "暴風雨のちくもり.png", "label": "暴風雨のちくもり", "url": "https://i.postimg.cc/MZ7nQwQ6/bao-feng-yunochikumori.png" },
+      { "value": "暴風雨のちくもり(雲多め).png", "label": "暴風雨のちくもり(雲多め)", "url": "https://i.postimg.cc/446Y9G94/bao-feng-yunochikumori-(yun-duome).png" },
+      { "value": "暴風雨のち大雨.png", "label": "暴風雨のち大雨", "url": "https://i.postimg.cc/RC7WHmnk/bao-feng-yunochi-da-yu.png" },
+      { "value": "暴風雨のち小雨.png", "label": "暴風雨のち小雨", "url": "https://i.postimg.cc/RC7WHmHB/bao-feng-yunochi-xiao-yu.png" },
+      { "value": "暴風雨のち晴.png", "label": "暴風雨のち晴", "url": "https://i.postimg.cc/DfrSXhX3/bao-feng-yunochi-qingre.png" },
+      { "value": "暴風雨のち晴(夜).png", "label": "暴風雨のち晴(夜)", "url": "https://i.postimg.cc/sfYMhzhR/bao-feng-yunochi-qingre-(ye).png" },
+      { "value": "暴風雨のち暴風雪.png", "label": "暴風雨のち暴風雪", "url": "https://i.postimg.cc/2jQ1ZYBg/bao-feng-yunochi-bao-feng-xue.png" },
+      { "value": "暴風雨のち猛暑.png", "label": "暴風雨のち猛暑", "url": "https://i.postimg.cc/VsqJCwCQ/bao-feng-yunochi-meng-shu.png" },
+      { "value": "暴風雨のち雨.png", "label": "暴風雨のち雨", "url": "https://i.postimg.cc/h4LXdndK/bao-feng-yunochi-yu.png" },
+      { "value": "暴風雨のち雪.png", "label": "暴風雨のち雪", "url": "https://i.postimg.cc/DfrSXhXh/bao-feng-yunochi-xue.png" },
+      { "value": "暴風雨のち雷雨.png", "label": "暴風雨のち雷雨", "url": "https://i.postimg.cc/nV4XDxQ6/bao-feng-yunochi-lei-yu.png" },
+      { "value": "暴風雨時々くもり.png", "label": "暴風雨時々くもり", "url": "https://i.postimg.cc/JzPJBLvf/bao-feng-yu-shi⓶kumori.png" },
+      { "value": "暴風雨時々くもり(雲多め).png", "label": "暴風雨時々くもり(雲多め)", "url": "https://i.postimg.cc/W1XrJvxL/bao-feng-yu-shi⓶kumori-(yun-duome).png" },
+      { "value": "暴風雨時々大雨.png", "label": "暴風雨時々大雨", "url": "https://i.postimg.cc/NjgmMMCv/bao-feng-yu-shi⓶da-yu.png" },
+      { "value": "暴風雨時々小雨.png", "label": "暴風雨時々小雨", "url": "https://i.postimg.cc/GmcG22gh/bao-feng-yu-shi⓶xiao-yu.png" },
+      { "value": "暴風雨時々晴.png", "label": "暴風雨時々晴", "url": "https://i.postimg.cc/RZMKFFpS/bao-feng-yu-shi⓶qingre.png" },
+      { "value": "暴風雨時々晴(夜).png", "label": "暴風雨時々晴(夜)", "url": "https://i.postimg.cc/P5tYxxVd/bao-feng-yu-shi⓶qingre-(ye).png" },
+      { "value": "暴風雨時々暴風雪.png", "label": "暴風雨時々暴風雪", "url": "https://i.postimg.cc/K8ZBzzpy/bao-feng-yu-shi⓶bao-feng-xue.png" },
+      { "value": "暴風雨時々猛暑.png", "label": "暴風雨時々猛暑", "url": "https://i.postimg.cc/pL2zTTGw/bao-feng-yu-shi⓶meng-shu.png" },
+      { "value": "暴風雨時々雨.png", "label": "暴風雨時々雨", "url": "https://i.postimg.cc/7Zm7Tkjv/bao-feng-yu-shi⓶yu.png" },
+      { "value": "暴風雨時々雪.png", "label": "暴風雨時々雪", "url": "https://i.postimg.cc/cLswHHks/bao-feng-yu-shi⓶xue.png" },
+      { "value": "暴風雨時々雷雨.png", "label": "暴風雨時々雷雨", "url": "https://i.postimg.cc/rw8xmmZX/bao-feng-yu-shi⓶lei-yu.png" },
+      { "value": "暴風雪.png", "label": "暴風雪", "url": "https://i.postimg.cc/JnwhsY7D/bao-feng-xue.png" },
+      { "value": "暴風雪のちくもり.png", "label": "暴風雪のちくもり", "url": "https://i.postimg.cc/1RG8qSN2/bao-feng-xuenochikumori.png" },
+      { "value": "暴風雪のちくもり(雲多め).png", "label": "暴風雪のちくもり(雲多め)", "url": "https://i.postimg.cc/kMQ2bCtH/bao-feng-xuenochikumori-(yun-duome).png" },
+      { "value": "暴風雪のち大雨.png", "label": "暴風雪のち大雨", "url": "https://i.postimg.cc/vTtDF7sr/bao-feng-xuenochi-da-yu.png" },
+      { "value": "暴風雪のち小雨.png", "label": "暴風雪のち小雨", "url": "https://i.postimg.cc/FFyYLvJn/bao-feng-xuenochi-xiao-yu.png" },
+      { "value": "暴風雪のち晴.png", "label": "暴風雪のち晴", "url": "https://i.postimg.cc/FFyYLvJC/bao-feng-xuenochi-qingre.png" },
+      { "value": "暴風雪のち晴(夜).png", "label": "暴風雪のち晴(夜)", "url": "https://i.postimg.cc/3rXkvhDL/bao-feng-xuenochi-qingre-(ye).png" },
+      { "value": "暴風雪のち暴風雨.png", "label": "暴風雪のち暴風雨", "url": "https://i.postimg.cc/MHmX20Sy/bao-feng-xuenochi-bao-feng-yu.png" },
+      { "value": "暴風雪のち猛暑.png", "label": "暴風雪のち猛暑", "url": "https://i.postimg.cc/XqkXSKb9/bao-feng-xuenochi-meng-shu.png" },
+      { "value": "暴風雪のち雨.png", "label": "暴風雪のち雨", "url": "https://i.postimg.cc/G3F4yRs5/bao-feng-xuenochi-yu.png" },
+      { "value": "暴風雪のち雪.png", "label": "暴風雪のち雪", "url": "https://i.postimg.cc/bYxZtP2C/bao-feng-xuenochi-xue.png" },
+      { "value": "暴風雪のち雷雨.png", "label": "暴風雪のち雷雨", "url": "https://i.postimg.cc/2y73RdDW/bao-feng-xuenochi-lei-yu.png" },
+      { "value": "暴風雪時々くもり.png", "label": "暴風雪時々くもり", "url": "https://i.postimg.cc/Hs0bd52x/bao-feng-xue-shi⓶kumori.png" },
+      { "value": "暴風雪時々くもり(雲多め).png", "label": "暴風雪時々くもり(雲多め)", "url": "https://i.postimg.cc/Hs0bd52L/bao-feng-xue-shi⓶kumori-(yun-duome).png" },
+      { "value": "暴風雪時々大雨.png", "label": "暴風雪時々大雨", "url": "https://i.postimg.cc/ZKz6GjrC/bao-feng-xue-shi⓶da-yu.png" },
+      { "value": "暴風雪時々小雨.png", "label": "暴風雪時々小雨", "url": "https://i.postimg.cc/sDC5kKpZ/bao-feng-xue-shi⓶xiao-yu.png" },
+      { "value": "暴風雪時々晴.png", "label": "暴風雪時々晴", "url": "https://i.postimg.cc/8PgL2whJ/bao-feng-xue-shi⓶qingre.png" },
+      { "value": "暴風雪時々晴(夜).png", "label": "暴風雪時々晴(夜)", "url": "https://i.postimg.cc/pXMKwkD9/bao-feng-xue-shi⓶qingre-(ye).png" },
+      { "value": "暴風雪時々暴風雨.png", "label": "暴風雪時々暴風雨", "url": "https://i.postimg.cc/GhnvWzkt/bao-feng-xue-shi⓶bao-feng-yu.png" },
+      { "value": "暴風雪時々猛暑.png", "label": "暴風雪時々猛暑", "url": "https://i.postimg.cc/jdYypvzD/bao-feng-xue-shi⓶meng-shu.png" },
+      { "value": "暴風雪時々雨.png", "label": "暴風雪時々雨", "url": "https://i.postimg.cc/kXNWq8cX/bao-feng-xue-shi⓶yu.png" },
+      { "value": "暴風雪時々雪.png", "label": "暴風雪時々雪", "url": "https://i.postimg.cc/0217TZpK/bao-feng-xue-shi⓶xue.png" },
+      { "value": "暴風雪時々雷雨.png", "label": "暴風雪時々雷雨", "url": "https://i.postimg.cc/0217TZpQ/bao-feng-xue-shi⓶lei-yu.png" },
+      { "value": "猛暑.png", "label": "猛暑", "url": "https://i.postimg.cc/HxGLrvW0/meng-shu.png" },
+      { "value": "猛暑のちくもり.png", "label": "猛暑のちくもり", "url": "https://i.postimg.cc/5ySjd5VL/meng-shunochikumori.png" },
+      { "value": "猛暑のちくもり(雲多め).png", "label": "猛暑のちくもり(雲多め)", "url": "https://i.postimg.cc/Hn9jD0g8/meng-shunochikumori-(yun-duome).png" },
+      { "value": "猛暑のち大雨.png", "label": "猛暑のち大雨", "url": "https://i.postimg.cc/RhLq51BZ/meng-shunochi-da-yu.png" },
+      { "value": "猛暑のち小雨.png", "label": "猛暑のち小雨", "url": "https://i.postimg.cc/4yQnkvgY/meng-shunochi-xiao-yu.png" },
+      { "value": "猛暑のち晴.png", "label": "猛暑のち晴", "url": "https://i.postimg.cc/x83qDG2c/meng-shunochi-qingre.png" },
+      { "value": "猛暑のち晴(夜).png", "label": "猛暑のち晴(夜)", "url": "https://i.postimg.cc/0j0rRGsj/meng-shunochi-qingre-(ye).png" },
+      { "value": "猛暑のち暴風雨.png", "label": "猛暑のち暴風雨", "url": "https://i.postimg.cc/BbBt950Q/meng-shunochi-bao-feng-yu.png" },
+      { "value": "猛暑のち暴風雪.png", "label": "猛暑のち暴風雪", "url": "https://i.postimg.cc/L53hKkpX/meng-shunochi-bao-feng-xue.png" },
+      { "value": "猛暑のち雨.png", "label": "猛暑のち雨", "url": "https://i.postimg.cc/1Xr4h0Qg/meng-shunochi-yu.png" },
+      { "value": "猛暑のち雪.png", "label": "猛暑のち雪", "url": "https://i.postimg.cc/XqkXSKbv/meng-shunochi-xue.png" },
+      { "value": "猛暑のち雷雨.png", "label": "猛暑のち雷雨", "url": "https://i.postimg.cc/br9dc0hy/meng-shunochi-lei-yu.png" },
+      { "value": "猛暑時々くもり.png", "label": "猛暑時々くもり", "url": "https://i.postimg.cc/3rvgfz0C/meng-shu-shi⓶kumori.png" },
+      { "value": "猛暑時々くもり(雲多め).png", "label": "猛暑時々くもり(雲多め)", "url": "https://i.postimg.cc/c1nQkPt7/meng-shu-shi⓶kumori-(yun-duome).png" },
+      { "value": "猛暑時々大雨.png", "label": "猛暑時々大雨", "url": "https://i.postimg.cc/4yVVKhTy/meng-shu-shi⓶da-yu.png" },
+      { "value": "猛暑時々小雨.png", "label": "猛暑時々小雨", "url": "https://i.postimg.cc/BZKx7RP2/meng-shu-shi⓶xiao-yu.png" },
+      { "value": "猛暑時々晴.png", "label": "猛暑時々晴", "url": "https://i.postimg.cc/dQy8NgZr/meng-shu-shi⓶qingre.png" },
+      { "value": "猛暑時々晴(夜).png", "label": "猛暑時々晴(夜)", "url": "https://i.postimg.cc/mZHQpK19/meng-shu-shi⓶qingre-(ye).png" },
+      { "value": "猛暑時々暴風雨.png", "label": "猛暑時々暴風雨", "url": "https://i.postimg.cc/3NmmyDHR/meng-shu-shi⓶bao-feng-yu.png" },
+      { "value": "猛暑時々暴風雪.png", "label": "猛暑時々暴風雪", "url": "https://i.postimg.cc/KjBBKgyY/meng-shu-shi⓶bao-feng-xue.png" },
+      { "value": "猛暑時々雨.png", "label": "猛暑時々雨", "url": "https://i.postimg.cc/HWyQvF8w/meng-shu-shi⓶yu.png" },
+      { "value": "猛暑時々雪.png", "label": "猛暑時々雪", "url": "https://i.postimg.cc/gj88w6Pr/meng-shu-shi⓶xue.png" },
+      { "value": "猛暑時々雷雨.png", "label": "猛暑時々雷雨", "url": "https://i.postimg.cc/nrBBsQtc/meng-shu-shi⓶lei-yu.png" },
+      { "value": "雨.png", "label": "雨", "url": "https://i.postimg.cc/B6Wvj7ZD/yu.png" },
+      { "value": "雨のちくもり.png", "label": "雨のちくもり", "url": "https://i.postimg.cc/x1C8hbFd/yunochikumori.png" },
+      { "value": "雨のちくもり(雲多め).png", "label": "雨のちくもり(雲多め)", "url": "https://i.postimg.cc/8z5c9rnk/yunochikumori-(yun-duome).png" },
+      { "value": "雨のち大雨.png", "label": "雨のち大雨", "url": "https://i.postimg.cc/bwJrW2FX/yunochi-da-yu.png" },
+      { "value": "雨のち小雨.png", "label": "雨のち小雨", "url": "https://i.postimg.cc/g2JjQ6BY/yunochi-xiao-yu.png" },
+      { "value": "雨のち晴.png", "label": "雨のち晴", "url": "https://i.postimg.cc/t4TJwVm9/yunochi-qingre.png" },
+      { "value": "雨のち晴(夜).png", "label": "雨のち晴(夜)", "url": "https://i.postimg.cc/DwZ0HbYn/yunochi-qingre-(ye).png" },
+      { "value": "雨のち暴風雨.png", "label": "雨のち暴風雨", "url": "https://i.postimg.cc/YC90ZmD5/yunochi-bao-feng-yu.png" },
+      { "value": "雨のち暴風雪.png", "label": "雨のち暴風雪", "url": "https://i.postimg.cc/Z5Rn2ysQ/yunochi-bao-feng-xue.png" },
+      { "value": "雨のち猛暑.png", "label": "雨のち猛暑", "url": "https://i.postimg.cc/x1C8hbpB/yunochi-meng-shu.png" },
+      { "value": "雨のち雪.png", "label": "雨のち雪", "url": "https://i.postimg.cc/8z5c9rnS/yunochi-xue.png" },
+      { "value": "雨のち雷雨.png", "label": "雨のち雷雨", "url": "https://i.postimg.cc/J4KtpQKm/yunochi-lei-yu.png" },
+      { "value": "雨時々くもり.png", "label": "雨時々くもり", "url": "https://i.postimg.cc/X7WyHqbv/yu-shi⓶kumori.png" },
+      { "value": "雨時々くもり(雲多め).png", "label": "雨時々くもり(雲多め)", "url": "https://i.postimg.cc/Hsm7Zngk/yu-shi⓶kumori-(yun-duome).png" },
+      { "value": "雨時々大雨.png", "label": "雨時々大雨", "url": "https://i.postimg.cc/BQ31Yb0s/yu-shi⓶da-yu.png" },
+      { "value": "雨時々小雨.png", "label": "雨時々小雨", "url": "https://i.postimg.cc/m24FXksL/yu-shi⓶xiao-yu.png" },
+      { "value": "雨時々晴.png", "label": "雨時々晴", "url": "https://i.postimg.cc/L6SZC5p4/yu-shi⓶qingre.png" },
+      { "value": "雨時々晴(夜).png", "label": "雨時々晴(夜)", "url": "https://i.postimg.cc/yYKSQxHY/yu-shi⓶qingre-(ye).png" },
+      { "value": "雨時々暴風雨.png", "label": "雨時々暴風雨", "url": "https://i.postimg.cc/3JhDSNTY/yu-shi⓶bao-feng-yu.png" },
+      { "value": "雨時々暴風雪.png", "label": "雨時々暴風雪", "url": "https://i.postimg.cc/tCbVSJjj/yu-shi⓶bao-feng-xue.png" },
+      { "value": "雨時々猛暑.png", "label": "雨時々猛暑", "url": "https://i.postimg.cc/gkp6SjWb/yu-shi⓶meng-shu.png" },
+      { "value": "雨時々雪.png", "label": "雨時々雪", "url": "https://i.postimg.cc/CL0fP5gF/yu-shi⓶xue.png" },
+      { "value": "雨時々雷雨.png", "label": "雨時々雷雨", "url": "https://i.postimg.cc/Kvbgqj2S/yu-shi⓶lei-yu.png" },
+      { "value": "雪.png", "label": "雪", "url": "https://i.postimg.cc/Ss0Kn1Q6/xue.png" },
+      { "value": "雪のちくもり.png", "label": "雪のちくもり", "url": "https://i.postimg.cc/J4RG3FNk/xuenochikumori.png" },
+      { "value": "雪のちくもり(雲多め).png", "label": "雪のちくもり(雲多め)", "url": "https://i.postimg.cc/ncnCKW49/xuenochikumori-(yun-duome).png" },
+      { "value": "雪のち大雨.png", "label": "雪のち大雨", "url": "https://i.postimg.cc/qMpzcFsg/xuenochi-da-yu.png" },
+      { "value": "雪のち小雨.png", "label": "雪のち小雨", "url": "https://i.postimg.cc/YqthNP64/xuenochi-xiao-yu.png" },
+      { "value": "雪のち晴.png", "label": "雪のち晴", "url": "https://i.postimg.cc/029bG4Yz/xuenochi-qingre.png" },
+      { "value": "雪のち晴(夜).png", "label": "雪のち晴(夜)", "url": "https://i.postimg.cc/QxjHgzQH/xuenochi-qingre-(ye).png" },
+      { "value": "雪のち暴風雨.png", "label": "雪のち暴風雨", "url": "https://i.postimg.cc/m2Tt3nYk/xuenochi-bao-feng-yu.png" },
+      { "value": "雪のち暴風雪.png", "label": "雪のち暴風雪", "url": "https://i.postimg.cc/pXPpQSfT/xuenochi-bao-feng-xue.png" },
+      { "value": "雪のち猛暑.png", "label": "雪のち猛暑", "url": "https://i.postimg.cc/tC9Ydc34/xuenochi-meng-shu.png" },
+      { "value": "雪のち雨.png", "label": "雪のち雨", "url": "https://i.postimg.cc/MKzv0L7M/xuenochi-yu.png" },
+      { "value": "雪のち雷雨.png", "label": "雪のち雷雨", "url": "https://i.postimg.cc/rFqKGH1q/xuenochi-lei-yu.png" },
+      { "value": "雪時々くもり.png", "label": "雪時々くもり", "url": "https://i.postimg.cc/1XhNZ5Vc/xue-shi⓶kumori.png" },
+      { "value": "雪時々くもり(雲多め).png", "label": "雪時々くもり(雲多め)", "url": "https://i.postimg.cc/mkfFG213/xue-shi⓶kumori-(yun-duome).png" },
+      { "value": "雪時々大雨.png", "label": "雪時々大雨", "url": "https://i.postimg.cc/cH88j8Ch/xue-shi⓶da-yu.png" },
+      { "value": "雪時々小雨.png", "label": "雪時々小雨", "url": "https://i.postimg.cc/0jRJq2KS/xue-shi⓶xiao-yu.png" },
+      { "value": "雪時々晴.png", "label": "雪時々晴", "url": "https://i.postimg.cc/SRFzpNYM/xue-shi⓶qingre.png" },
+      { "value": "雪時々晴(夜).png", "label": "雪時々晴(夜)", "url": "https://i.postimg.cc/d1TTXT3n/xue-shi⓶qingre-(ye).png" },
+      { "value": "雪時々暴風雨.png", "label": "雪時々暴風雨", "url": "https://i.postimg.cc/JnBBgB0q/xue-shi⓶bao-feng-yu.png" },
+      { "value": "雪時々暴風雪.png", "label": "雪時々暴風雪", "url": "https://i.postimg.cc/0QJJ3JjC/xue-shi⓶bao-feng-xue.png" },
+      { "value": "雪時々猛暑.png", "label": "雪時々猛暑", "url": "https://i.postimg.cc/JnBBgB05/xue-shi⓶meng-shu.png" },
+      { "value": "雪時々雨.png", "label": "雪時々雨", "url": "https://i.postimg.cc/kG3tdXRK/xue-shi⓶yu.png" },
+      { "value": "雪時々雷雨.png", "label": "雪時々雷雨", "url": "https://i.postimg.cc/3RDD6DNC/xue-shi⓶lei-yu.png" },
+      { "value": "雷雨.png", "label": "雷雨", "url": "https://i.postimg.cc/C1yKRrMf/lei-yu.png" },
+      { "value": "雷雨のちくもり.png", "label": "雷雨のちくもり", "url": "https://i.postimg.cc/qqxgVcTk/lei-yunochikumori.png" },
+      { "value": "雷雨のちくもり(雲多め).png", "label": "雷雨のちくもり(雲多め)", "url": "https://i.postimg.cc/VvW5Q98m/lei-yunochikumori-(yun-duome).png" },
+      { "value": "雷雨のち大雨.png", "label": "雷雨のち大雨", "url": "https://i.postimg.cc/Bb0tVYdZ/lei-yunochi-da-yu.png" },
+      { "value": "雷雨のち小雨.png", "label": "雷雨のち小雨", "url": "https://i.postimg.cc/7hnb81kk/lei-yunochi-xiao-yu.png" },
+      { "value": "雷雨のち晴.png", "label": "雷雨のち晴", "url": "https://i.postimg.cc/Y0zjKNHK/lei-yunochi-qingre.png" },
+      { "value": "雷雨のち晴(夜).png", "label": "雷雨のち晴(夜)", "url": "https://i.postimg.cc/rsNzXGk6/lei-yunochi-qingre-(ye).png" },
+      { "value": "雷雨のち暴風雨.png", "label": "雷雨のち暴風雨", "url": "https://i.postimg.cc/7hkbWspH/lei-yunochi-bao-feng-yu.png" },
+      { "value": "雷雨のち暴風雪.png", "label": "雷雨のち暴風雪", "url": "https://i.postimg.cc/Y0zjKNw5/lei-yunochi-bao-feng-xue.png" },
+      { "value": "雷雨のち猛暑.png", "label": "雷雨のち猛暑", "url": "https://i.postimg.cc/hvBh5yHP/lei-yunochi-meng-shu.png" },
+      { "value": "雷雨のち雨.png", "label": "雷雨のち雨", "url": "https://i.postimg.cc/br9dc0h8/lei-yunochi-yu.png" },
+      { "value": "雷雨のち雪.png", "label": "雷雨のち雪", "url": "https://i.postimg.cc/rsNzXGkT/lei-yunochi-xue.png" },
+      { "value": "雷雨時々くもり.png", "label": "雷雨時々くもり", "url": "https://i.postimg.cc/tTLFCNwM/lei-yu-shi⓶kumori.png" },
+      { "value": "雷雨時々くもり(雲多め).png", "label": "雷雨時々くもり(雲多め)", "url": "https://i.postimg.cc/nz6qcGgR/lei-yu-shi⓶kumori-(yun-duome).png" },
+      { "value": "雷雨時々大雨.png", "label": "雷雨時々大雨", "url": "https://i.postimg.cc/B6d2QBkc/lei-yu-shi⓶da-yu.png" },
+      { "value": "雷雨時々小雨.png", "label": "雷雨時々小雨", "url": "https://i.postimg.cc/k4kWXvzT/lei-yu-shi⓶xiao-yu.png" },
+      { "value": "雷雨時々晴.png", "label": "雷雨時々晴", "url": "https://i.postimg.cc/rmv5FN3g/lei-yu-shi⓶qingre.png" },
+      { "value": "雷雨時々晴(夜).png", "label": "雷雨時々晴(夜)", "url": "https://i.postimg.cc/9MvyFYKb/lei-yu-shi⓶qingre-(ye).png" },
+      { "value": "雷雨時々暴風雨.png", "label": "雷雨時々暴風雨", "url": "https://i.postimg.cc/0QL720F0/lei-yu-shi⓶bao-feng-yu.png" },
+      { "value": "雷雨時々暴風雪.png", "label": "雷雨時々暴風雪", "url": "https://i.postimg.cc/TwZnYJFc/lei-yu-shi⓶bao-feng-xue.png" },
+      { "value": "雷雨時々猛暑.png", "label": "雷雨時々猛暑", "url": "https://i.postimg.cc/zB9TXF6w/lei-yu-shi⓶meng-shu.png" },
+      { "value": "雷雨時々雨.png", "label": "雷雨時々雨", "url": "https://i.postimg.cc/d1zGtjp4/lei-yu-shi⓶yu.png" },
+      { "value": "雷雨時々雪.png", "label": "雷雨時々雪", "url": "https://i.postimg.cc/DZt1yPHg/lei-yu-shi⓶xue.png" }
+    ];
 
-  const WEATHER_ICON_LIST = (typeof WEATHER_ICON_OPTIONS !== "undefined" && Array.isArray(WEATHER_ICON_OPTIONS))
-    ? WEATHER_ICON_OPTIONS
-    : [];
+    const WEATHER_LEGACY_ALIAS = {
+      "晴れ": "晴",
+      "晴れ時々曇り": "晴時々くもり(雲多め)",
+      "晴れ時々曇": "晴時々くもり(雲多め)",
+      "曇り時々晴れ": "くもり時々晴",
+      "曇り": "くもり",
+      "曇り時々雪": "くもり時々雪",
+      "晴れ時々雨": "晴時々雨",
+      "晴れのち曇り": "晴のちくもり",
+      "曇りのち雨": "くもりのち雨"
+    };
 
-  // 旧表記（DEFAULT_DATA 等）との互換用フォールバック
-  const WEATHER_LEGACY_ALIAS = {
-    "晴れ": "晴",
-    "晴れ時々曇り": "晴時々くもり(雲多め)",
-    "晴れ時々曇": "晴時々くもり(雲多め)",
-    "曇り時々晴れ": "くもり時々晴",
-    "曇り": "くもり",
-    "曇り時々雪": "くもり時々雪",
-    "晴れ時々雨": "晴時々雨",
-    "晴れのち曇り": "晴のちくもり",
-    "曇りのち雨": "くもりのち雨"
-  };
+    const resolveWeatherOption = (weatherName) => {
+      if (!weatherName) return null;
+      const direct = WEATHER_ICON_OPTIONS.find((o) => o.label === weatherName || o.value === weatherName);
+      if (direct) return direct;
+      const mapped = WEATHER_LEGACY_ALIAS[weatherName];
+      return mapped ? (WEATHER_ICON_OPTIONS.find((o) => o.label === mapped) || null) : null;
+    };
 
-  const resolveWeatherOption = (weatherName) => {
-    if (!weatherName) return null;
-    const direct = WEATHER_ICON_LIST.find((o) => o.label === weatherName || o.value === weatherName);
-    if (direct) return direct;
-    const mappedLabel = WEATHER_LEGACY_ALIAS[weatherName];
-    if (mappedLabel) {
-      return WEATHER_ICON_LIST.find((o) => o.label === mappedLabel) || null;
-    }
-    return null;
-  };
+    const WEATHER_OPTS = WEATHER_ICON_OPTIONS.map((o) => o.label);
+    const WEATHER_ICON_MAP = Object.fromEntries(WEATHER_ICON_OPTIONS.map((o) => [o.label, o.value]));
+    const weatherIcon = (name) => resolveWeatherOption(name)?.value || `${name || "くもり"}.png`;
+    const weatherUrl = (name) => resolveWeatherOption(name)?.url || "";
 
-  const WEATHER_OPTS = WEATHER_ICON_LIST.length
-    ? WEATHER_ICON_LIST.map((o) => o.label)
-    : [
-        "晴れ", "晴れ時々曇り", "曇り時々晴れ", "くもり", "雨",
-        "曇り時々雪", "雪", "雷雨", "晴れ時々雨", "晴れのち曇り", "曇りのち雨"
-      ];
+    // ⑶ 警報・注意報種別（指定リスト）
+    const WARN_KIND_OPTS = [
+      "",
+      "【注意報】レベル２大雨", "【注意報】レベル２土砂災害", "【注意報】レベル２氾濫", "【注意報】レベル２高潮",
+      "【注意報】強風", "【注意報】風雪", "【注意報】大雪", "【注意報】波浪", "【注意報】雷",
+      "【注意報】融雪", "【注意報】濃霧", "【注意報】乾燥", "【注意報】なだれ", "【注意報】低温",
+      "【注意報】霜", "【注意報】着氷", "【注意報】着雪",
+      "【警報】レベル３大雨", "【警報】レベル３土砂災害", "【警報】レベル３氾濫", "【警報】レベル３高潮",
+      "【警報】暴風", "【警報】暴風雪", "【警報】大雪", "【警報】波浪",
+      "【危険警報】レベル４大雨", "【危険警報】レベル４土砂災害", "【危険警報】レベル４氾濫", "【危険警報】レベル４高潮",
+      "【特別警報】レベル５大雨", "【特別警報】レベル５土砂災害", "【特別警報】レベル５氾濫", "【特別警報】レベル５高潮",
+      "【特別警報】暴風", "【特別警報】暴風雪", "【特別警報】大雪", "【特別警報】波浪"
+    ];
+    const WARN_STATUS_OPTS = ["解除", "発表中", "継続"];
+    const RAIL_STATUS_OPTS = ["平常運転", "遅延", "一部運休", "運転見合わせ", "確認中"];
 
-  const WEATHER_ICON_MAP = WEATHER_ICON_LIST.length
-    ? Object.fromEntries(WEATHER_ICON_LIST.map((o) => [o.label, o.value]))
-    : {
-        "晴れ": "晴れ.png",
-        "晴れ時々曇": "晴れ時々曇り.png",
-        "晴れ時々曇り": "晴れ時々曇り.png",
-        "曇り時々晴れ": "曇り時々晴れ.png",
-        "くもり": "くもり.png",
-        "雨": "雨.png",
-        "曇り時々雪": "雪時々曇り.png",
-        "雪": "雪.png",
-        "雷雨": "雷雨.png",
-        "晴れ時々雨": "晴れ時々雨.png",
-        "晴れのち曇り": "晴れのち曇り.png",
-        "曇りのち雨": "曇りのち雨.png"
+    // ⑺ 授業変更 候補
+    const SUBJECT_CANDIDATES = [
+      "",
+      "国語研究(大葉)", "数学研究(小釜)", "数学Ｃ(高橋)", "こころとからだの理解(堀)",
+      "ビジネス基礎(小島)", "政治・経済(成島)", "論理国語(川上)", "宗教(伊藤)",
+      "健康福祉研究(丸・宇留野)", "情報処理(小島)", "文学国語(一方井)",
+      "英語コミュニケーションⅢ(白岩)", "体育(黒澤 / 松田・鈴木)", "論理・表現Ⅱ(佐藤漸)",
+      "総合(白岩)", "簿記(熊谷)", "ＬＨＲ(白岩)", "生活支援技術(堀・宇留野)",
+      "Ｃｈａｌｌｅｎｇｅ Ｅｎｇｌｉｓｈ(ジェイミイ)"
+    ];
+
+    const DOW_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
+    // 2027年日本祝日（Googleカレンダー/内閣府基準・必要時追記可）
+    const JP_HOLIDAYS_2027 = new Set([
+      "2027-01-01", "2027-01-11", "2027-02-11", "2027-02-23", "2027-03-21",
+      "2027-04-29", "2027-05-03", "2027-05-04", "2027-05-05", "2027-07-19",
+      "2027-08-11", "2027-09-20", "2027-09-23", "2027-10-11", "2027-11-03", "2027-11-23"
+    ]);
+
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const toIso = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const formatMdDow = (d) => `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}(${DOW_LABELS[d.getDay()]})`;
+
+    function getDayMeta(isoStr) {
+      const [y, m, day] = isoStr.split("-").map(Number);
+      const dt = new Date(y, (m || 1) - 1, day || 1);
+      const dow = dt.getDay();
+      const isHoliday = JP_HOLIDAYS_2027.has(isoStr);
+      return {
+        dow,
+        isSat: dow === 6,
+        isSunOrHoliday: dow === 0 || isHoliday,
+        colorClass: (dow === 0 || isHoliday) ? "is-holiday" : (dow === 6 ? "is-sat" : "")
       };
+    }
 
-  const getWeatherIconUrl = (weatherName, fallbackUrl = "") => {
-    return resolveWeatherOption(weatherName)?.url || fallbackUrl;
-  };
+    // ⑴ 3. 前日比フォーマット（正数は自動で+、負数はそのまま、末尾に℃）
+    function formatDiffTemp(raw) {
+      const s = String(raw ?? "").trim().replace(/℃/g, "");
+      if (!s) return "";
+      const num = Number(s);
+      if (Number.isNaN(num)) return s;
+      return `${num > 0 ? "+" : ""}${num}℃`;
+    }
 
-  const WARN_STATUS_OPTS = ["解除", "発表中", "警戒"];
-  const RAIL_STATUS_OPTS = ["平常運転", "遅延あり", "一部運休", "運転見合わせ", "確認中"];
+    // ⑼ 基本時間割（月7限・火〜日6限固定）
+    function createDefaultTimetableDays() {
+      const order = [
+        { key: "mon", label: "月曜日", count: 7 },
+        { key: "tue", label: "火曜日", count: 6 },
+        { key: "wed", label: "水曜日", count: 6 },
+        { key: "thu", label: "木曜日", count: 6 },
+        { key: "fri", label: "金曜日", count: 6 },
+        { key: "sat", label: "土曜日", count: 6 },
+        { key: "sun", label: "日曜日", count: 6 }
+      ];
+      return order.map((o) => ({
+        weekday: o.key,
+        dateLabel: `${o.label} 校時`,
+        periods: Array.from({ length: o.count }, (_, i) => ({
+          period: `${i + 1}校時`,
+          time: "",
+          slots: [
+            { subject: "", teacher: "", note: "" },
+            { subject: "", teacher: "", note: "" },
+            { subject: "", teacher: "", note: "" }
+          ]
+        }))
+      }));
+    }
 
     const DEFAULT_DATA = {
       todayTomorrow: [
-        { target: "きょう", weather: "晴れ時々曇り", high: "10", highDiff: "+7", low: "-2", lowDiff: "+3", popAm: "40", popPm: "80" },
+        { target: "きょう", weather: "晴時々くもり(雲多め)", high: "10", highDiff: "+7", low: "-2", lowDiff: "+3", popAm: "40", popPm: "80" },
         { target: "あす", weather: "くもり", high: "5", highDiff: "-5", low: "0", lowDiff: "+2", popAm: "40", popPm: "40" }
       ],
       afterSchool: [
-        { target: "きょう", time: "15:00", weather: "くもり", temp: "9", rain: "0", wind: "4" },
-        { target: "きょう", time: "16:00", weather: "くもり", temp: "8", rain: "0", wind: "3" },
-        { target: "きょう", time: "17:00", weather: "くもり", temp: "7", rain: "0", wind: "2" },
-        { target: "きょう", time: "18:00", weather: "くもり", temp: "5", rain: "0", wind: "1" },
-        { target: "きょう", time: "19:00", weather: "雨", temp: "4", rain: "1", wind: "1" },
-        { target: "あす", time: "15:00", weather: "くもり", temp: "4", rain: "0", wind: "3" },
-        { target: "あす", time: "16:00", weather: "くもり", temp: "3", rain: "0", wind: "3" },
-        { target: "あす", time: "17:00", weather: "くもり", temp: "2", rain: "0", wind: "2" },
-        { target: "あす", time: "18:00", weather: "くもり", temp: "2", rain: "0", wind: "2" },
-        { target: "あす", time: "19:00", weather: "くもり", temp: "1", rain: "0", wind: "2" }
+        ...["15:00", "16:00", "17:00", "18:00", "19:00"].map((t) => ({ target: "きょう", time: t, weather: "くもり", temp: "", rain: "0", wind: "0" })),
+        ...["15:00", "16:00", "17:00", "18:00", "19:00"].map((t) => ({ target: "あす", time: t, weather: "くもり", temp: "", rain: "0", wind: "0" }))
       ],
       warnings: Array.from({ length: 10 }, (_, i) => ({
         area: "聖和の所在する仙台市若林区",
-        kind: i === 0 ? "乾燥注意報" : "",
+        kind: i === 0 ? "【注意報】乾燥" : "",
         status: "解除"
       })),
       rail: [
@@ -1794,37 +782,24 @@ const WEATHER_ICON_OPTIONS = [
         { line: "仙台市地下鉄南北線", status: "平常運転", note: "" },
         { line: "仙台市地下鉄東西線", status: "平常運転", note: "" }
       ],
-      weekly: [
-        { date: "12/28(月)", weather: "晴れ時々雨", high: "10", low: "-2", pop: "60" },
-        { date: "12/29(火)", weather: "くもり", high: "5", low: "0", pop: "40" },
-        { date: "12/30(水)", weather: "曇り時々晴れ", high: "6", low: "-1", pop: "30" },
-        { date: "12/31(木)", weather: "くもり", high: "7", low: "-1", pop: "40" },
-        { date: "01/01(金)", weather: "曇り時々雪", high: "11", low: "2", pop: "60" },
-        { date: "01/02(土)", weather: "曇り時々雪", high: "4", low: "-2", pop: "60" },
-        { date: "01/03(日)", weather: "曇り時々雪", high: "3", low: "-2", pop: "60" }
-      ],
+      weekly: Array.from({ length: 7 }, (_, idx) => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + idx);
+        return { iso: toIso(d), date: formatMdDow(d), weather: "くもり", high: "", low: "", pop: "" };
+      }),
       wnComment: {
-        latest: "【にわか雨や雷に注意】きょうは晴れたり曇ったりで、午後にはにわか雨の可能性があります。夜は降りやすく、雨に雷が混じることもあります。折りたたみ傘があると安心です。気温は前日より上がり、昼間の寒さは緩みそうです。",
-        weekly: "【年始は荒天・強風や暴風に注意】あすは低気圧が急速に発達しながら日本付近を通過。2日は強い冬型の気圧配置となります。局地的に猛吹雪や荒天に警戒が必要です。Uターン時の交通機関への影響にも注意して下さい。"
+        latestTitle: "最新見解",
+        latestBody: "",
+        weeklyTitle: "週間天気見解",
+        weeklyBody: ""
       },
       changes: [],
       notices: [
         { kind: "予定", text: "" },
         { kind: "連絡事項", text: "" }
       ],
-      timetableDays: [
-        {
-          dateLabel: "12/24(木) 校時",
-          periods: [
-            { period: "1校時", time: "08:55〜09:45", c1: "全校集会", t1: "白石", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" },
-            { period: "2校時", time: "09:55〜10:45", c1: "アンケート各種", t1: "白石", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" },
-            { period: "3校時", time: "10:55〜11:45", c1: "生活支援技術", t1: "堀・下解野", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" },
-            { period: "4校時", time: "11:55〜12:45", c1: "生活支援技術", t1: "堀・下解野", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" },
-            { period: "5校時", time: "13:30〜14:20", c1: "論理表現", t1: "川上", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" },
-            { period: "6校時", time: "14:30〜15:20", c1: "英語コミュニケーションⅡ", t1: "白石", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" }
-          ]
-        }
-      ],
+      timetableDays: createDefaultTimetableDays(),
       urgent: [{ title: "", content: "" }]
     };
 
@@ -1832,60 +807,95 @@ const WEATHER_ICON_OPTIONS = [
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const optsHtml = (arr, cur) => {
       const list = arr.includes(cur) || !cur ? arr : [cur, ...arr];
-      return list.map((o) => `<option value="${esc(o)}" ${o === cur ? "selected" : ""}>${esc(o)}</option>`).join("");
+      return list.map((o) => `<option value="${esc(o)}" ${o === cur ? "selected" : ""}>${esc(o || "（未選択）")}</option>`).join("");
     };
-    const weatherIcon = (name) => WEATHER_ICON_MAP[name] || `${name || "くもり"}.png`;
 
-    function renderAll(data) {
+    function syncAutoDates(data) {
+      const base = new Date();
+      base.setHours(0, 0, 0, 0);
+      const todayStr = formatMdDow(base);
+      const tomorrow = new Date(base);
+      tomorrow.setDate(base.getDate() + 1);
+      const tomorrowStr = formatMdDow(tomorrow);
+
+      const tt = data.todayTomorrow || DEFAULT_DATA.todayTomorrow;
+      if (tt[0]) { tt[0].target = "きょう"; tt[0].dateLabel = todayStr; }
+      if (tt[1]) { tt[1].target = "あす"; tt[1].dateLabel = tomorrowStr; }
+
+      data.weekly = (data.weekly || []).map((row, idx) => {
+        const dt = new Date(base);
+        dt.setDate(base.getDate() + idx);
+        const iso = toIso(dt);
+        return { ...row, iso, date: formatMdDow(dt) };
+      });
+    }
+
+    function renderAll(rawData) {
       const d = structuredClone(DEFAULT_DATA);
-      if (data && typeof data === "object") {
-        Object.assign(d, data);
-        if (data.wnComment) d.wnComment = { ...DEFAULT_DATA.wnComment, ...data.wnComment };
+      if (rawData && typeof rawData === "object") {
+        Object.assign(d, rawData);
+        d.wnComment = { ...DEFAULT_DATA.wnComment, ...(rawData.wnComment || {}) };
+        if (rawData.wnComment?.latest && !rawData.wnComment?.latestBody) d.wnComment.latestBody = rawData.wnComment.latest;
+        if (rawData.wnComment?.weekly && !rawData.wnComment?.weeklyBody) d.wnComment.weeklyBody = rawData.wnComment.weekly;
       }
+      syncAutoDates(d);
 
-      $("body-today-tomorrow").innerHTML = (d.todayTomorrow || []).map((r) => `
+      // ① きょう・あすの天気
+      $("body-today-tomorrow").innerHTML = [0, 1].map((i) => {
+        const r = d.todayTomorrow[i] || DEFAULT_DATA.todayTomorrow[i];
+        const target = i === 0 ? "きょう" : "あす";
+        return `
+          <tr>
+            <td><input class="tt-target" value="${target}" readonly></td>
+            <td><input class="tt-date" value="${esc(r.dateLabel || "")}" readonly></td>
+            <td><select class="tt-weather">${optsHtml(WEATHER_OPTS, r.weather)}</select></td>
+            <td><input class="tt-high" value="${esc(r.high)}"></td>
+            <td><input class="tt-highDiff" value="${esc(formatDiffTemp(r.highDiff))}" placeholder="例: +4 / -13"></td>
+            <td><input class="tt-low" value="${esc(r.low)}"></td>
+            <td><input class="tt-lowDiff" value="${esc(formatDiffTemp(r.lowDiff))}" placeholder="例: +2 / -3"></td>
+            <td><input class="tt-popAm" value="${esc(r.popAm)}"></td>
+            <td><input class="tt-popPm" value="${esc(r.popPm)}"></td>
+          </tr>
+        `;
+      }).join("");
+      $("body-today-tomorrow").querySelectorAll(".tt-highDiff, .tt-lowDiff").forEach((inp) => {
+        inp.addEventListener("blur", () => { inp.value = formatDiffTemp(inp.value); });
+      });
+
+      // ② 放課後の天気（きょう・あす各5時間分固定）
+      const times = ["15:00", "16:00", "17:00", "18:00", "19:00"];
+      const fixedAs = [];
+      for (const target of ["きょう", "あす"]) {
+        for (const time of times) {
+          const found = (d.afterSchool || []).find((x) => x.target === target && x.time === time);
+          fixedAs.push(found || { target, time, weather: "くもり", temp: "", rain: "0", wind: "0" });
+        }
+      }
+      $("body-afterschool").innerHTML = fixedAs.map((r) => `
         <tr>
-          <td><input class="tt-target" value="${esc(r.target)}"></td>
-          <td><select class="tt-weather">${optsHtml(WEATHER_OPTS, r.weather)}</select></td>
-          <td><input class="tt-high" value="${esc(r.high)}"></td>
-          <td><input class="tt-highDiff" value="${esc(r.highDiff)}"></td>
-          <td><input class="tt-low" value="${esc(r.low)}"></td>
-          <td><input class="tt-lowDiff" value="${esc(r.lowDiff)}"></td>
-          <td><input class="tt-popAm" value="${esc(r.popAm)}"></td>
-          <td><input class="tt-popPm" value="${esc(r.popPm)}"></td>
-        </tr>
-      `).join("");
-
-      const addAfterRow = (r = { target: "きょう", time: "", weather: "くもり", temp: "", rain: "0", wind: "0" }) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td><input class="as-target" value="${esc(r.target)}"></td>
-          <td><input class="as-time" value="${esc(r.time)}"></td>
+          <td><input class="as-target" value="${r.target}" readonly></td>
+          <td><input class="as-time" value="${r.time}" readonly></td>
           <td><select class="as-weather">${optsHtml(WEATHER_OPTS, r.weather)}</select></td>
           <td><input class="as-temp" value="${esc(r.temp)}"></td>
           <td><input class="as-rain" value="${esc(r.rain)}"></td>
           <td><input class="as-wind" value="${esc(r.wind)}"></td>
-          <td><button type="button" class="btn-danger btn-sm del">削除</button></td>
-        `;
-        tr.querySelector(".del").onclick = () => tr.remove();
-        $("body-afterschool").appendChild(tr);
-      };
-      $("body-afterschool").innerHTML = "";
-      (d.afterSchool || []).forEach(addAfterRow);
-      $("btn-add-afterschool").onclick = () => addAfterRow();
+        </tr>
+      `).join("");
 
+      // ③ 気象警報・注意報
       $("body-warnings").innerHTML = Array.from({ length: 10 }, (_, i) => {
         const r = (d.warnings || [])[i] || { area: "聖和の所在する仙台市若林区", kind: "", status: "解除" };
         return `
           <tr>
             <td>${i + 1}</td>
             <td><input class="w-area" value="${esc(r.area)}"></td>
-            <td><input class="w-kind" value="${esc(r.kind)}" placeholder="例：暴風警報・乾燥注意報"></td>
+            <td><select class="w-kind">${optsHtml(WARN_KIND_OPTS, r.kind)}</select></td>
             <td><select class="w-status">${optsHtml(WARN_STATUS_OPTS, r.status)}</select></td>
           </tr>
         `;
       }).join("");
 
+      // ④ 鉄道路線運行情報
       $("body-rail").innerHTML = (d.rail || []).map((r) => `
         <tr>
           <td><input class="r-line" value="${esc(r.line)}"></td>
@@ -1894,10 +904,12 @@ const WEATHER_ICON_OPTIONS = [
         </tr>
       `).join("");
 
-      const addWeeklyRow = (r = { date: "", weather: "くもり", high: "", low: "", pop: "" }) => {
+      // ⑤ 週間天気
+      const addWeeklyRow = (r = { iso: "", date: "", weather: "くもり", high: "", low: "", pop: "" }) => {
         const tr = document.createElement("tr");
+        tr.dataset.iso = r.iso || "";
         tr.innerHTML = `
-          <td><input class="wk-date" value="${esc(r.date)}"></td>
+          <td><input class="wk-date" value="${esc(r.date)}" readonly></td>
           <td><select class="wk-weather">${optsHtml(WEATHER_OPTS, r.weather)}</select></td>
           <td><input class="wk-high" value="${esc(r.high)}"></td>
           <td><input class="wk-low" value="${esc(r.low)}"></td>
@@ -1909,19 +921,28 @@ const WEATHER_ICON_OPTIONS = [
       };
       $("body-weekly").innerHTML = "";
       (d.weekly || []).forEach(addWeeklyRow);
-      $("btn-add-weekly").onclick = () => addWeeklyRow();
+      $("btn-add-weekly").onclick = () => {
+        const idx = $("body-weekly").querySelectorAll("tr").length;
+        const dt = new Date();
+        dt.setHours(0, 0, 0, 0);
+        dt.setDate(dt.getDate() + idx);
+        addWeeklyRow({ iso: toIso(dt), date: formatMdDow(dt), weather: "くもり", high: "", low: "", pop: "" });
+      };
 
-      $("wn-latest").value = d.wnComment.latest || "";
-      $("wn-weekly").value = d.wnComment.weekly || "";
+      // ⑥ ウェザーニュース見解
+      $("wn-latest-title").value = d.wnComment.latestTitle || "";
+      $("wn-latest-body").value = d.wnComment.latestBody || "";
+      $("wn-weekly-title").value = d.wnComment.weeklyTitle || "";
+      $("wn-weekly-body").value = d.wnComment.weeklyBody || "";
 
-      const addChangeRow = (r = { date: "", period: "", before: "", after: "", teacher: "" }) => {
+      // ⑺ 授業変更（カレンダー入力・1〜7校時・候補選択・担当廃止）
+      const addChangeRow = (r = { date: toIso(new Date()), period: "1", before: "", after: "" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td><input class="c-date" value="${esc(r.date)}"></td>
-          <td><input class="c-period" value="${esc(r.period)}"></td>
-          <td><input class="c-before" value="${esc(r.before)}"></td>
-          <td><input class="c-after" value="${esc(r.after)}"></td>
-          <td><input class="c-teacher" value="${esc(r.teacher)}"></td>
+          <td><input type="date" class="c-date" value="${esc(r.date)}"></td>
+          <td><select class="c-period">${optsHtml(["1", "2", "3", "4", "5", "6", "7"], String(r.period || "1"))}</select></td>
+          <td><select class="c-before">${optsHtml(SUBJECT_CANDIDATES, r.before)}</select></td>
+          <td><select class="c-after">${optsHtml(SUBJECT_CANDIDATES, r.after)}</select></td>
           <td><button type="button" class="btn-danger btn-sm del">削除</button></td>
         `;
         tr.querySelector(".del").onclick = () => tr.remove();
@@ -1931,6 +952,7 @@ const WEATHER_ICON_OPTIONS = [
       (d.changes || []).forEach(addChangeRow);
       $("btn-add-change").onclick = () => addChangeRow();
 
+      // ⑧ 予定・連絡事項
       const addNoticeRow = (r = { kind: "連絡事項", text: "" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
@@ -1945,43 +967,72 @@ const WEATHER_ICON_OPTIONS = [
       (d.notices || []).forEach(addNoticeRow);
       $("btn-add-notice").onclick = () => addNoticeRow();
 
-      const addTtDay = (day = { dateLabel: "日付 校時", periods: Array.from({ length: 6 }, (_, i) => ({ period: `${i + 1}校時`, time: "", c1: "", t1: "", n1: "", c2: "", t2: "", n2: "", c3: "", t3: "", n3: "" })) }) => {
-        const box = document.createElement("div");
-        box.className = "tt-day";
-        const rowsHtml = (day.periods || []).map((p) => `
-          <tr>
-            <td><input class="p-period" value="${esc(p.period)}"></td>
-            <td><input class="p-time" value="${esc(p.time)}"></td>
-            <td><input class="p-c1" value="${esc(p.c1)}"></td>
-            <td><input class="p-t1" value="${esc(p.t1)}"></td>
-            <td><input class="p-n1" value="${esc(p.n1)}"></td>
-            <td><input class="p-c2" value="${esc(p.c2)}"></td>
-            <td><input class="p-t2" value="${esc(p.t2)}"></td>
-            <td><input class="p-n2" value="${esc(p.n2)}"></td>
-            <td><input class="p-c3" value="${esc(p.c3)}"></td>
-            <td><input class="p-t3" value="${esc(p.t3)}"></td>
-            <td><input class="p-n3" value="${esc(p.n3)}"></td>
-          </tr>
-        `).join("");
-        box.innerHTML = `
-          <div class="tt-day-head">
-            <input class="tt-date-label" value="${esc(day.dateLabel)}">
-            <button type="button" class="btn-danger btn-sm del-day">日削除</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>校時</th><th>時程</th><th>教科1</th><th>担当1</th><th>備考1</th><th>教科2</th><th>担当2</th><th>備考2</th><th>教科3</th><th>担当3</th><th>備考3</th></tr></thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
+      // ⑼ 基本時間割（月7・火〜日6固定、各3教科枠）
+      const baseDays = createDefaultTimetableDays();
+      $("timetable-days").innerHTML = baseDays.map((defDay) => {
+        const savedDay = (d.timetableDays || []).find((x) => x.weekday === defDay.weekday) || defDay;
+        const rowsHtml = defDay.periods.map((defP, i) => {
+          const p = (savedDay.periods || [])[i] || defP;
+          const slots = [0, 1, 2].map((sIdx) => {
+            const s = (p.slots || [])[sIdx] || {
+              subject: p[`c${sIdx + 1}`] || "",
+              teacher: p[`t${sIdx + 1}`] || "",
+              note: p[`n${sIdx + 1}`] || ""
+            };
+            return `
+              <td><input class="p-c${sIdx + 1}" value="${esc(s.subject)}" placeholder="教科${sIdx + 1}"></td>
+              <td><input class="p-t${sIdx + 1}" value="${esc(s.teacher)}" placeholder="担当${sIdx + 1}"></td>
+              <td><input class="p-n${sIdx + 1}" value="${esc(s.note)}" placeholder="備考${sIdx + 1}"></td>
+            `;
+          }).join("");
+          return `
+            <tr>
+              <td><input class="p-period" value="${defP.period}" readonly></td>
+              <td><input class="p-time" value="${esc(p.time)}" placeholder="例: 08:55〜09:45"></td>
+              ${slots}
+            </tr>
+          `;
+        }).join("");
+
+        return `
+          <div class="tt-day" data-weekday="${defDay.weekday}">
+            <div class="tt-day-head">
+              <input class="tt-date-label" value="${esc(savedDay.dateLabel || defDay.dateLabel)}">
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>校時</th><th>時程</th>
+                    <th>教科1</th><th>担当1</th><th>備考1</th>
+                    <th>教科2</th><th>担当2</th><th>備考2</th>
+                    <th>教科3</th><th>担当3</th><th>備考3</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
           </div>
         `;
-        box.querySelector(".del-day").onclick = () => box.remove();
-        $("timetable-days").appendChild(box);
-      };
-      $("timetable-days").innerHTML = "";
-      (d.timetableDays || []).forEach(addTtDay);
-      $("btn-add-tt-day").onclick = () => addTtDay();
+      }).join("");
 
+      $("btn-sync-tt-dates").onclick = () => {
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+        const map = new Map();
+        for (let i = 0; i < 7; i++) {
+          const dt = new Date(now);
+          dt.setDate(now.getDate() + i);
+          const key = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][dt.getDay()];
+          if (!map.has(key)) map.set(key, formatMdDow(dt));
+        }
+        $("timetable-days").querySelectorAll(".tt-day").forEach((box) => {
+          const md = map.get(box.dataset.weekday);
+          if (md) box.querySelector(".tt-date-label").value = `${md} 校時`;
+        });
+      };
+
+      // ⑩ 緊急・臨時情報
       const addUrgentRow = (r = { title: "", content: "" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
@@ -1998,15 +1049,16 @@ const WEATHER_ICON_OPTIONS = [
     }
 
     function collectData() {
-      return {
+      const data = {
         updatedAt: Date.now(),
         todayTomorrow: [...$("body-today-tomorrow").querySelectorAll("tr")].map((tr) => ({
           target: tr.querySelector(".tt-target").value.trim(),
+          dateLabel: tr.querySelector(".tt-date").value.trim(),
           weather: tr.querySelector(".tt-weather").value,
           high: tr.querySelector(".tt-high").value.trim(),
-          highDiff: tr.querySelector(".tt-highDiff").value.trim(),
+          highDiff: formatDiffTemp(tr.querySelector(".tt-highDiff").value),
           low: tr.querySelector(".tt-low").value.trim(),
-          lowDiff: tr.querySelector(".tt-lowDiff").value.trim(),
+          lowDiff: formatDiffTemp(tr.querySelector(".tt-lowDiff").value),
           popAm: tr.querySelector(".tt-popAm").value.trim(),
           popPm: tr.querySelector(".tt-popPm").value.trim()
         })),
@@ -2020,7 +1072,7 @@ const WEATHER_ICON_OPTIONS = [
         })),
         warnings: [...$("body-warnings").querySelectorAll("tr")].map((tr) => ({
           area: tr.querySelector(".w-area").value.trim(),
-          kind: tr.querySelector(".w-kind").value.trim(),
+          kind: tr.querySelector(".w-kind").value,
           status: tr.querySelector(".w-status").value
         })),
         rail: [...$("body-rail").querySelectorAll("tr")].map((tr) => ({
@@ -2029,6 +1081,7 @@ const WEATHER_ICON_OPTIONS = [
           note: tr.querySelector(".r-note").value.trim()
         })),
         weekly: [...$("body-weekly").querySelectorAll("tr")].map((tr) => ({
+          iso: tr.dataset.iso || "",
           date: tr.querySelector(".wk-date").value.trim(),
           weather: tr.querySelector(".wk-weather").value,
           high: tr.querySelector(".wk-high").value.trim(),
@@ -2036,34 +1089,32 @@ const WEATHER_ICON_OPTIONS = [
           pop: tr.querySelector(".wk-pop").value.trim()
         })),
         wnComment: {
-          latest: $("wn-latest").value.trim(),
-          weekly: $("wn-weekly").value.trim()
+          latestTitle: $("wn-latest-title").value.trim(),
+          latestBody: $("wn-latest-body").value.trim(),
+          weeklyTitle: $("wn-weekly-title").value.trim(),
+          weeklyBody: $("wn-weekly-body").value.trim()
         },
         changes: [...$("body-changes").querySelectorAll("tr")].map((tr) => ({
-          date: tr.querySelector(".c-date").value.trim(),
-          period: tr.querySelector(".c-period").value.trim(),
-          before: tr.querySelector(".c-before").value.trim(),
-          after: tr.querySelector(".c-after").value.trim(),
-          teacher: tr.querySelector(".c-teacher").value.trim()
+          date: tr.querySelector(".c-date").value,
+          period: tr.querySelector(".c-period").value,
+          before: tr.querySelector(".c-before").value,
+          after: tr.querySelector(".c-after").value
         })),
         notices: [...$("body-notices").querySelectorAll("tr")].map((tr) => ({
           kind: tr.querySelector(".n-kind").value,
           text: tr.querySelector(".n-text").value.trim()
         })),
         timetableDays: [...$("timetable-days").querySelectorAll(".tt-day")].map((box) => ({
+          weekday: box.dataset.weekday,
           dateLabel: box.querySelector(".tt-date-label").value.trim(),
           periods: [...box.querySelectorAll("tbody tr")].map((tr) => ({
             period: tr.querySelector(".p-period").value.trim(),
             time: tr.querySelector(".p-time").value.trim(),
-            c1: tr.querySelector(".p-c1").value.trim(),
-            t1: tr.querySelector(".p-t1").value.trim(),
-            n1: tr.querySelector(".p-n1").value.trim(),
-            c2: tr.querySelector(".p-c2").value.trim(),
-            t2: tr.querySelector(".p-t2").value.trim(),
-            n2: tr.querySelector(".p-n2").value.trim(),
-            c3: tr.querySelector(".p-c3").value.trim(),
-            t3: tr.querySelector(".p-t3").value.trim(),
-            n3: tr.querySelector(".p-n3").value.trim()
+            slots: [1, 2, 3].map((n) => ({
+              subject: tr.querySelector(`.p-c${n}`).value.trim(),
+              teacher: tr.querySelector(`.p-t${n}`).value.trim(),
+              note: tr.querySelector(`.p-n${n}`).value.trim()
+            }))
           }))
         })),
         urgent: [...$("body-urgent").querySelectorAll("tr")].map((tr) => ({
@@ -2071,107 +1122,121 @@ const WEATHER_ICON_OPTIONS = [
           content: tr.querySelector(".u-content").value.trim()
         }))
       };
+      syncAutoDates(data);
+      return data;
+    }
+
+    function applyChangeOverrideToTimetable(baseDays, changes) {
+      return (baseDays || []).map((day) => {
+        const periods = (day.periods || []).map((p, idx) => {
+          const periodNum = String(idx + 1);
+          const hit = (changes || []).find((c) => {
+            if (!c.date || String(c.period) !== periodNum) return false;
+            const [y, m, d] = c.date.split("-").map(Number);
+            const dt = new Date(y, (m || 1) - 1, d || 1);
+            const wk = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][dt.getDay()];
+            return wk === day.weekday;
+          });
+          if (!hit) return p;
+          const nextSlots = (p.slots || []).map((s, sIdx) => (
+            sIdx === 0 && hit.after ? { ...s, subject: hit.after, note: hit.before ? `変更前:${hit.before}` : s.note } : s
+          ));
+          return { ...p, slots: nextSlots, changedDate: hit.date };
+        });
+        return { ...day, periods };
+      });
     }
 
     function buildScrollItemsFromPanel(d) {
       const items = [];
 
-      // ① きょう・あすの天気
       for (const r of d.todayTomorrow || []) {
-        const isTomorrow = /あす|明日/.test(r.target);
+        const isTomorrow = r.target === "あす";
         const title = isTomorrow ? "あすの天気" : "きょうの天気";
         const icon = weatherIcon(r.weather);
         const content =
-          `【天気】"${icon}" ${r.weather} ` +
-          `【最高気温】${r.high}℃(前日比・${r.highDiff}℃) ` +
-          `【最低気温】${r.low}℃(前日比・${r.lowDiff}℃) ` +
+          `【${r.dateLabel || r.target}】【天気】"${icon}" ${r.weather} ` +
+          `【最高気温】${r.high}℃(前日比・${formatDiffTemp(r.highDiff)}) ` +
+          `【最低気温】${r.low}℃(前日比・${formatDiffTemp(r.lowDiff)}) ` +
           `【降水確率】午前${r.popAm}％・午後${r.popPm}％`;
-        items.push({ title, content });
+        items.push({ title, content, iconUrl: weatherUrl(r.weather) });
       }
 
-      // ② 放課後の天気（対象ごとにまとめる）
       for (const target of ["きょう", "あす"]) {
-        const rows = (d.afterSchool || []).filter((r) => (r.target || "きょう") === target && r.time);
+        const rows = (d.afterSchool || []).filter((r) => r.target === target && r.time);
         if (!rows.length) continue;
-        const title = target === "あす" ? "あす放課後の天気" : "きょう放課後の天気";
         const content = rows
           .map((r) => `【${r.time}】"${weatherIcon(r.weather)}"${r.weather} ／ 気温${r.temp}℃ ／ 降水${r.rain}ﾐﾘ ／ 風速${r.wind}m/s`)
           .join("  ");
-        items.push({ title, content });
+        items.push({ title: target === "あす" ? "あす放課後の天気" : "きょう放課後の天気", content });
       }
 
-      // ③ 気象警報・注意報
       const activeWarns = (d.warnings || []).filter((w) => w.kind && w.status !== "解除");
       if (!activeWarns.length) {
-        items.push({
-          title: "気象警報・注意報",
-          content: "現在，聖和の位置する仙台市東部に気象警報・注意報は発表されていません。"
-        });
+        items.push({ title: "気象警報・注意報", content: "現在，聖和の位置する仙台市東部に気象警報・注意報は発表されていません。" });
       } else {
-        const kinds = [...new Set(activeWarns.map((w) => w.kind))];
         const area = activeWarns[0]?.area || "聖和の位置する仙台市東部";
         items.push({
           title: "気象警報・注意報",
-          content: `現在，${area}に${kinds.map((k) => `"${k}"`).join("、")}が発表されています。`
+          content: activeWarns.map((w) => `${area}に${w.kind}（${w.status}）`).join(" ／ "),
+          warningsMeta: activeWarns
         });
       }
 
-      // ④ 鉄道路線運行情報
       const railParts = (d.rail || [])
         .filter((r) => r.line)
         .map((r) => `現在，${r.line}が"${r.status}"となっています。${r.note ? `（${r.note}）` : ""}`);
-      if (railParts.length) {
-        items.push({ title: "鉄道運行情報", content: railParts.join("  ") });
-      }
+      if (railParts.length) items.push({ title: "鉄道運行情報", content: railParts.join("  "), railMeta: d.rail });
 
-      // ⑤ 週間天気
       const weeklyRows = (d.weekly || []).filter((w) => w.date);
       if (weeklyRows.length) {
         const content = weeklyRows
-          .map((w) => `【${w.date}】"${weatherIcon(w.weather)}" ${w.weather} ／最高気温${w.high}℃ ／ 最低気温${w.low}℃ ／ 降水確率${w.pop}％`)
+          .map((w) => {
+            const meta = getDayMeta(w.iso || toIso(new Date()));
+            const mark = meta.isSunOrHoliday ? "[SUN/HOL]" : (meta.isSat ? "[SAT]" : "");
+            return `【${w.date}${mark}】"${weatherIcon(w.weather)}" ${w.weather} ／最高気温${w.high}℃ ／ 最低気温${w.low}℃ ／ 降水確率${w.pop}％`;
+          })
           .join("  ");
-        items.push({ title: "週間天気", content });
+        items.push({ title: "週間天気", content, weeklyMeta: weeklyRows });
       }
 
-      // ⑥ ウェザーニュース見解
-      if (d.wnComment?.latest) items.push({ title: "WN見解", content: d.wnComment.latest });
-      if (d.wnComment?.weekly) items.push({ title: "週間見解", content: d.wnComment.weekly });
-
-      // ⑦ 授業変更
-      const changes = (d.changes || []).filter((c) => c.date || c.before || c.after);
-      if (changes.length) {
+      if (d.wnComment?.latestTitle || d.wnComment?.latestBody) {
         items.push({
-          title: "授業変更",
-          content: changes.map((c) => `${c.date} ${c.period}：${c.before}→${c.after}${c.teacher ? `（${c.teacher}）` : ""}`).join(" ／ ")
+          title: "WN見解",
+          content: `【${d.wnComment.latestTitle || "最新見解"}】${d.wnComment.latestBody || ""}`,
+          plainText: true
+        });
+      }
+      if (d.wnComment?.weeklyTitle || d.wnComment?.weeklyBody) {
+        items.push({
+          title: "週間見解",
+          content: `【${d.wnComment.weeklyTitle || "週間天気見解"}】${d.wnComment.weeklyBody || ""}`,
+          plainText: true
         });
       }
 
-      // ⑧ 予定・連絡事項
+      const mergedDays = applyChangeOverrideToTimetable(d.timetableDays, d.changes);
+      mergedDays.forEach((day, idx) => {
+        const ps = (day.periods || []).filter((p) => (p.slots || []).some((s) => s.subject));
+        if (!ps.length) return;
+        const body = ps.map((p) => {
+          const slots = (p.slots || [])
+            .filter((s) => s.subject)
+            .map((s) => `${s.subject}/${s.teacher}${s.note ? `/${s.note}` : ""}`)
+            .join(" ");
+          return `${p.period}(${p.time})：${slots}`;
+        }).join("  ");
+        items.push({ title: idx === 0 ? "きょうの時間割" : day.dateLabel, content: body });
+      });
+
       for (const n of d.notices || []) {
         if (n.text) items.push({ title: n.kind || "連絡事項", content: n.text });
       }
 
-      // ⑨ 基本時間割
-      (d.timetableDays || []).forEach((day, idx) => {
-        const ps = (day.periods || []).filter((p) => p.c1 || p.c2 || p.c3);
-        if (!ps.length) return;
-        const body = ps.map((p) => {
-          const slots = [
-            [p.c1, p.t1, p.n1],
-            [p.c2, p.t2, p.n2],
-            [p.c3, p.t3, p.n3]
-          ].filter(([c]) => c).map(([c, t, n]) => `${c}/${t}${n ? `/${n}` : ""}`).join(" ");
-          return `${p.period}(${p.time})：${slots}`;
-        }).join("  ");
-        items.push({
-          title: idx === 0 ? "きょうの時間割" : (day.dateLabel || "時間割"),
-          content: body
-        });
-      });
-
-      // ⑩ 緊急・臨時情報
       for (const u of d.urgent || []) {
-        if (u.content) items.push({ title: u.title || "緊急・臨時情報", content: u.content });
+        if (u.content || u.title) {
+          items.push({ title: u.title || "緊急・臨時情報", content: u.content || "", urgent: true });
+        }
       }
 
       return items;
@@ -2184,11 +1249,21 @@ const WEATHER_ICON_OPTIONS = [
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         if (items.length) localStorage.setItem(ITEMS_CACHE_KEY, JSON.stringify(items));
       } catch (_) {}
-      if (channel) {
-        channel.postMessage({ type: "panelData", data: payload, items });
-      }
+      if (channel) channel.postMessage({ type: "panelData", data: payload, items });
       $("status").textContent = `リアルタイム送信・保存完了（${items.length}項目 / ${new Date().toLocaleTimeString("ja-JP")}）`;
     }
+
+    // ※2：帯色リアルタイム送信（送信・保存ボタンを押さなくても即時反映）
+    function setBandColor(mode) {
+      document.querySelectorAll(".band-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.band === mode));
+      const payload = { mode, updatedAt: Date.now() };
+      try { localStorage.setItem(BAND_OVERRIDE_KEY, JSON.stringify(payload)); } catch (_) {}
+      if (channel) channel.postMessage({ type: "bandOverride", payload });
+      $("status").textContent = `帯色を「${mode}」へ即時変更しました`;
+    }
+    document.querySelectorAll(".band-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setBandColor(btn.dataset.band));
+    });
 
     $("btnSend").onclick = sendAndSave;
     $("btnExport").onclick = () => {
@@ -2222,6 +1297,10 @@ const WEATHER_ICON_OPTIONS = [
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       renderAll(raw ? JSON.parse(raw) : DEFAULT_DATA);
+      const bandRaw = JSON.parse(localStorage.getItem(BAND_OVERRIDE_KEY) || "null");
+      if (bandRaw?.mode) {
+        document.querySelectorAll(".band-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.band === bandRaw.mode));
+      }
     } catch (_) {
       renderAll(DEFAULT_DATA);
     }
