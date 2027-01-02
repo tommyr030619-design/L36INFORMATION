@@ -20,7 +20,8 @@
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
-      height: 100%;
+      height: 100vh;
+      overflow: hidden;
       font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -76,7 +77,6 @@
     .band-btn { padding: 5px 8px; font-size: 12px; background: #1e2f4d; color: #f8fafc; }
     .band-btn.is-active { outline: 2px solid var(--accent); background: #2b4570; }
 
-    /* ※1：左の目次は独立固定、右のメイン編集エリアだけスクロール */
     .layout {
       display: grid;
       grid-template-columns: 228px 1fr;
@@ -151,7 +151,13 @@
       font-size: 13px;
       font-family: inherit;
     }
-    input[readonly] { color: #93c5fd; background: #0f1c33; }
+    input[readonly], .is-locked {
+      color: #93c5fd !important;
+      background: #0d1a30 !important;
+      pointer-events: none;
+      user-select: none;
+      opacity: 0.9;
+    }
     textarea { min-height: 76px; resize: vertical; white-space: pre-wrap; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .wn-box { display: grid; gap: 8px; background: #0e182b; border: 1px solid rgba(148,163,184,0.22); border-radius: 10px; padding: 10px; }
@@ -166,7 +172,7 @@
     .tt-day-head { display: flex; gap: 8px; align-items: center; }
     .tt-day-head input { max-width: 280px; font-weight: 700; }
     @media (max-width: 900px) {
-      html, body { height: auto; }
+      html, body { height: auto; overflow: auto; }
       .layout { grid-template-columns: 1fr; height: auto; overflow: visible; }
       .nav { height: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
       .main { height: auto; overflow: visible; }
@@ -186,7 +192,6 @@
       <button id="btnExport" class="btn-sec" type="button">JSON書き出し</button>
       <button id="btnImport" class="btn-sec" type="button">JSON読み込み</button>
       <button id="btnReset" class="btn-danger" type="button">初期値に戻す</button>
-      <!-- ※2：帯色リアルタイム変更ボタン -->
       <div class="band-group" role="group" aria-label="index帯色変更">
         <span class="band-label">帯色</span>
         <button type="button" class="band-btn is-active" data-band="auto">自動</button>
@@ -365,9 +370,9 @@
     const STORAGE_KEY = "L36_PANEL_DATA_V1";
     const ITEMS_CACHE_KEY = "136_scroll2027_normal_v1";
     const BAND_OVERRIDE_KEY = "L36_BAND_COLOR_OVERRIDE_V1";
+    const WEATHER_URL_KEY = "L36_WEATHER_URL_MAP_V1";
     const channel = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
 
-    // ▼ ここに全276件の WEATHER_ICON_OPTIONS をそのまま内蔵 ▼
     const WEATHER_ICON_OPTIONS = [
       { "value": "くもり.png", "label": "くもり", "url": "https://i.postimg.cc/k4r52YMW/kumori.png" },
       { "value": "くもり(雲多め).png", "label": "くもり(雲多め)", "url": "https://i.postimg.cc/DZVzSpfG/kumori-(yun-duome).png" },
@@ -669,10 +674,12 @@
 
     const WEATHER_OPTS = WEATHER_ICON_OPTIONS.map((o) => o.label);
     const WEATHER_ICON_MAP = Object.fromEntries(WEATHER_ICON_OPTIONS.map((o) => [o.label, o.value]));
+    const WEATHER_URL_MAP = Object.fromEntries(
+      WEATHER_ICON_OPTIONS.flatMap((o) => [[o.label, o.url], [o.value, o.url]])
+    );
     const weatherIcon = (name) => resolveWeatherOption(name)?.value || `${name || "くもり"}.png`;
     const weatherUrl = (name) => resolveWeatherOption(name)?.url || "";
 
-    // ⑶ 警報・注意報種別（指定リスト）
     const WARN_KIND_OPTS = [
       "",
       "【注意報】レベル２大雨", "【注意報】レベル２土砂災害", "【注意報】レベル２氾濫", "【注意報】レベル２高潮",
@@ -688,7 +695,6 @@
     const WARN_STATUS_OPTS = ["解除", "発表中", "継続"];
     const RAIL_STATUS_OPTS = ["平常運転", "遅延", "一部運休", "運転見合わせ", "確認中"];
 
-    // ⑺ 授業変更 候補
     const SUBJECT_CANDIDATES = [
       "",
       "国語研究(大葉)", "数学研究(小釜)", "数学Ｃ(高橋)", "こころとからだの理解(堀)",
@@ -700,7 +706,6 @@
     ];
 
     const DOW_LABELS = ["日", "月", "火", "水", "木", "金", "土"];
-    // 2027年日本祝日（Googleカレンダー/内閣府基準・必要時追記可）
     const JP_HOLIDAYS_2027 = new Set([
       "2027-01-01", "2027-01-11", "2027-02-11", "2027-02-23", "2027-03-21",
       "2027-04-29", "2027-05-03", "2027-05-04", "2027-05-05", "2027-07-19",
@@ -716,15 +721,9 @@
       const dt = new Date(y, (m || 1) - 1, day || 1);
       const dow = dt.getDay();
       const isHoliday = JP_HOLIDAYS_2027.has(isoStr);
-      return {
-        dow,
-        isSat: dow === 6,
-        isSunOrHoliday: dow === 0 || isHoliday,
-        colorClass: (dow === 0 || isHoliday) ? "is-holiday" : (dow === 6 ? "is-sat" : "")
-      };
+      return { dow, isSat: dow === 6, isSunOrHoliday: dow === 0 || isHoliday };
     }
 
-    // ⑴ 3. 前日比フォーマット（正数は自動で+、負数はそのまま、末尾に℃）
     function formatDiffTemp(raw) {
       const s = String(raw ?? "").trim().replace(/℃/g, "");
       if (!s) return "";
@@ -733,7 +732,6 @@
       return `${num > 0 ? "+" : ""}${num}℃`;
     }
 
-    // ⑼ 基本時間割（月7限・火〜日6限固定）
     function createDefaultTimetableDays() {
       const order = [
         { key: "mon", label: "月曜日", count: 7 },
@@ -788,17 +786,9 @@
         d.setDate(d.getDate() + idx);
         return { iso: toIso(d), date: formatMdDow(d), weather: "くもり", high: "", low: "", pop: "" };
       }),
-      wnComment: {
-        latestTitle: "最新見解",
-        latestBody: "",
-        weeklyTitle: "週間天気見解",
-        weeklyBody: ""
-      },
+      wnComment: { latestTitle: "最新見解", latestBody: "", weeklyTitle: "週間天気見解", weeklyBody: "" },
       changes: [],
-      notices: [
-        { kind: "予定", text: "" },
-        { kind: "連絡事項", text: "" }
-      ],
+      notices: [{ kind: "予定", text: "" }, { kind: "連絡事項", text: "" }],
       timetableDays: createDefaultTimetableDays(),
       urgent: [{ title: "", content: "" }]
     };
@@ -840,14 +830,14 @@
       }
       syncAutoDates(d);
 
-      // ① きょう・あすの天気
+      // ① 対象・日付は固定ロック
       $("body-today-tomorrow").innerHTML = [0, 1].map((i) => {
         const r = d.todayTomorrow[i] || DEFAULT_DATA.todayTomorrow[i];
         const target = i === 0 ? "きょう" : "あす";
         return `
           <tr>
-            <td><input class="tt-target" value="${target}" readonly></td>
-            <td><input class="tt-date" value="${esc(r.dateLabel || "")}" readonly></td>
+            <td><input class="tt-target is-locked" value="${target}" readonly tabindex="-1" aria-readonly="true"></td>
+            <td><input class="tt-date is-locked" value="${esc(r.dateLabel || "")}" readonly tabindex="-1" aria-readonly="true"></td>
             <td><select class="tt-weather">${optsHtml(WEATHER_OPTS, r.weather)}</select></td>
             <td><input class="tt-high" value="${esc(r.high)}"></td>
             <td><input class="tt-highDiff" value="${esc(formatDiffTemp(r.highDiff))}" placeholder="例: +4 / -13"></td>
@@ -862,7 +852,7 @@
         inp.addEventListener("blur", () => { inp.value = formatDiffTemp(inp.value); });
       });
 
-      // ② 放課後の天気（きょう・あす各5時間分固定）
+      // ② 対象・時刻は固定ロック
       const times = ["15:00", "16:00", "17:00", "18:00", "19:00"];
       const fixedAs = [];
       for (const target of ["きょう", "あす"]) {
@@ -873,8 +863,8 @@
       }
       $("body-afterschool").innerHTML = fixedAs.map((r) => `
         <tr>
-          <td><input class="as-target" value="${r.target}" readonly></td>
-          <td><input class="as-time" value="${r.time}" readonly></td>
+          <td><input class="as-target is-locked" value="${r.target}" readonly tabindex="-1" aria-readonly="true"></td>
+          <td><input class="as-time is-locked" value="${r.time}" readonly tabindex="-1" aria-readonly="true"></td>
           <td><select class="as-weather">${optsHtml(WEATHER_OPTS, r.weather)}</select></td>
           <td><input class="as-temp" value="${esc(r.temp)}"></td>
           <td><input class="as-rain" value="${esc(r.rain)}"></td>
@@ -882,7 +872,6 @@
         </tr>
       `).join("");
 
-      // ③ 気象警報・注意報
       $("body-warnings").innerHTML = Array.from({ length: 10 }, (_, i) => {
         const r = (d.warnings || [])[i] || { area: "聖和の所在する仙台市若林区", kind: "", status: "解除" };
         return `
@@ -895,7 +884,6 @@
         `;
       }).join("");
 
-      // ④ 鉄道路線運行情報
       $("body-rail").innerHTML = (d.rail || []).map((r) => `
         <tr>
           <td><input class="r-line" value="${esc(r.line)}"></td>
@@ -904,12 +892,11 @@
         </tr>
       `).join("");
 
-      // ⑤ 週間天気
       const addWeeklyRow = (r = { iso: "", date: "", weather: "くもり", high: "", low: "", pop: "" }) => {
         const tr = document.createElement("tr");
         tr.dataset.iso = r.iso || "";
         tr.innerHTML = `
-          <td><input class="wk-date" value="${esc(r.date)}" readonly></td>
+          <td><input class="wk-date is-locked" value="${esc(r.date)}" readonly tabindex="-1" aria-readonly="true"></td>
           <td><select class="wk-weather">${optsHtml(WEATHER_OPTS, r.weather)}</select></td>
           <td><input class="wk-high" value="${esc(r.high)}"></td>
           <td><input class="wk-low" value="${esc(r.low)}"></td>
@@ -929,13 +916,11 @@
         addWeeklyRow({ iso: toIso(dt), date: formatMdDow(dt), weather: "くもり", high: "", low: "", pop: "" });
       };
 
-      // ⑥ ウェザーニュース見解
       $("wn-latest-title").value = d.wnComment.latestTitle || "";
       $("wn-latest-body").value = d.wnComment.latestBody || "";
       $("wn-weekly-title").value = d.wnComment.weeklyTitle || "";
       $("wn-weekly-body").value = d.wnComment.weeklyBody || "";
 
-      // ⑺ 授業変更（カレンダー入力・1〜7校時・候補選択・担当廃止）
       const addChangeRow = (r = { date: toIso(new Date()), period: "1", before: "", after: "" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
@@ -952,7 +937,6 @@
       (d.changes || []).forEach(addChangeRow);
       $("btn-add-change").onclick = () => addChangeRow();
 
-      // ⑧ 予定・連絡事項
       const addNoticeRow = (r = { kind: "連絡事項", text: "" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
@@ -967,7 +951,7 @@
       (d.notices || []).forEach(addNoticeRow);
       $("btn-add-notice").onclick = () => addNoticeRow();
 
-      // ⑼ 基本時間割（月7・火〜日6固定、各3教科枠）
+      // ⑨ 校時は固定ロック
       const baseDays = createDefaultTimetableDays();
       $("timetable-days").innerHTML = baseDays.map((defDay) => {
         const savedDay = (d.timetableDays || []).find((x) => x.weekday === defDay.weekday) || defDay;
@@ -987,7 +971,7 @@
           }).join("");
           return `
             <tr>
-              <td><input class="p-period" value="${defP.period}" readonly></td>
+              <td><input class="p-period is-locked" value="${defP.period}" readonly tabindex="-1" aria-readonly="true"></td>
               <td><input class="p-time" value="${esc(p.time)}" placeholder="例: 08:55〜09:45"></td>
               ${slots}
             </tr>
@@ -1032,7 +1016,6 @@
         });
       };
 
-      // ⑩ 緊急・臨時情報
       const addUrgentRow = (r = { title: "", content: "" }) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
@@ -1149,96 +1132,67 @@
 
     function buildScrollItemsFromPanel(d) {
       const items = [];
-
       for (const r of d.todayTomorrow || []) {
-        const isTomorrow = r.target === "あす";
-        const title = isTomorrow ? "あすの天気" : "きょうの天気";
+        const title = r.target === "あす" ? "あすの天気" : "きょうの天気";
         const icon = weatherIcon(r.weather);
-        const content =
-          `【${r.dateLabel || r.target}】【天気】"${icon}" ${r.weather} ` +
-          `【最高気温】${r.high}℃(前日比・${formatDiffTemp(r.highDiff)}) ` +
-          `【最低気温】${r.low}℃(前日比・${formatDiffTemp(r.lowDiff)}) ` +
-          `【降水確率】午前${r.popAm}％・午後${r.popPm}％`;
-        items.push({ title, content, iconUrl: weatherUrl(r.weather) });
+        items.push({
+          title,
+          iconUrl: weatherUrl(r.weather),
+          content: `【${r.dateLabel || r.target}】【天気】"${icon}" ${r.weather} 【最高気温】${r.high}℃(前日比・${formatDiffTemp(r.highDiff)}) 【最低気温】${r.low}℃(前日比・${formatDiffTemp(r.lowDiff)}) 【降水確率】午前${r.popAm}％・午後${r.popPm}％`
+        });
       }
-
       for (const target of ["きょう", "あす"]) {
         const rows = (d.afterSchool || []).filter((r) => r.target === target && r.time);
         if (!rows.length) continue;
-        const content = rows
-          .map((r) => `【${r.time}】"${weatherIcon(r.weather)}"${r.weather} ／ 気温${r.temp}℃ ／ 降水${r.rain}ﾐﾘ ／ 風速${r.wind}m/s`)
-          .join("  ");
-        items.push({ title: target === "あす" ? "あす放課後の天気" : "きょう放課後の天気", content });
+        items.push({
+          title: target === "あす" ? "あす放課後の天気" : "きょう放課後の天気",
+          content: rows.map((r) => `【${r.time}】"${weatherIcon(r.weather)}"${r.weather} ／ 気温${r.temp}℃ ／ 降水${r.rain}ﾐﾘ ／ 風速${r.wind}m/s`).join("  ")
+        });
       }
-
       const activeWarns = (d.warnings || []).filter((w) => w.kind && w.status !== "解除");
       if (!activeWarns.length) {
         items.push({ title: "気象警報・注意報", content: "現在，聖和の位置する仙台市東部に気象警報・注意報は発表されていません。" });
       } else {
         const area = activeWarns[0]?.area || "聖和の位置する仙台市東部";
-        items.push({
-          title: "気象警報・注意報",
-          content: activeWarns.map((w) => `${area}に${w.kind}（${w.status}）`).join(" ／ "),
-          warningsMeta: activeWarns
-        });
+        items.push({ title: "気象警報・注意報", content: activeWarns.map((w) => `${area}に${w.kind}（${w.status}）`).join(" ／ "), warningsMeta: activeWarns });
       }
-
-      const railParts = (d.rail || [])
-        .filter((r) => r.line)
-        .map((r) => `現在，${r.line}が"${r.status}"となっています。${r.note ? `（${r.note}）` : ""}`);
+      const railParts = (d.rail || []).filter((r) => r.line).map((r) => `現在，${r.line}が"${r.status}"となっています。${r.note ? `（${r.note}）` : ""}`);
       if (railParts.length) items.push({ title: "鉄道運行情報", content: railParts.join("  "), railMeta: d.rail });
 
       const weeklyRows = (d.weekly || []).filter((w) => w.date);
       if (weeklyRows.length) {
-        const content = weeklyRows
-          .map((w) => {
+        items.push({
+          title: "週間天気",
+          weeklyMeta: weeklyRows,
+          content: weeklyRows.map((w) => {
             const meta = getDayMeta(w.iso || toIso(new Date()));
             const mark = meta.isSunOrHoliday ? "[SUN/HOL]" : (meta.isSat ? "[SAT]" : "");
             return `【${w.date}${mark}】"${weatherIcon(w.weather)}" ${w.weather} ／最高気温${w.high}℃ ／ 最低気温${w.low}℃ ／ 降水確率${w.pop}％`;
-          })
-          .join("  ");
-        items.push({ title: "週間天気", content, weeklyMeta: weeklyRows });
-      }
-
-      if (d.wnComment?.latestTitle || d.wnComment?.latestBody) {
-        items.push({
-          title: "WN見解",
-          content: `【${d.wnComment.latestTitle || "最新見解"}】${d.wnComment.latestBody || ""}`,
-          plainText: true
+          }).join("  ")
         });
+      }
+      if (d.wnComment?.latestTitle || d.wnComment?.latestBody) {
+        items.push({ title: "WN見解", content: `【${d.wnComment.latestTitle || "最新見解"}】${d.wnComment.latestBody || ""}`, plainText: true });
       }
       if (d.wnComment?.weeklyTitle || d.wnComment?.weeklyBody) {
-        items.push({
-          title: "週間見解",
-          content: `【${d.wnComment.weeklyTitle || "週間天気見解"}】${d.wnComment.weeklyBody || ""}`,
-          plainText: true
-        });
+        items.push({ title: "週間見解", content: `【${d.wnComment.weeklyTitle || "週間天気見解"}】${d.wnComment.weeklyBody || ""}`, plainText: true });
       }
-
       const mergedDays = applyChangeOverrideToTimetable(d.timetableDays, d.changes);
       mergedDays.forEach((day, idx) => {
         const ps = (day.periods || []).filter((p) => (p.slots || []).some((s) => s.subject));
         if (!ps.length) return;
         const body = ps.map((p) => {
-          const slots = (p.slots || [])
-            .filter((s) => s.subject)
-            .map((s) => `${s.subject}/${s.teacher}${s.note ? `/${s.note}` : ""}`)
-            .join(" ");
+          const slots = (p.slots || []).filter((s) => s.subject).map((s) => `${s.subject}/${s.teacher}${s.note ? `/${s.note}` : ""}`).join(" ");
           return `${p.period}(${p.time})：${slots}`;
         }).join("  ");
         items.push({ title: idx === 0 ? "きょうの時間割" : day.dateLabel, content: body });
       });
-
       for (const n of d.notices || []) {
         if (n.text) items.push({ title: n.kind || "連絡事項", content: n.text });
       }
-
       for (const u of d.urgent || []) {
-        if (u.content || u.title) {
-          items.push({ title: u.title || "緊急・臨時情報", content: u.content || "", urgent: true });
-        }
+        if (u.content || u.title) items.push({ title: u.title || "緊急・臨時情報", content: u.content || "", urgent: true });
       }
-
       return items;
     }
 
@@ -1247,13 +1201,13 @@
       const items = buildScrollItemsFromPanel(payload);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        localStorage.setItem(WEATHER_URL_KEY, JSON.stringify(WEATHER_URL_MAP));
         if (items.length) localStorage.setItem(ITEMS_CACHE_KEY, JSON.stringify(items));
       } catch (_) {}
-      if (channel) channel.postMessage({ type: "panelData", data: payload, items });
+      if (channel) channel.postMessage({ type: "panelData", data: payload, items, weatherUrlMap: WEATHER_URL_MAP });
       $("status").textContent = `リアルタイム送信・保存完了（${items.length}項目 / ${new Date().toLocaleTimeString("ja-JP")}）`;
     }
 
-    // ※2：帯色リアルタイム送信（送信・保存ボタンを押さなくても即時反映）
     function setBandColor(mode) {
       document.querySelectorAll(".band-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.band === mode));
       const payload = { mode, updatedAt: Date.now() };
@@ -1297,6 +1251,7 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       renderAll(raw ? JSON.parse(raw) : DEFAULT_DATA);
+      sendAndSave();
       const bandRaw = JSON.parse(localStorage.getItem(BAND_OVERRIDE_KEY) || "null");
       if (bandRaw?.mode) {
         document.querySelectorAll(".band-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.band === bandRaw.mode));
