@@ -5,11 +5,53 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>2027年スクロール - L3-6 INFORMATION</title>
   <link rel="stylesheet" href="./style.css" />
+  <style>
+    /* ⑶ 警報・注意報マーカー */
+    .warn-advisory { background: #fef08a; color: #000000; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+    .warn-warning  { background: #dc2626; color: #ffffff; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+    .warn-danger   { background: #7e22ce; color: #ffffff; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+    .warn-special  { background: #0f172a; color: #ffffff; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+
+    /* ⑶ 状態文字色（白背景でも黄色と視認できるトーン） */
+    .st-issued  { color: #dc2626; font-weight: 700; }
+    .st-lifted  { color: #2563eb; font-weight: 700; }
+    .st-ongoing { color: #eab308; font-weight: 700; text-shadow: 0 0 1px rgba(0,0,0,0.45); }
+
+    /* ⑷ 鉄道路線運行状況 */
+    .rail-normal  { background: #a3e635; color: #000000; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+    .rail-delay   { background: #fef08a; color: #000000; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+    .rail-partial { background: #fb923c; color: #000000; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+    .rail-stop    { background: #dc2626; color: #ffffff; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+    .rail-check   { background: #0f172a; color: #ffffff; padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+
+    /* ⑸ 週間天気 土・日祝 */
+    .dow-sat { color: #2563eb; font-weight: 700; }
+    .dow-sun-hol { color: #dc2626; font-weight: 700; }
+
+    /* ⑽ 緊急・臨時情報スライドイン＆2〜5個目title非表示 */
+    .l-footer.is-emergency .footer-tabs > :nth-child(n+2):nth-child(-n+5) {
+      display: none;
+    }
+    .emergency-slide {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      transform: translateY(100%);
+      transition: transform 0.35s ease;
+      pointer-events: none;
+    }
+    .emergency-slide.is-open {
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+  </style>
 </head>
 <body>
   <div id="page-wrap" class="page-wrap" data-debug="off">
     <div id="stage-fit" class="stage-fit">
-      <div id="d-root" class="outer-stage d-root" data-chroma="off" data-severity="normal">
+      <div id="d-root" class="outer-stage d-root" data-chroma="off" data-severity="normal" data-band-override="auto">
         <aside class="l-sidebar" aria-label="L3-6 INFORMATION">
           <div class="d-header">
             <img id="header-emblem" class="header-emblem" alt="聖和 校章" referrerpolicy="no-referrer" />
@@ -53,7 +95,7 @@
         <div class="main-viewport" aria-hidden="true">
           <div id="main-stage-1080" class="main-stage-1080"></div>
         </div>
-        <footer class="l-footer" aria-label="お知らせスクロール">
+        <footer id="l-footer" class="l-footer" aria-label="お知らせスクロール">
           <div class="footer-frame">
             <div id="footer-tabs" class="footer-tabs"></div>
           </div>
@@ -63,6 +105,17 @@
         </footer>
       </div>
     </div>
+
+    <!-- ⑽ 緊急・臨時情報スライドイン枠（下ティッカーデザイン流用） -->
+    <div id="emergency-slide" class="emergency-slide l-footer" aria-live="assertive">
+      <div class="footer-frame">
+        <div id="emergency-title" class="footer-tabs"></div>
+      </div>
+      <div class="scroll-wrap">
+        <div id="emergency-content" class="scroll-track"></div>
+      </div>
+    </div>
+
     <div id="color-controls" class="color-controls" aria-label="色変更ボタン">
       <button type="button" class="color-btn is-selected" data-color="auto">自動</button>
       <button type="button" class="color-btn" data-color="normal">青</button>
@@ -70,6 +123,76 @@
       <button type="button" class="color-btn" data-color="emergency">赤</button>
     </div>
   </div>
+
+  <script>
+    (() => {
+      const CHANNEL_NAME = "136_scroll2027_sync_v1";
+      const STORAGE_KEY = "L36_PANEL_DATA_V1";
+      const BAND_OVERRIDE_KEY = "L36_BAND_COLOR_OVERRIDE_V1";
+      const root = document.getElementById("d-root");
+      const footer = document.getElementById("l-footer");
+      const slide = document.getElementById("emergency-slide");
+      const slideTitle = document.getElementById("emergency-title");
+      const slideContent = document.getElementById("emergency-content");
+
+      const BAND_MAP = {
+        auto: null,
+        normal: "#1d4ed8",
+        advisory: "#eab308",
+        warning: "#dc2626",
+        danger: "#7e22ce",
+        special: "#0f172a",
+        emergency: "#dc2626"
+      };
+
+      function applyBandOverride(mode) {
+        if (!root) return;
+        root.dataset.bandOverride = mode || "auto";
+        const color = BAND_MAP[mode] || "";
+        root.style.setProperty("--band-override-color", color);
+        document.querySelectorAll("#color-controls .color-btn").forEach((btn) => {
+          btn.classList.toggle("is-selected", btn.dataset.color === mode);
+        });
+      }
+
+      function applyEmergencyFromPanel(panelData) {
+        const list = (panelData?.urgent || []).filter((u) => u && (u.title || u.content));
+        if (!list.length) {
+          footer?.classList.remove("is-emergency");
+          slide?.classList.remove("is-open");
+          return;
+        }
+        const first = list[0];
+        footer?.classList.add("is-emergency");
+        if (slideTitle) slideTitle.textContent = first.title || "緊急・臨時情報";
+        if (slideContent) slideContent.textContent = first.content || "";
+        slide?.classList.add("is-open");
+      }
+
+      function syncFromStorage() {
+        try {
+          const band = JSON.parse(localStorage.getItem(BAND_OVERRIDE_KEY) || "null");
+          if (band?.mode) applyBandOverride(band.mode);
+          const panel = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+          if (panel) applyEmergencyFromPanel(panel);
+        } catch (_) {}
+      }
+
+      if ("BroadcastChannel" in window) {
+        const ch = new BroadcastChannel(CHANNEL_NAME);
+        ch.addEventListener("message", (ev) => {
+          const msg = ev.data || {};
+          if (msg.type === "bandOverride" && msg.payload?.mode) applyBandOverride(msg.payload.mode);
+          if (msg.type === "panelData" && msg.data) applyEmergencyFromPanel(msg.data);
+        });
+      }
+      window.addEventListener("storage", syncFromStorage);
+      document.querySelectorAll("#color-controls .color-btn").forEach((btn) => {
+        btn.addEventListener("click", () => applyBandOverride(btn.dataset.color));
+      });
+      syncFromStorage();
+    })();
+  </script>
   <script src="./app.js"></script>
 </body>
 </html>
