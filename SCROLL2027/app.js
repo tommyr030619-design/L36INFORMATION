@@ -937,7 +937,11 @@
     );
   }
 
-  function buildPageSlots(index, items = cycleItems) {
+function buildPageSlots(index, items = cycleItems) {
+    if (inEmergencyMode) {
+      const headTitle = items[0]?.title || "緊急・臨時情報";
+      return [headTitle, "", "", "", ""];
+    }
     const pageStart = Math.floor(index / TAB_COUNT) * TAB_COUNT;
     return Array.from({ length: TAB_COUNT }, (_, i) =>
       pageStart + i < items.length ? items[pageStart + i].title : ""
@@ -1000,6 +1004,25 @@
     panelData = null,
     overrideMs = PANEL_OVERRIDE_MS
   ) {
+    const urgentList = Array.isArray(panelData?.urgent)
+      ? panelData.urgent
+          .map((u) => ({
+            title: String(u?.title || "緊急・臨時情報").trim(),
+            content: String(u?.content || "").trim()
+          }))
+          .filter((u) => !isEmptyNotice(u.content))
+      : [];
+
+    if (urgentList.length) {
+      panelOverrideUntil = Date.now() + overrideMs;
+      inEmergencyMode = true;
+      lastEmergencySig = JSON.stringify(urgentList);
+      autoSeverity = judgePanelSeverity(panelData);
+      applySeverityColor();
+      startImmediateCycle(urgentList);
+      return true;
+    }
+
     if (!Array.isArray(list) || !list.length) return false;
     const normalized = list
       .map((it) => ({
